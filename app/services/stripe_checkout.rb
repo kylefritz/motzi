@@ -174,15 +174,22 @@ class StripeCheckout
   end
 
   # Cart lines as "item_id:pickup_day_id:quantity,..." so a cart fits in
-  # Stripe metadata.
+  # Stripe metadata. A line with modifiers (#449) adds them as
+  # ":modifier_id.modifier_id".
   def self.encode_cart(cart_items)
-    cart_items.map { |attrs| [ attrs[:item_id], attrs[:pickup_day_id], attrs[:quantity] ].map(&:to_i).join(":") }.join(",")
+    cart_items.map do |attrs|
+      fields = [ attrs[:item_id], attrs[:pickup_day_id], attrs[:quantity] ].map(&:to_i)
+      modifier_ids = Array(attrs[:modifier_ids]).map(&:to_i)
+      fields << modifier_ids.join(".") if modifier_ids.any?
+      fields.join(":")
+    end.join(",")
   end
 
   def self.decode_cart(encoded)
     encoded.to_s.split(",").map do |line|
-      item_id, pickup_day_id, quantity = line.split(":").map(&:to_i)
-      { item_id:, pickup_day_id:, quantity: }
+      item_id, pickup_day_id, quantity, modifiers = line.split(":")
+      { item_id: item_id.to_i, pickup_day_id: pickup_day_id.to_i, quantity: quantity.to_i,
+        modifier_ids: modifiers.to_s.split(".").map(&:to_i) }
     end
   end
 

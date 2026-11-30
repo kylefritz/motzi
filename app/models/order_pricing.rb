@@ -15,27 +15,35 @@ class OrderPricing
   # fixed-price items can always be paid for.
   MAX_ABOVE_MINIMUM = 250
 
-  Line = Data.define(:item, :quantity, :pay_what_you_can) do
+  # modifiers are a line's toppings (#449); each adds its price per item.
+  Line = Data.define(:item, :quantity, :pay_what_you_can, :modifiers) do
+    def unit_price
+      item.price + modifiers.sum(BigDecimal("0"), &:price)
+    end
+
     def subtotal
-      item.price * quantity
+      unit_price * quantity
     end
   end
 
   attr_reader :lines
 
   # cart_items are the attribute hashes OrdersController builds for order
-  # items: { item_id:, quantity:, pickup_day_id: }.
+  # items: { item_id:, quantity:, pickup_day_id:, modifier_ids: }. Every
+  # line on a pre-order menu is fixed: that money is the guest chef's.
   def initialize(menu:, cart_items:, shop_pay_what_you_can: Setting.shop.pay_what_you_can)
     item_ids = cart_items.map { |attrs| attrs[:item_id].to_i }
     items = Item.where(id: item_ids).index_by(&:id)
     fixed_item_ids = menu.menu_items.where(item_id: item_ids, pay_what_you_can: false).pluck(:item_id).to_set
+    modifiers = menu.modifiers.where(id: cart_items.flat_map { |attrs| Array(attrs[:modifier_ids]) }).index_by(&:id)
 
     @lines = cart_items.filter_map do |attrs|
       item = items[attrs[:item_id].to_i]
       next unless item
 
-      pay_what_you_can = shop_pay_what_you_can && !fixed_item_ids.include?(item.id)
-      Line.new(item:, quantity: attrs[:quantity].to_i, pay_what_you_can:)
+      pay_what_you_can = shop_pay_what_you_can && !menu.preorder? && !fixed_item_ids.include?(item.id)
+      line_modifiers = Array(attrs[:modifier_ids]).filter_map { |id| modifiers[id.to_i] }
+      Line.new(item:, quantity: attrs[:quantity].to_i, pay_what_you_can:, modifiers: line_modifiers)
     end
   end
 

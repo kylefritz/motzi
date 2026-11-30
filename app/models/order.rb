@@ -80,7 +80,7 @@ class Order < ApplicationRecord
 
         counts = Hash.new(0).tap do |counts|
           day_items.each do |oi|
-            counts[oi.item.name] += oi.quantity
+            counts[oi.display_name] += oi.quantity
           end
         end
         day_item_names = counts.keys.natural_sort
@@ -105,6 +105,17 @@ class Order < ApplicationRecord
         s << pay_it_forwards.first.item.name
       end
     end.string
+  end
+
+  # "Thursday 12/10, pickup at 6:20pm" for a pre-order with a time slot
+  # (#449), else the pickup day's "Thursday 12/10, pickup after 6pm".
+  def pickup_summary(pickup_day)
+    return pickup_day.pickup_summary unless pickup_slot_at
+    "#{pickup_day.long_name}, pickup at #{PickupDay.slot_label(pickup_slot_at)}"
+  end
+
+  def pickup_slot_label
+    pickup_slot_at && PickupDay.slot_label(pickup_slot_at)
   end
 
   def name

@@ -1,3 +1,12 @@
+<%- preorder = Menu.current_preorder %>
+<%- if preorder && preorder.pickup_days.any? && !preorder.ordering_closed? %>
+  <div class="preorder-banner text-center mb-4" id="preorder-banner">
+    <div class="preorder-banner-eyebrow">Pre-order</div>
+    <strong><%= preorder.name %></strong>
+    <div><%= preorder.preorder_summary %></div>
+    <%= link_to "Pre-order #{preorder.name}", preorder_path, class: "btn btn-primary btn-sm mt-2" %>
+  </div>
+<%- end %>
 <%- if current_user.nil?  %>
   <div class="text-center mb-4">
     Do you have credits? <%= link_to "Sign in to use them", new_session_path("user") %>

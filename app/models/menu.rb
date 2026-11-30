@@ -5,14 +5,19 @@ class Menu < ApplicationRecord
   has_many :orders
   has_many :order_items, through: :orders
   has_many :messages, class_name: "Ahoy::Message"
+  has_many :modifiers, dependent: :destroy
   has_paper_trail
   default_scope { order("LOWER(week_id) desc") }
 
   # Explicit attribute needed so older migrations can load Menu before the column exists
   attribute :menu_type, :string, default: "regular"
-  enum :menu_type, { regular: "regular", holiday: "holiday" }
+  # preorder: a guest-chef night like Pizza Mazone (#449). Card only, fixed
+  # prices, pickup time slots, toppings, and it goes live on its own at
+  # opens_at (no "make current" step).
+  enum :menu_type, { regular: "regular", holiday: "holiday", preorder: "preorder" }
 
   validates :week_id, presence: true, uniqueness: { scope: :menu_type }
+  validates :max_per_order, numericality: { only_integer: true, greater_than: 0 }, allow_nil: true
   validate :week_id_unchanged_once_locked, on: :update
 
   # Once a menu has gone out to subscribers or taken orders it belongs to its week
@@ -80,7 +85,27 @@ class Menu < ApplicationRecord
     nil
   end
 
+  # The pre-order menu /pizza shows: the one with the next pickup day that
+  # hasn't ended (today's counts until midnight), among those given an
+  # opens_at. Before opens_at it is shown with "pre-orders open ..."; after
+  # its deadline, as closed.
+  def self.current_preorder
+    unscoped.preorder.where.not(opens_at: nil)
+            .joins(:pickup_days)
+            .where("pickup_days.pickup_at >= ?", Time.zone.now.beginning_of_day)
+            .group("menus.id")
+            .order(Arel.sql("MIN(pickup_days.pickup_at)"))
+            .first
+  end
+
+  # Before opens_at, a pre-order menu takes no orders (admins excepted).
+  def not_open_yet?
+    opens_at.present? && Time.zone.now < opens_at
+  end
+
+  # A preorder menu goes live by itself, so there's nothing to make current.
   def make_current!
+    raise "Pre-order menus go live by themselves at their opens-at time." if preorder?
     if holiday?
       Setting.holiday_menu_id = self.id
     else
@@ -89,7 +114,9 @@ class Menu < ApplicationRecord
   end
 
   def current?
-    if holiday?
+    if preorder?
+      self.id == Menu.current_preorder&.id
+    elsif holiday?
       self.id == Setting.holiday_menu_id
     else
       self.id == Setting.menu_id
@@ -97,7 +124,7 @@ class Menu < ApplicationRecord
   end
 
   def can_publish?
-    if holiday?
+    if holiday? || preorder?
       latest_deadline.present? && Time.zone.now < latest_deadline
     else
       self.week_id >= Time.zone.now.week_id
@@ -174,6 +201,9 @@ class Menu < ApplicationRecord
   RESEND_WAIT = 15.minutes
 
   def publish_to_subscribers!
+    if preorder?
+      raise PublishError, "Pre-order menus aren't emailed. They show up in the weekly menu email and at /pizza on their own."
+    end
     if holiday?
       raise PublishError, "Holiday menus aren't emailed to subscribers. Open it for orders and announce it in the regular menu's subscriber note."
     end
@@ -205,6 +235,30 @@ class Menu < ApplicationRecord
     Time.zone.now > self.latest_deadline
   end
 
+  # "Thursday 12/10, pickup 6pm–8:30pm. Pre-orders open Tue 12/8 at 12pm."
+  # for the weekly menu email, the /menu banner and the /pizza preview card.
+  def preorder_summary
+    day = pickup_days.first
+    return "" unless day
+
+    times = PickupDay.slot_label(day.pickup_at)
+    times += "–#{PickupDay.slot_label(day.pickup_end_at)}" if day.pickup_end_at
+    text = "#{day.long_name}, pickup #{times}."
+    if not_open_yet?
+      text + " Pre-orders open #{opens_at.strftime('%a %-m/%-d at %-l:%M%P')}."
+    elsif !ordering_closed?
+      text + " Order by #{day.order_deadline_at.strftime('%a %-m/%-d at %-l:%M%P')}."
+    else
+      text
+    end
+  end
+
+  # A pre-order menu picked up in this week (#449), for the weekly menu email
+  # and the /menu banner.
+  def self.preorder_for_week(week_id)
+    for_pickup_week(week_id).preorder.where.not(opens_at: nil).first
+  end
+
   def earliest_deadline
     self.pickup_days.minimum(:order_deadline_at)
   end
@@ -230,6 +284,7 @@ class Menu < ApplicationRecord
     # if there are already items in this menu, append these new ones to the end by offsetting the sort order index
     sort_offset = self.menu_items.pluck(:sort_order).compact.max || 0
 
+    menu_item_map = {}
     original_menu.sorted_menu_items.each_with_index do |original_mi, index|
       new_mi = self.menu_items.create!(
         item_id: original_mi.item_id,
@@ -238,12 +293,30 @@ class Menu < ApplicationRecord
         pay_what_you_can: original_mi.pay_what_you_can,
         sort_order: sort_offset + index,
       )
+      menu_item_map[original_mi.id] = new_mi
 
       original_mi.menu_item_pickup_days.each do |mipud|
         new_mi.menu_item_pickup_days.create!(
           pickup_day_id: pickup_day_map[mipud.pickup_day_id],
           limit: mipud.limit&.positive? ? mipud.limit : nil,
         )
+      end
+    end
+
+    copy_modifiers_from(original_menu, menu_item_map)
+  end
+
+  # Toppings and which pizza types allow them (#449). Stock limits carry over
+  # like item limits do: a 0 (sold out) becomes unlimited.
+  def copy_modifiers_from(original_menu, menu_item_map)
+    original_menu.modifiers.includes(:menu_item_modifiers).each do |original|
+      modifier = modifiers.create!(
+        name: original.name, price: original.price, sort_order: original.sort_order,
+        limit: original.limit&.positive? ? original.limit : nil
+      )
+      original.menu_item_modifiers.each do |mim|
+        new_mi = menu_item_map[mim.menu_item_id]
+        modifier.menu_item_modifiers.create!(menu_item: new_mi) if new_mi
       end
     end
   end
@@ -265,6 +338,9 @@ class Menu < ApplicationRecord
           target_day = pickup_days.create!(
             pickup_at: target_week_start + (pickup_day.pickup_at - original_week_start),
             order_deadline_at: target_week_start + (pickup_day.order_deadline_at - original_week_start),
+            pickup_end_at: pickup_day.pickup_end_at && target_week_start + (pickup_day.pickup_end_at - original_week_start),
+            slot_minutes: pickup_day.slot_minutes,
+            slot_capacity: pickup_day.slot_capacity,
           )
           target_days_by_wday[pickup_day.pickup_at.wday] = target_day
         end

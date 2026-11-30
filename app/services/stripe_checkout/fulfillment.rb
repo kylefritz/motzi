@@ -43,8 +43,8 @@ class StripeCheckout
 
     # Creates the order and its items, then emails the confirmation. payment
     # is nil for a member spending credits.
-    def create_order!(menu:, user:, comments:, cart_items:, payment:, source: "order_create")
-      order = Order.new(menu:, user:, comments:)
+    def create_order!(menu:, user:, comments:, cart_items:, payment:, pickup_slot_at: nil, source: "order_create")
+      order = Order.new(menu:, user:, comments:, pickup_slot_at:)
       cart_items.each { |attrs| order.order_items.build(attrs) }
       order.assign_attributes(payment.record_attrs) if payment
       order.save!
@@ -97,10 +97,11 @@ class StripeCheckout
     def record_order!(payment, metadata, source)
       menu = Menu.find(StripeCheckout.read_metadata(metadata, "purchase_menu_id"))
       cart_items = StripeCheckout.decode_cart(StripeCheckout.read_metadata(metadata, "purchase_cart"))
+      pickup_slot_at = metadata["purchase_pickup_slot_at"].presence&.then { |t| Time.zone.parse(t) }
       Order.transaction do
         user = User.find_by(id: metadata["user_id"].presence) || find_or_create_guest!(metadata)
         create_order!(menu:, user:, comments: StripeCheckout.read_metadata(metadata, "comments").presence,
-                      cart_items:, payment:, source:)
+                      cart_items:, payment:, pickup_slot_at:, source:)
       end
     end
 

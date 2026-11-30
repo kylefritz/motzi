@@ -6,6 +6,6 @@ You were charged: <%= number_to_currency(@order.stripe_charge_amount) %>
 <% end %>
 
 <% @order.pickup_days_with_items.each do |pickup_day| %>
-<%= pickup_day.pickup_summary %>
+<%= @order.pickup_summary(pickup_day) %>
 <% end %>
 <%= Setting.pickup_instructions %>

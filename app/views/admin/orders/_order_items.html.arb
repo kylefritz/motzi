@@ -4,7 +4,7 @@ def for_day(pickup_day, order_items)
   end
 
   counts = Hash.new(0)
-  order_items.each { |oi| counts[oi.item.name] += oi.quantity }
+  order_items.each { |oi| counts[oi.display_name] += oi.quantity }
 
   div do
     em("#{pickup_day.day_str}: ")

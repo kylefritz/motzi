@@ -185,3 +185,57 @@ export type MenuResponse = {
 export type OrderErrorResponse = {
   message: string;
 };
+
+export type PreorderResponse = {
+  menu: {
+    id: number;
+    name: string;
+    menuNote: null | string;
+    opensAt: null | string;
+    maxPerOrder: null | number;
+    isCurrent: boolean;
+    notOpenYet: boolean;
+    orderingClosed: boolean;
+  } | null;
+  pickupDays: Array<{
+    id: number;
+    pickupAt: string;
+    pickupEndAt: null | string;
+    orderDeadlineAt: string;
+    slots: Array<{
+      at: string;
+      remaining: number;
+    }>;
+  }>;
+  modifiers: Array<{
+    id: number;
+    name: string;
+    price: number;
+    remaining: null | number;
+  }>;
+  items: Array<{
+    id: number;
+    name: string;
+    description: null | string;
+    price: number;
+    image: null | string;
+    modifierIds: Array<number>;
+    pickupDays: Array<{
+      id: number;
+      remaining: null | number;
+    }>;
+  }>;
+  placedOrder: {
+    id: number;
+    pickupSlotAt: null | string;
+    comments: null | string;
+    stripeReceiptUrl: null | string;
+    stripeChargeAmount: null | number;
+    email: string;
+    items: Array<{
+      name: string;
+      quantity: number;
+      price: number;
+    }>;
+  } | null;
+};

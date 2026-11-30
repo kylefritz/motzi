@@ -5,6 +5,8 @@ class MenuMailer < ApplicationMailer
   def weekly_menu_email
     @menu = params[:menu]
     @user = params[:user]
+    # pizza night that week (#449), shown as its own block
+    @preorder = Menu.preorder_for_week(@menu.pickup_week_id || @menu.week_id) if @menu.regular?
 
     mail(to: %("#{@user.name}" <#{@user.email}>),
          cc: @user.additional_email,

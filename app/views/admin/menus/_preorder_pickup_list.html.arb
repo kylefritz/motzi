@@ -1,0 +1,52 @@
+# Ezra's pickup list (#449): every order by pickup time, with the name,
+# phone, pizzas and note, plus how full each slot is and topping counts.
+orders = menu.orders.includes(:user, order_items: :item).to_a
+               .sort_by { |o| [ o.pickup_slot_at || Time.zone.at(0), o.created_at ] }
+pizzas = orders.sum { |o| o.order_items.sum(&:quantity) }
+sales = orders.sum { |o| o.stripe_charge_amount || 0 }
+
+para do
+  # Arbre's own pluralize shadows the view helper's
+  strong "#{helpers.pluralize(orders.size, 'order')}, #{helpers.pluralize(pizzas, 'pizza')}, #{number_to_currency(sales)} paid. "
+  a "Print", href: "#", onclick: "window.print(); return false;"
+end
+
+table_for orders, id: "preorder-pickup-table" do
+  column("Time") { |o| o.pickup_slot_label || "—" }
+  column("Name") { |o| a o.user.name, href: admin_user_path(o.user) }
+  column("Phone") { |o| o.user.phone }
+  column("Pizzas") do |o|
+    ul style: "margin: 0; padding-left: 16px" do
+      o.order_items.each { |oi| li "#{oi.quantity > 1 ? "#{oi.quantity}x " : ''}#{oi.display_name}" }
+    end
+  end
+  column("Note") { |o| o.comments_html }
+  column("Paid") { |o| a number_to_currency(o.stripe_charge_amount), href: admin_order_path(o) }
+end
+
+columns do
+  column do
+    h4 "Slots"
+    menu.pickup_days.select(&:slotted?).each do |day|
+      table_for day.slots_with_remaining do
+        column("Time") { |s| PickupDay.slot_label(s[:at]) }
+        column("Booked") { |s| "#{day.slot_capacity - s[:remaining]} of #{day.slot_capacity}" }
+      end
+    end
+  end
+  column do
+    h4 "Pizzas"
+    counts = Hash.new(0)
+    orders.each { |o| o.order_items.each { |oi| counts[oi.item.name] += oi.quantity } }
+    table_for counts.sort_by(&:first) do
+      column("Pizza", &:first)
+      column("Count", &:last)
+    end
+    h4 "Toppings"
+    ordered = Modifier.ordered_counts(menu)
+    table_for menu.modifiers do
+      column(:name)
+      column("Count") { |m| ordered.fetch(m.id, 0) }
+    end
+  end
+end

@@ -16,6 +16,8 @@ class SendHaventOrderedReminderJob < ApplicationJob
   def send_reminders_for_day(pickup_day)
     menu = pickup_day.menu
     return unless menu.current?
+    # a pizza night isn't something every member is expected to order (#449)
+    return if menu.preorder?
 
     already_reminded = Set[*menu.messages.where(mailer: "ReminderMailer#havent_ordered_email").pluck(:user_id)]
     already_ordered = Set[*menu.orders.pluck(:user_id)]

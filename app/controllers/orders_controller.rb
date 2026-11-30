@@ -32,18 +32,21 @@ class OrdersController < ApplicationController
 
     target_menu = params[:menu_id].present? ? Menu.find(params[:menu_id]) : Menu.current
 
-    unless current_admin_user.present? || target_menu.id.in?([ Menu.current.id, Menu.current_holiday&.id ].compact)
+    open_menu_ids = [ Menu.current.id, Menu.current_holiday&.id, Menu.current_preorder&.id ].compact
+    unless current_admin_user.present? || target_menu.id.in?(open_menu_ids)
       return render_validation_failed("this menu is not available for ordering")
     end
 
     @menu = target_menu
 
-    if @menu.ordering_closed? && current_admin_user.blank?
-      return render_ordering_closed
+    if current_admin_user.blank?
+      return render_ordering_closed if @menu.ordering_closed?
+      return render_not_open_yet if @menu.not_open_yet?
     end
 
     # validated up front so a bad cart never creates an order
     cart_items = order_item_attrs_for_cart(@menu, params.fetch(:cart))
+    pickup_slot_at = pickup_slot_for_cart(@menu, cart_items) if @menu.preorder?
     pricing = OrderPricing.new(menu: @menu, cart_items: cart_items)
     enforce_minimum_price!(pricing)
 
@@ -63,18 +66,21 @@ class OrdersController < ApplicationController
         raise OrderError.new("Add an item to your cart")
       end
       enforce_item_limits!(@menu, cart_items)
+      enforce_preorder_limits!(@menu, cart_items, pickup_slot_at) if @menu.preorder?
       user = current_user_or_create_user
+      require_phone!(user) if @menu.preorder?
 
       # figure out if we need to charge this person or if we're using credits
       if params[:price].present?
         # pay what you can: the customer sets the price, which
         # enforce_minimum_price! has already checked covers fixed-price items
         price_cents = StripeCheckout.to_cents(price_param.clamp(0, pricing.maximum))
-        payment = price_cents.positive? ? charge_for_order!(user, cart_items, price_cents) : StripeCheckout::Payment.free
+        payment = price_cents.positive? ? charge_for_order!(user, cart_items, price_cents, pickup_slot_at) : StripeCheckout::Payment.free
       end
 
       order = StripeCheckout::Fulfillment.create_order!(
-        menu: @menu, user: user, comments: params[:comments], cart_items: cart_items, payment: payment
+        menu: @menu, user: user, comments: params[:comments], cart_items: cart_items, payment: payment,
+        pickup_slot_at: pickup_slot_at
       )
       ahoy.track "order_created"
       [ user, order ]
@@ -101,6 +107,13 @@ class OrdersController < ApplicationController
 
       if order.menu.ordering_closed?
         return render_ordering_closed
+      end
+
+      # A pizza order holds a slot and toppings; changing it is done by us.
+      if order.menu.preorder?
+        return render_validation_failed(
+          "To change a pre-order, email us at #{Setting.shop.email_reply_to} and we'll sort it out."
+        )
       end
     end
 
@@ -178,14 +191,15 @@ class OrdersController < ApplicationController
   # payment the browser just authenticated). Everything the
   # payment_intent.succeeded webhook needs to place the order goes in the
   # metadata, in case the browser never comes back.
-  def charge_for_order!(user, cart_items, price_cents)
+  def charge_for_order!(user, cart_items, price_cents, pickup_slot_at = nil)
     item_list = Order.new(menu: @menu).tap { |o| cart_items.each { |attrs| o.order_items.build(attrs) } }.item_list
     checkout = StripeCheckout.new(
       kind: "order",
       amount_cents: price_cents,
       email: user.email,
       description: "#{@menu.name} - #{item_list}",
-      purchase: { menu_id: @menu.id, cart: StripeCheckout.encode_cart(cart_items) },
+      purchase: { menu_id: @menu.id, cart: StripeCheckout.encode_cart(cart_items),
+                  pickup_slot_at: pickup_slot_at&.iso8601 }.compact,
       metadata: {
         # a guest created by this request rolls back if 3D Secure is needed,
         # so only an existing account is recorded by id
@@ -211,6 +225,12 @@ class OrdersController < ApplicationController
   # to its owner: the signed-in member, or a guest this request created. A
   # guest paying with an existing member's email just gets their order.
   def render_order(order, user)
+    if order.menu.preorder?
+      @menu = order.menu
+      @placed_order = order
+      return render "preorders/show", formats: [ :json ]
+    end
+
     if order.menu.holiday?
       @holiday_order = order
       @order = nil
@@ -222,10 +242,11 @@ class OrdersController < ApplicationController
   end
 
   # A card-paid order must cover its fixed-price items (#412). A guest
-  # checking out by email always pays by card, so leaving the price off
-  # counts as $0 rather than skipping the check.
+  # checking out by email always pays by card, and so does every pre-order
+  # (#449), so leaving the price off counts as $0 rather than skipping the
+  # check.
   def enforce_minimum_price!(pricing)
-    return unless params[:price].present? || params.include?(:email)
+    return unless params[:price].present? || params.include?(:email) || @menu.preorder?
 
     if pricing.below_minimum?(price_param)
       raise OrderError.new(pricing.minimum_message)
@@ -248,10 +269,22 @@ class OrdersController < ApplicationController
                                .where(menu_items: { menu_id: menu.id })
                                .pluck("menu_items.item_id", :pickup_day_id)
                                .to_set
+    # [item_id, modifier_id] pairs a customer may choose (#449)
+    allowed_modifiers = MenuItemModifier.joins(:menu_item)
+                                        .where(menu_items: { menu_id: menu.id })
+                                        .pluck("menu_items.item_id", :modifier_id)
+                                        .to_set
 
     cart.map do |cart_item_params|
       item_id = cart_item_params[:item_id].to_i
       pickup_day_id = (cart_item_params[:pickup_day_id] || pickup_days.first&.id).to_i
+      modifier_ids = Array(cart_item_params[:modifier_ids]).map(&:to_i).uniq.sort
+
+      modifier_ids.each do |modifier_id|
+        next if allowed_modifiers.include?([ item_id, modifier_id ])
+        item_name = Item.find_by(id: item_id)&.name || "That item"
+        raise OrderError.new("#{item_name} can't have #{Modifier.find_by(id: modifier_id)&.name || 'that topping'}. Please remove it")
+      end
 
       unless existing.include?([ item_id, pickup_day_id ])
         # only looked up when a line is rejected, so valid carts skip the query
@@ -269,9 +302,78 @@ class OrdersController < ApplicationController
       {
         item_id: item_id,
         quantity: cart_item_params[:quantity].presence || 1,
-        pickup_day_id: pickup_day_id
+        pickup_day_id: pickup_day_id,
+        modifier_ids: modifier_ids
       }
     end
+  end
+
+  # The pickup time slot a pre-order cart is for (#449), or nil when its
+  # pickup day has no slots. Every line must be for the same pickup day.
+  def pickup_slot_for_cart(menu, cart_items)
+    pickup_day_ids = cart_items.map { |attrs| attrs[:pickup_day_id] }.uniq
+    raise OrderError.new("Pick one pickup day for your order") if pickup_day_ids.size > 1
+
+    pickup_day = menu.pickup_days.find_by(id: pickup_day_ids.first)
+    return unless pickup_day&.slotted?
+
+    requested = Time.zone.parse(params[:pickup_slot_at].to_s) if params[:pickup_slot_at].present?
+    slot = requested && pickup_day.slot_times.find { |t| t.to_i == requested.to_i }
+    raise OrderError.new("Pick a pickup time") unless slot
+    slot
+  rescue ArgumentError
+    raise OrderError.new("Pick a pickup time")
+  end
+
+  # Pre-order rules (#449), checked inside the order transaction after the
+  # rows they count are locked, so a Tuesday-noon rush can't oversell:
+  # at most max_per_order items, at most slot_capacity items per slot, and no
+  # more of a topping than its stock. Locks go pickup day, then modifiers in
+  # id order, the same order every time, so concurrent carts can't deadlock.
+  def enforce_preorder_limits!(menu, cart_items, pickup_slot_at)
+    quantities = cart_items.map { |attrs| attrs[:quantity].to_i }
+    total = quantities.sum
+    if menu.max_per_order.present? && total > menu.max_per_order
+      raise OrderError.new(
+        "#{menu.max_per_order} max per order. For more, place another order for the next open pickup time."
+      )
+    end
+
+    if pickup_slot_at
+      pickup_day = PickupDay.lock.find(cart_items.first[:pickup_day_id])
+      taken = pickup_day.slot_counts.fetch(pickup_slot_at.to_i, 0)
+      if taken + total > pickup_day.slot_capacity
+        left = [ pickup_day.slot_capacity - taken, 0 ].max
+        time = PickupDay.slot_label(pickup_slot_at)
+        raise OrderError.new(left.zero? ? "#{time} is full. Please pick another time" : "Only #{left} left at #{time}. Please pick another time")
+      end
+    end
+
+    wanted = Hash.new(0)
+    cart_items.each { |attrs| attrs[:modifier_ids].each { |id| wanted[id] += attrs[:quantity].to_i } }
+    return if wanted.empty?
+
+    modifiers = menu.modifiers.unscope(:order).where(id: wanted.keys).where.not(limit: nil).order(:id).lock.to_a
+    return if modifiers.empty?
+
+    ordered = Modifier.ordered_counts(menu)
+    modifiers.each do |modifier|
+      left = modifier.remaining(ordered.fetch(modifier.id, 0))
+      next if wanted[modifier.id] <= left
+      raise OrderError.new(left.zero? ? "#{modifier.name} is sold out. Please remove it" : "Only #{left} #{modifier.name} left. Please update your order")
+    end
+  end
+
+  # Ezra calls if something's wrong with a pizza, so a pre-order needs a
+  # phone number. A returning customer's number is kept on their account.
+  def require_phone!(user)
+    phone = params[:phone].to_s.strip
+    user.update!(phone: phone) if user.phone.blank? && phone.present?
+    raise OrderError.new("Add a phone number so we can reach you about your order") if user.phone.blank?
+  end
+
+  def render_not_open_yet
+    render_validation_failed("pre-orders open #{@menu.opens_at.strftime('%A %-m/%-d at %-l:%M%P').sub(':00', '')}")
   end
 
   # Rejects a cart that would push an item past its limit for a pickup day
