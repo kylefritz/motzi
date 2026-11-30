@@ -36,3 +36,14 @@ matzo_toffee:
   name: Matzo Toffee
   description: Dark chocolate matzo toffee
   price: 8.00
+
+# pizza night (#449)
+plain_red:
+  name: Plain Red Pizza
+  description: 18" red pie
+  price: 30.00
+
+sweet_spicy:
+  name: Sweet & Spicy Pizza
+  description: Hot honey, chili
+  price: 30.00

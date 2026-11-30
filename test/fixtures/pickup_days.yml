@@ -53,3 +53,12 @@ w26w15_sat:
   menu: week_26w15
   order_deadline_at: <%= Time.zone.parse("2026-09-24 22:00") %>
   pickup_at:         <%= Time.zone.parse("2026-09-26 08:00") %>
+
+# pizza night (#449): 6:00 to 8:30, 10-minute slots of 2 pizzas
+pizza_thu:
+  menu: pizza_night
+  order_deadline_at: <%= Time.zone.parse("2026-12-10 16:00") %>
+  pickup_at:         <%= Time.zone.parse("2026-12-10 18:00") %>
+  pickup_end_at:     <%= Time.zone.parse("2026-12-10 20:30") %>
+  slot_minutes: 10
+  slot_capacity: 2
