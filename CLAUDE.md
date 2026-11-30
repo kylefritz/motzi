@@ -97,10 +97,12 @@ Take the shot, then attach it (full steps in the `pr-screenshots` skill):
 ```
 bin/screenshot --device mobile /menu my-feature     # saves tmp/screenshots/my-feature.png
 bin/screenshot --admin /admin/users admin-users
-attach-screenshot --pr <N> tmp/screenshots/my-feature.png   # prints markdown for the PR body
+pr-screenshots tmp/screenshots/my-feature.png               # from the PR's worktree, or add --pr <N>
 ```
 
-`attach-screenshot` stores the images in the repo itself (an orphan commit under `refs/uploads/`), so no bucket is involved. Put the markdown under a `## Screenshots` section in the PR body. Phone width by default; before/after for visual fixes.
+`pr-screenshots` uploads with GitHub's own attachments (`gh pr edit --attach`, gh 2.102+) and writes a captioned `## Screenshots` section in the PR body; nothing is pushed to the repo. For a comment, use `gh pr comment <N> --attach <file>`. Phone width by default; before/after for visual fixes.
+
+Older PRs load their images from `refs/uploads/*`; never delete those refs. To get one back: `git fetch origin '+refs/uploads/*:refs/uploads/*'`, then `git show <sha>:<file>`.
 
 ## Deployment
 
