@@ -43,6 +43,8 @@ class Admin::MenuControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "new menu form disables weeks taken by the same menu type and preselects the first free week" do
+    # a week no fixture uses: in 26w50 the pizza_night fixture also took it
+    travel_to Time.zone.parse("2027-06-02 10:00")
     this_week = Time.zone.now.week_id
     next_week = (Time.zone.now + 1.week).week_id
     Menu.create!(name: "taken", week_id: this_week, menu_type: "regular")
@@ -239,6 +241,49 @@ class Admin::MenuControllerTest < ActionDispatch::IntegrationTest
     assert menu.menu_items.find_by!(item: items(:donuts)).pay_what_you_can
   end
 
+  test "builder removes one pickup day from a menu item" do
+    menu = menus(:week2)
+    menu_item = menu_items(:w2_rye)
+    thursday = pickup_days(:w2_d1_thurs)
+
+    assert_difference "MenuItemPickupDay.count", -1 do
+      post "/admin/menus/#{menu.id}/remove_menu_item_pickup_day.json",
+           params: { menu_item_id: menu_item.id, pickup_day_id: thursday.id }, as: :json
+    end
+
+    assert_response :success
+    validate_json_schema :admin_menu_builder, @response.body
+    assert_equal [ pickup_days(:w2_d2_sat).id ], menu_item.reload.menu_item_pickup_days.pluck(:pickup_day_id)
+    rye = JSON.parse(@response.body)["menuItems"].find { |mi| mi["menuItemId"] == menu_item.id }
+    assert_equal 1, rye["pickupDays"].size
+  end
+
+  test "builder removes one item from the menu and leaves the rest" do
+    menu = menus(:week2)
+
+    assert_difference -> { menu.menu_items.count } => -1, "MenuItemPickupDay.count" => -2 do
+      post "/admin/menus/#{menu.id}/remove_menu_item.json", params: { item_id: items(:rye).id }, as: :json
+    end
+
+    assert_response :success
+    validate_json_schema :admin_menu_builder, @response.body
+    assert_equal [ items(:classic).id, items(:donuts).id ].sort, menu.menu_items.pluck(:item_id).sort
+    assert Item.exists?(items(:rye).id), "the item itself stays"
+  end
+
+  test "builder removes every item from this menu only" do
+    menu = menus(:week2)
+
+    assert_no_difference -> { menus(:week1).menu_items.count } do
+      post "/admin/menus/#{menu.id}/remove_menu_items.json", as: :json
+    end
+
+    assert_response :success
+    validate_json_schema :admin_menu_builder, @response.body
+    assert_empty menu.menu_items.reload
+    assert_empty JSON.parse(@response.body)["menuItems"]
+  end
+
   test "open_for_orders sets current holiday menu" do
     menu = menus(:passover_2026)
     travel_to(Time.zone.parse("2026-04-01 10:00")) do
@@ -258,6 +303,110 @@ class Admin::MenuControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to "/admin/menus/#{menu.id}"
     follow_redirect!
     assert_select ".flash_alert", text: /only for holiday menus/
+  end
+
+  test "email_menu makes the menu current and queues the weekly email" do
+    menu = menus(:week3)
+    refile_menu(menu, Time.zone.now.week_id)
+
+    assert_enqueued_jobs 1, only: SendWeeklyMenuJob do
+      post "/admin/menus/#{menu.id}/email_menu"
+    end
+
+    assert_redirected_to "/admin/menus"
+    assert menu.reload.current?
+    follow_redirect!
+    assert_select ".flash_notice", text: /was emailed to/
+  end
+
+  test "email_menu refuses a second send while the first is still going out" do
+    menu = menus(:week3)
+    refile_menu(menu, Time.zone.now.week_id)
+
+    assert_enqueued_jobs 1, only: SendWeeklyMenuJob do
+      post "/admin/menus/#{menu.id}/email_menu"
+      assert_no_difference [ "ActiveAdmin::Comment.count", "ActivityEvent.count" ] do
+        post "/admin/menus/#{menu.id}/email_menu"
+      end
+    end
+
+    assert_redirected_to "/admin/menus/#{menu.id}"
+    follow_redirect!
+    assert_select ".flash_alert", text: /already emailed|was emailed/
+  end
+
+  test "email_menu refuses holiday menus" do
+    menu = menus(:passover_2026)
+
+    travel_to(menu.latest_deadline - 1.day) do
+      assert_no_enqueued_jobs only: SendWeeklyMenuJob do
+        post "/admin/menus/#{menu.id}/email_menu"
+      end
+    end
+
+    assert_redirected_to "/admin/menus/#{menu.id}"
+    assert_nil menu.reload.emailed_at
+    follow_redirect!
+    assert_select ".flash_alert", text: /holiday/i
+  end
+
+  # A menu filed a week off from its pickups (11/8/2026: 11/12–11/14 filed as
+  # 26w47): warn everywhere, and hold back the email button.
+  def misfile(menu)
+    refile_menu(menu, Time.zone.now.week_id)
+    menu.update!(week_id: (Time.zone.now + 1.week).week_id)
+    menu
+  end
+
+  test "show warns when the week doesn't match the pickup days and offers no email button" do
+    menu = misfile(menus(:week3))
+    get "/admin/menus/#{menu.id}"
+    assert_response :success
+    assert_select ".week-mismatch", text: /filed under #{menu.week_id}.*#{Time.zone.now.week_id}/m
+    assert_select "form[action='/admin/menus/#{menu.id}/email_menu']", count: 0
+  end
+
+  test "edit and index flag a menu whose week doesn't match its pickup days" do
+    menu = misfile(menus(:week3))
+    get "/admin/menus/#{menu.id}/edit"
+    assert_select ".week-mismatch", text: /#{Time.zone.now.week_id}/
+    get "/admin/menus"
+    assert_select ".week-mismatch", text: /Pickups in #{Time.zone.now.week_id}/i
+  end
+
+  test "email_menu refuses a menu filed under another week than its pickups" do
+    menu = misfile(menus(:week3))
+    assert_no_enqueued_jobs only: SendWeeklyMenuJob do
+      post "/admin/menus/#{menu.id}/email_menu"
+    end
+    assert_redirected_to "/admin/menus/#{menu.id}"
+    follow_redirect!
+    assert_select ".flash_alert", text: /filed under/
+  end
+
+  # 11/7/2026: a blank menu took 26w46, so the next new menu silently defaulted
+  # to 26w47.
+  test "new menu form points out an empty draft holding a week" do
+    draft = Menu.create!(name: "", week_id: Time.zone.now.week_id)
+    get "/admin/menus/new"
+    assert_response :success
+    assert_select ".empty-drafts", text: /#{draft.week_id}/
+    assert_select ".empty-drafts a[href='/admin/menus/#{draft.id}/edit']"
+    assert_select "#menu_week_id option[value='#{draft.week_id}']", text: /empty draft ##{draft.id}/
+  end
+
+  # A stale "Email to N subscribers" button used to be a 500 (UncaughtThrowError).
+  test "email_menu for a past week's menu is refused with a message" do
+    menu = menus(:week3)
+    refile_menu(menu, Time.zone.now.prev_week_id)
+
+    assert_no_enqueued_jobs only: SendWeeklyMenuJob do
+      post "/admin/menus/#{menu.id}/email_menu"
+    end
+
+    assert_redirected_to "/admin/menus/#{menu.id}"
+    follow_redirect!
+    assert_select ".flash_alert", text: /current week's menu or future week's menu/
   end
 
   test "copy_from copies notes and menu items" do

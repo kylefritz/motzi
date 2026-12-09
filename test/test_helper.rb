@@ -24,6 +24,14 @@ TEST_DB_LOCK = TestDbLock.acquire!(ActiveRecord::Base.connection_db_config.datab
 # worker's first page render would race to auto-build public/vite-test.
 ViteRuby.commands.build || abort("Vite build failed; see the log above")
 
+# Resolve the Sprockets assets once too. Otherwise every worker compiles (cold
+# tmp/cache/assets, as in CI) or re-resolves them itself the first time it
+# renders a page, all at once. Forked workers inherit the result: about 3s off
+# a 15s run and 15+ CPU-seconds less, measured 2026-11-11.
+%w[application.css marketing.css active_admin.css active_admin.js].each do |asset|
+  Rails.application.assets.find_asset(asset) || abort("Sprockets couldn't find #{asset}")
+end
+
 # json-schema still defaults to MultiJson and warns about it; use the stdlib JSON directly.
 JSON::Validator.use_multi_json = false
 
@@ -130,6 +138,17 @@ class ActiveSupport::TestCase
     travel_to(Time.zone.from_week_id(week_id)) do
       block.call
     end
+  end
+
+  # Files a fixture menu under another week and moves its pickup days (and
+  # deadlines) with it, so the label and the pickup days still agree.
+  def refile_menu(menu, week_id)
+    shift = Time.zone.from_week_id(week_id) - Time.zone.from_week_id(menu.week_id)
+    menu.pickup_days.each do |day|
+      day.update!(pickup_at: day.pickup_at + shift, order_deadline_at: day.order_deadline_at + shift)
+    end
+    menu.update!(week_id: week_id)
+    menu
   end
 
   def travel_to_day_time(day, time, &block)

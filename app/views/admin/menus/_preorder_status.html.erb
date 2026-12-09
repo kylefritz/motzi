@@ -1,0 +1,20 @@
+<%# Pre-order menus (#449) go live by themselves; nothing to email or open. %>
+<% day = menu.pickup_days.first %>
+<p>
+  <% if menu.opens_at.blank? %>
+    Hidden: set <strong>Opens at</strong> (Edit Menu) to publish it at <%= link_to preorder_url, preorder_path %>.
+  <% elsif menu.not_open_yet? %>
+    Shows at <%= link_to preorder_url, preorder_path %> as “pre-orders open <%= menu.opens_at.strftime("%a %-m/%-d at %-l:%M%P") %>”.
+  <% elsif day.nil? %>
+    Add a pickup day before it can take orders.
+  <% elsif menu.ordering_closed? %>
+    Online ordering closed <%= menu.latest_deadline.strftime("%a %-m/%-d at %-l:%M%P") %>.
+  <% else %>
+    <span class="status_tag yes">Open for pre-orders</span>
+    at <%= link_to preorder_url, preorder_path %>, until <%= menu.latest_deadline.strftime("%a %-m/%-d at %-l:%M%P") %>.
+  <% end %>
+</p>
+<% if menu.opens_at.present? && !menu.current? && menu.pickup_days.any? && !menu.ordering_closed? %>
+  <p><em>Another pre-order menu with an earlier pickup day is showing at /pizza first.</em></p>
+<% end %>
+<p><%= link_to "Preview the order page", preorder_path(menu_id: menu.id), target: "_blank" %> (admins can order before it opens)</p>

@@ -5,20 +5,73 @@ class Menu < ApplicationRecord
   has_many :orders
   has_many :order_items, through: :orders
   has_many :messages, class_name: "Ahoy::Message"
+  has_many :modifiers, dependent: :destroy
   has_paper_trail
   default_scope { order("LOWER(week_id) desc") }
 
   # Explicit attribute needed so older migrations can load Menu before the column exists
   attribute :menu_type, :string, default: "regular"
-  enum :menu_type, { regular: "regular", holiday: "holiday" }
+  # preorder: a guest-chef night like Pizza Mazone (#449). Card only, fixed
+  # prices, pickup time slots, toppings, and it goes live on its own at
+  # opens_at (no "make current" step).
+  enum :menu_type, { regular: "regular", holiday: "holiday", preorder: "preorder" }
 
   validates :week_id, presence: true, uniqueness: { scope: :menu_type }
+  validates :max_per_order, numericality: { only_integer: true, greater_than: 0 }, allow_nil: true
   validate :week_id_unchanged_once_locked, on: :update
 
   # Once a menu has gone out to subscribers or taken orders it belongs to its week
   # for good. Moving it would drag its orders and pickup days along with it.
   def week_locked?
     persisted? && (emailed_at_in_database.present? || orders.exists?)
+  end
+
+  # Menus picked up during a week. week_id is typed in by hand and has been a
+  # week off (the 11/12–11/14/2026 menu was filed as 26w47, leaving 26w46
+  # looking empty), so when a menu has pickup days, its first one decides which
+  # week it belongs to. A menu with no pickup days yet falls back to week_id.
+  def self.for_pickup_week(week_id)
+    week_start = Time.zone.from_week_id(week_id).beginning_of_day
+    picked_up = PickupDay.unscoped.group(:menu_id)
+      .having("MIN(pickup_at) >= ? AND MIN(pickup_at) < ?", week_start, week_start + 7.days)
+      .pluck(:menu_id)
+    undated = unscoped.where(week_id: week_id).where.missing(:pickup_days).pluck(:id)
+    where(id: picked_up + undated)
+  end
+
+  # Created but never filled in: nothing to order, nobody told, nothing ordered.
+  def draft?
+    emailed_at.blank? && !current? && menu_items.none? && orders.none?
+  end
+
+  def first_pickup_at
+    pickup_days.minimum(:pickup_at)
+  end
+
+  # The week the menu is actually picked up in, by its first pickup day; nil
+  # until it has pickup days.
+  def pickup_week_id
+    first_pickup_at&.week_id
+  end
+
+  # A regular menu filed under a different week than its first pickup day.
+  # Holiday menus take orders weeks ahead and aren't held to this.
+  def week_mismatch?
+    regular? && pickup_week_id.present? && pickup_week_id != week_id
+  end
+
+  def week_mismatch_message
+    return unless week_mismatch?
+    mismatch = "This menu is filed under #{week_id}, but its first pickup day " \
+               "(#{first_pickup_at.strftime('%a %-m/%-d')}) is in #{pickup_week_id}."
+    if week_locked?
+      "#{mismatch} It's been emailed or has orders, so its week can't change now; " \
+        "reports go by the pickup days."
+    else
+      "#{mismatch} Edit the menu and change its week to #{pickup_week_id} before emailing it " \
+        "(if another menu holds that week, delete or move that one first). " \
+        "Once it's emailed, the week can't be changed."
+    end
   end
 
   def self.current
@@ -32,11 +85,27 @@ class Menu < ApplicationRecord
     nil
   end
 
-  def self.for_current_week_id
-    Menu.find_by(week_id: Time.zone.now.week_id)
+  # The pre-order menu /pizza shows: the one with the next pickup day that
+  # hasn't ended (today's counts until midnight), among those given an
+  # opens_at. Before opens_at it is shown with "pre-orders open ..."; after
+  # its deadline, as closed.
+  def self.current_preorder
+    unscoped.preorder.where.not(opens_at: nil)
+            .joins(:pickup_days)
+            .where("pickup_days.pickup_at >= ?", Time.zone.now.beginning_of_day)
+            .group("menus.id")
+            .order(Arel.sql("MIN(pickup_days.pickup_at)"))
+            .first
   end
 
+  # Before opens_at, a pre-order menu takes no orders (admins excepted).
+  def not_open_yet?
+    opens_at.present? && Time.zone.now < opens_at
+  end
+
+  # A preorder menu goes live by itself, so there's nothing to make current.
   def make_current!
+    raise "Pre-order menus go live by themselves at their opens-at time." if preorder?
     if holiday?
       Setting.holiday_menu_id = self.id
     else
@@ -45,19 +114,17 @@ class Menu < ApplicationRecord
   end
 
   def current?
-    if holiday?
+    if preorder?
+      self.id == Menu.current_preorder&.id
+    elsif holiday?
       self.id == Setting.holiday_menu_id
     else
       self.id == Setting.menu_id
     end
   end
 
-  def for_current_week_id?
-    self.week_id == Time.zone.now.week_id
-  end
-
   def can_publish?
-    if holiday?
+    if holiday? || preorder?
       latest_deadline.present? && Time.zone.now < latest_deadline
     else
       self.week_id >= Time.zone.now.week_id
@@ -124,12 +191,40 @@ class Menu < ApplicationRecord
     @day_of_note_html ||= MARKDOWN.render(self.day_of_note || "").html_safe
   end
 
+  # Raised when publish_to_subscribers! refuses to send; the message is shown
+  # to the admin.
+  class PublishError < StandardError; end
+
+  # How long after one send before another may start. SendWeeklyMenuJob only
+  # skips subscribers whose email has already been delivered, so a second send
+  # while the first batch is still going out would email everyone again.
+  RESEND_WAIT = 15.minutes
+
   def publish_to_subscribers!
-    unless can_publish?
-      throw "can only publish_to_subscribers for current week's menu or future week's menu"
+    if preorder?
+      raise PublishError, "Pre-order menus aren't emailed. They show up in the weekly menu email and at /pizza on their own."
     end
-    self.make_current!
-    self.touch :emailed_at # create audit that email was sent
+    if holiday?
+      raise PublishError, "Holiday menus aren't emailed to subscribers. Open it for orders and announce it in the regular menu's subscriber note."
+    end
+    unless can_publish?
+      raise PublishError, "can only publish_to_subscribers for current week's menu or future week's menu"
+    end
+    # Once emailed the week is locked, so a wrong label has to be caught while
+    # it can still be fixed.
+    raise PublishError, week_mismatch_message if week_mismatch? && !week_locked?
+
+    # Row lock, so two sends started at the same moment can't both get through.
+    with_lock do
+      if emailed_at.present? && emailed_at > RESEND_WAIT.ago
+        ago = ActionController::Base.helpers.time_ago_in_words(emailed_at)
+        raise PublishError, "This menu was emailed #{ago} ago and those emails may still be going out. " \
+                            "Wait #{RESEND_WAIT.inspect} after a send before sending again."
+      end
+      self.make_current!
+      self.touch :emailed_at # create audit that email was sent
+    end
+
     SendWeeklyMenuJob.users_to_email_count(self).tap do
       # Pass the specific menu ID to the job
       SendWeeklyMenuJob.perform_later(id)
@@ -138,6 +233,30 @@ class Menu < ApplicationRecord
 
   def ordering_closed?
     Time.zone.now > self.latest_deadline
+  end
+
+  # "Thursday 12/10, pickup 6pm–8:30pm. Pre-orders open Tue 12/8 at 12pm."
+  # for the weekly menu email, the /menu banner and the /pizza preview card.
+  def preorder_summary
+    day = pickup_days.first
+    return "" unless day
+
+    times = PickupDay.slot_label(day.pickup_at)
+    times += "–#{PickupDay.slot_label(day.pickup_end_at)}" if day.pickup_end_at
+    text = "#{day.long_name}, pickup #{times}."
+    if not_open_yet?
+      text + " Pre-orders open #{opens_at.strftime('%a %-m/%-d at %-l:%M%P')}."
+    elsif !ordering_closed?
+      text + " Order by #{day.order_deadline_at.strftime('%a %-m/%-d at %-l:%M%P')}."
+    else
+      text
+    end
+  end
+
+  # A pre-order menu picked up in this week (#449), for the weekly menu email
+  # and the /menu banner.
+  def self.preorder_for_week(week_id)
+    for_pickup_week(week_id).preorder.where.not(opens_at: nil).first
   end
 
   def earliest_deadline
@@ -165,6 +284,7 @@ class Menu < ApplicationRecord
     # if there are already items in this menu, append these new ones to the end by offsetting the sort order index
     sort_offset = self.menu_items.pluck(:sort_order).compact.max || 0
 
+    menu_item_map = {}
     original_menu.sorted_menu_items.each_with_index do |original_mi, index|
       new_mi = self.menu_items.create!(
         item_id: original_mi.item_id,
@@ -173,6 +293,7 @@ class Menu < ApplicationRecord
         pay_what_you_can: original_mi.pay_what_you_can,
         sort_order: sort_offset + index,
       )
+      menu_item_map[original_mi.id] = new_mi
 
       original_mi.menu_item_pickup_days.each do |mipud|
         new_mi.menu_item_pickup_days.create!(
@@ -181,13 +302,32 @@ class Menu < ApplicationRecord
         )
       end
     end
+
+    copy_modifiers_from(original_menu, menu_item_map)
+  end
+
+  # Toppings and which pizza types allow them (#449). Stock limits carry over
+  # like item limits do: a 0 (sold out) becomes unlimited.
+  def copy_modifiers_from(original_menu, menu_item_map)
+    original_menu.modifiers.includes(:menu_item_modifiers).each do |original|
+      modifier = modifiers.create!(
+        name: original.name, price: original.price, sort_order: original.sort_order,
+        limit: original.limit&.positive? ? original.limit : nil
+      )
+      original.menu_item_modifiers.each do |mim|
+        new_mi = menu_item_map[mim.menu_item_id]
+        modifier.menu_item_modifiers.create!(menu_item: new_mi) if new_mi
+      end
+    end
   end
 
   def map_pickup_days_from(original_menu)
     # we intentionally don't support multiple pickup days on the same weekday
 
-    original_week_start = Time.zone.from_week_id(original_menu.week_id)
-    target_week_start = Time.zone.from_week_id(self.week_id)
+    # Measure from the weeks the menus are really picked up in: week_id is typed
+    # by hand and has been a week off, which put copied days in the wrong week.
+    original_week_start = original_menu.pickup_week_start
+    target_week_start = pickup_week_start
 
     target_days_by_wday = self.pickup_days.index_by { |day| day.pickup_at.wday }
 
@@ -198,6 +338,9 @@ class Menu < ApplicationRecord
           target_day = pickup_days.create!(
             pickup_at: target_week_start + (pickup_day.pickup_at - original_week_start),
             order_deadline_at: target_week_start + (pickup_day.order_deadline_at - original_week_start),
+            pickup_end_at: pickup_day.pickup_end_at && target_week_start + (pickup_day.pickup_end_at - original_week_start),
+            slot_minutes: pickup_day.slot_minutes,
+            slot_capacity: pickup_day.slot_capacity,
           )
           target_days_by_wday[pickup_day.pickup_at.wday] = target_day
         end
@@ -222,6 +365,12 @@ class Menu < ApplicationRecord
     end
 
     update!(attrs) if attrs.any?
+  end
+
+  # Start of the week the menu is picked up in (its first pickup day's week,
+  # else its week_id), in from_week_id's terms, so pickup offsets line up.
+  def pickup_week_start
+    Time.zone.from_week_id(pickup_week_id || week_id)
   end
 
   MARKDOWN = Redcarpet::Markdown.new(Redcarpet::Render::HTML, autolink: true, tables: true)

@@ -1,0 +1,15 @@
+<%-
+  title = @menu&.name || "Pre-orders"
+  description = @menu&.pickup_days&.any? ? "#{Setting.shop.name}: #{@menu.preorder_summary}" : "Pre-order from #{Setting.shop.name}."
+  content_for :title, title
+-%>
+<%- content_for :head do %>
+  <meta name="description" content="<%= description %>">
+  <meta property="og:title" content="<%= title %>">
+  <meta property="og:description" content="<%= description %>">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="<%= preorder_url %>">
+  <meta property="og:image" content="<%= image_url("#{Setting.shop.id}-logo.png") %>">
+<%- end %>
+<div id="react-preorder"<%= " data-menu-id=#{@menu.id}".html_safe if @menu && params[:menu_id].present? %>></div>
+<%= vite_typescript_tag 'preorder.tsx' %>

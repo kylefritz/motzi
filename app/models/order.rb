@@ -6,6 +6,10 @@ class Order < ApplicationRecord
   has_paper_trail
   visitable :ahoy_visit
   scope :with_comments, -> { where("COALESCE(TRIM(comments), '') <> ''",) }
+  # The one definition of a marketplace order vs a credit order: a marketplace
+  # order has an amount (0 for a $0 pay-what-you-can order, which has no Stripe
+  # charge), a credit order has none. Credit balances use the same test
+  # (app/sql_queries/_user_credits.sql.erb, User#credit_ledger).
   scope :marketplace, -> { where("stripe_charge_amount is not NULL") }
   scope :subscriber, -> { where("stripe_charge_amount is NULL") }
 
@@ -49,7 +53,16 @@ class Order < ApplicationRecord
     order_items.filter { |oi| oi.pickup_day == pickup_day && !oi.pay_it_forward? }
   end
 
-  def item_list
+  # Days this order has something to pick up (pay it forward isn't picked up).
+  def pickup_days_with_items
+    PickupDay.where(id: order_items.map(&:pickup_day_id).uniq)
+             .sort_by(&:pickup_at)
+             .reject { |pickup_day| items_for_pickup(pickup_day).empty? }
+  end
+
+  # "Thu: Classic; 6x Pumpkin". long_days labels each day with its weekday
+  # and date instead ("Thursday 1/3: ..."), for the confirmation email.
+  def item_list(long_days: false)
     if order_items.empty?
       return "No items"
     end
@@ -57,19 +70,17 @@ class Order < ApplicationRecord
       prior_day_had_items = false
 
       pay_it_forwards = order_items.filter { |oi| oi.pay_it_forward? }
-      pickup_days = PickupDay.where(id: order_items.map(&:pickup_day_id).uniq).sort_by(&:pickup_at)
 
-      pickup_days.each do |pickup_day|
+      pickup_days_with_items.each do |pickup_day|
         day_items = items_for_pickup(pickup_day)
-        next if day_items.empty?
 
-        s << "#{prior_day_had_items ? ". " : ""}#{pickup_day.day_abbr}: "
+        s << "#{prior_day_had_items ? ". " : ""}#{long_days ? pickup_day.long_name : pickup_day.day_abbr}: "
 
         prior_day_had_items = true
 
         counts = Hash.new(0).tap do |counts|
           day_items.each do |oi|
-            counts[oi.item.name] += oi.quantity
+            counts[oi.display_name] += oi.quantity
           end
         end
         day_item_names = counts.keys.natural_sort
@@ -94,6 +105,17 @@ class Order < ApplicationRecord
         s << pay_it_forwards.first.item.name
       end
     end.string
+  end
+
+  # "Thursday 12/10, pickup at 6:20pm" for a pre-order with a time slot
+  # (#449), else the pickup day's "Thursday 12/10, pickup after 6pm".
+  def pickup_summary(pickup_day)
+    return pickup_day.pickup_summary unless pickup_slot_at
+    "#{pickup_day.long_name}, pickup at #{PickupDay.slot_label(pickup_slot_at)}"
+  end
+
+  def pickup_slot_label
+    pickup_slot_at && PickupDay.slot_label(pickup_slot_at)
   end
 
   def name

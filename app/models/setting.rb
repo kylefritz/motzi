@@ -6,19 +6,24 @@ class Setting < RailsSettings::Base
   field :holiday_menu_id, type: :integer, default: nil
   field :google_analytics_tracker, default: nil, type: :string
   field :automated_reminder_emails, default: true, type: :boolean
-  field :pickup_day1, default: "Tuesday", type: :string
-  field :pickup_day2, default: "Thursday", type: :string
   field :leadtime_hours, default: 27, type: :integer
   field :reminder_hours, default: 3, type: :integer
   field :pickup_instructions, type: :string
   field :credit_purchase_note, type: :string
   field :signup_form_note, type: :string
   field :accepting_subscribers, default: true, type: :boolean
-  field :anomaly_model, default: "claude-sonnet-4-6", type: :string
+  field :anomaly_model, default: "claude-sonnet-5-5", type: :string
   # What "/" serves: "menu" redirects to the weekly menu (pre-#351 behavior);
   # "marketing" makes the marketing pages public. Flip it in Advanced → Settings.
   HOMEPAGES = %w[menu marketing].freeze
   field :homepage, default: "menu", type: :string, validates: { inclusion: { in: HOMEPAGES } }
+
+  # Pizza pre-orders (#449) stay hidden until launch: for everyone but admins,
+  # /pizza is a 404, orders to a pre-order menu are refused, and the /menu
+  # banner and weekly-email block are left out. Admins see all of it, so staff
+  # can try it on the live site. To launch, add a Setting in Advanced →
+  # Settings with var "preorders_public" and value "true".
+  field :preorders_public, default: false, type: :boolean
 
   def self.marketing_live?
     homepage == "marketing"

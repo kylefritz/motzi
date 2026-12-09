@@ -60,8 +60,9 @@ class StripeCheckout
       charge_id = charge.is_a?(String) ? charge : charge&.id
       new(
         payment_intent_id: intent.id,
-        # A paid order is told apart from a credit-spending one by
-        # stripe_charge_id (see User#credits), so it must never be blank.
+        # Admin links a paid order to its Stripe payment by stripe_charge_id,
+        # so it must never be blank. (What tells a paid order from a
+        # credit-spending one is the amount: see Order.subscriber.)
         charge_id: charge_id.presence || intent.id,
         receipt_url: charge.respond_to?(:receipt_url) ? charge.receipt_url : nil,
         amount: BigDecimal(intent.amount) / 100
@@ -173,15 +174,22 @@ class StripeCheckout
   end
 
   # Cart lines as "item_id:pickup_day_id:quantity,..." so a cart fits in
-  # Stripe metadata.
+  # Stripe metadata. A line with modifiers (#449) adds them as
+  # ":modifier_id.modifier_id".
   def self.encode_cart(cart_items)
-    cart_items.map { |attrs| [ attrs[:item_id], attrs[:pickup_day_id], attrs[:quantity] ].map(&:to_i).join(":") }.join(",")
+    cart_items.map do |attrs|
+      fields = [ attrs[:item_id], attrs[:pickup_day_id], attrs[:quantity] ].map(&:to_i)
+      modifier_ids = Array(attrs[:modifier_ids]).map(&:to_i)
+      fields << modifier_ids.join(".") if modifier_ids.any?
+      fields.join(":")
+    end.join(",")
   end
 
   def self.decode_cart(encoded)
     encoded.to_s.split(",").map do |line|
-      item_id, pickup_day_id, quantity = line.split(":").map(&:to_i)
-      { item_id:, pickup_day_id:, quantity: }
+      item_id, pickup_day_id, quantity, modifiers = line.split(":")
+      { item_id: item_id.to_i, pickup_day_id: pickup_day_id.to_i, quantity: quantity.to_i,
+        modifier_ids: modifiers.to_s.split(".").map(&:to_i) }
     end
   end
 

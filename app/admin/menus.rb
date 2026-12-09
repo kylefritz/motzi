@@ -1,6 +1,6 @@
 ActiveAdmin.register Menu do
   menu priority: 2
-  permit_params :name, :menu_note, :subscriber_note, :week_id, :day_of_note, :menu_type
+  permit_params :name, :menu_note, :subscriber_note, :week_id, :day_of_note, :menu_type, :opens_at, :max_per_order
   includes :pickup_days, menu_items: [ :item ]
   config.sort_order = "LOWER(week_id) desc"
 
@@ -18,6 +18,7 @@ ActiveAdmin.register Menu do
   scope("emailed") { |scope| scope.where("emailed_at is not null") }
   scope("not emailed") { |scope| scope.where("emailed_at is null") }
   scope("holiday menus") { |scope| scope.holiday }
+  scope("pre-order menus") { |scope| scope.preorder }
 
   # create big buttons on every menu page
   action_item :preview, except: [ :index, :new ] do
@@ -39,6 +40,10 @@ ActiveAdmin.register Menu do
         br
         status_tag "Holiday", color: "orange", style: "margin-left: 3px"
       end
+      if menu.preorder?
+        br
+        status_tag "Pre-order", color: "orange", style: "margin-left: 3px"
+      end
     end
     column :items do |menu|
       ul style: "list-style: \tdisc outside none !important; white-space: nowrap" do
@@ -51,6 +56,11 @@ ActiveAdmin.register Menu do
       para auto_link menu.week_id
       t = Time.zone.from_week_id(menu.week_id)
       small "#{t.strftime('%a %m/%d')}"
+      if menu.week_mismatch?
+        br
+        status_tag "Pickups in #{menu.pickup_week_id}", class: "week-mismatch", color: "red",
+                   title: menu.week_mismatch_message
+      end
     end
     column :stats do |menu|
       if menu.emailed_at.blank? || menu.emailed_at > 6.weeks.ago
@@ -82,15 +92,23 @@ ActiveAdmin.register Menu do
           .group_by(&:first).transform_values { |pairs| pairs.map(&:last) }
     end
 
+    # Empty regular menus holding this week or a later one, by week. A blank
+    # draft at 26w46 once pushed the next new menu to 26w47 without a word.
+    def empty_drafts(menu)
+      Menu.regular.where.not(id: menu.id).where("week_id >= ?", Time.zone.now.week_id)
+          .select(&:draft?).index_by(&:week_id)
+    end
+
     # Each option carries data-taken so the picker script can re-disable options
     # when the menu type changes; disabled is set server-side for the current type.
-    def week_options(menu, taken)
+    def week_options(menu, taken, drafts)
       week_ids = (0..10).map { |i| (Time.zone.now + i.weeks).week_id }
       week_ids.push(menu.week_id) if menu.week_id.present?
       week_ids.uniq.sort.map do |w|
         t = Time.zone.from_week_id(w).strftime("%a %m/%d")
         types_taken = taken[w] || []
-        suffix = types_taken.any? ? " (has #{types_taken.join(', ')})" : ""
+        labels = types_taken.map { |type| type == "regular" && drafts[w] ? "empty draft ##{drafts[w].id}" : type }
+        suffix = labels.any? ? " (has #{labels.join(', ')})" : ""
         [ "#{w} starts #{t}#{suffix}", w,
           { disabled: types_taken.include?(menu.menu_type), data: { taken: types_taken.join(",") } } ]
       end
@@ -112,15 +130,35 @@ ActiveAdmin.register Menu do
 
     menu = f.object
     taken = weeks_taken(menu)
+    drafts = menu.week_locked? ? {} : empty_drafts(menu)
+
+    if menu.week_mismatch?
+      para menu.week_mismatch_message, class: "flash flash_alert week-mismatch"
+    end
+    if menu.new_record? && drafts.any?
+      div class: "flash flash_alert empty-drafts" do
+        drafts.values.sort_by(&:week_id).each do |draft|
+          para do
+            text_node "#{draft.week_id} already has an empty menu (##{draft.id}), so it's not in the week list below. " \
+                      "If this new menu is for that week, "
+            a "fill in that one instead", href: edit_admin_menu_path(draft)
+            text_node " or "
+            a "delete it", href: admin_menu_path(draft)
+            text_node " first."
+          end
+        end
+      end
+    end
 
     inputs do
       input :menu_type, as: :select,
-            collection: [ [ "Regular", "regular" ], [ "Holiday", "holiday" ] ],
+            collection: [ [ "Regular", "regular" ], [ "Holiday", "holiday" ],
+                          [ "Pre-order (pizza night: pickup times, toppings)", "preorder" ] ],
             include_blank: false
       if menu.week_locked?
         input :week_id, as: :string, input_html: { disabled: true }, hint: week_locked_hint(menu)
       else
-        input :week_id, as: :select, collection: week_options(menu, taken), include_blank: false,
+        input :week_id, as: :select, collection: week_options(menu, taken, drafts), include_blank: false,
               selected: default_week_id(menu, taken)
       end
       input :name
@@ -133,6 +171,15 @@ ActiveAdmin.register Menu do
       input :menu_note
       input :day_of_note, placeholder: "Included in reminder emails sent out on pickup day"
     end
+    inputs "Pre-orders (pizza night)" do
+      para "For pre-order menus only. The menu shows up at #{preorder_url} and in the weekly menu email by itself; " \
+           "online ordering opens at this time and closes at the pickup day's order deadline " \
+           "(set that before service, so walk-ups go on Square).",
+           style: "margin-left: 20%; padding-left: 8px; color: #6B615B"
+      input :opens_at, as: :string, hint: "e.g. Tuesday at noon. Leave blank to keep the menu hidden.",
+            input_html: { type: "datetime-local", value: menu.opens_at&.strftime("%Y-%m-%dT%H:%M") }
+      input :max_per_order, hint: "e.g. 2 pizzas per order. Blank for no limit."
+    end
     actions
     render "admin/menus/week_picker_script" unless menu.week_locked?
   end
@@ -143,6 +190,9 @@ ActiveAdmin.register Menu do
         span menu.week_id
         if menu.current?
           status_tag true, style: "margin-left: 3px", label: "Current"
+        end
+        if menu.week_mismatch?
+          para menu.week_mismatch_message, class: "flash flash_alert week-mismatch", style: "margin-top: 8px"
         end
       end
       row :sales do
@@ -161,7 +211,9 @@ ActiveAdmin.register Menu do
         render "builder"
       end
       row :send_test_email do
-        if menu.holiday?
+        if menu.preorder?
+          em "Pre-order menus don't send their own email: they're added to the weekly menu email for their week."
+        elsif menu.holiday?
           em "Holiday menus don't send emails — announce in the regular weekly menu's subscriber note."
         else
           button_to("Send yourself a test menu email", test_email_admin_menu_path(menu), method: :post)
@@ -170,11 +222,22 @@ ActiveAdmin.register Menu do
       row :created_at
       row :updated_at
       row :emailed_at do
-        if menu.holiday?
+        if menu.preorder?
+          render "preorder_status", menu: menu
+        elsif menu.holiday?
           render "holiday_open", menu: menu
         else
           render "email", { menu: menu }
         end
+      end
+    end
+
+    if menu.preorder?
+      panel "Pre-order setup", id: "preorder-setup" do
+        render "admin/menus/preorder_setup", menu: menu
+      end
+      panel "Pickup list", id: "preorder-pickup-list" do
+        render "admin/menus/preorder_pickup_list", menu: menu
       end
     end
 
@@ -246,6 +309,8 @@ ActiveAdmin.register Menu do
     )
 
     redirect_to collection_path, notice: notice
+  rescue Menu::PublishError => e
+    redirect_to resource_path, alert: e.message
   end
 
   member_action :open_for_orders, method: :post do
