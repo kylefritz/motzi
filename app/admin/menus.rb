@@ -1,6 +1,6 @@
 ActiveAdmin.register Menu do
   menu priority: 2
-  permit_params :name, :menu_note, :subscriber_note, :week_id, :day_of_note, :menu_type
+  permit_params :name, :menu_note, :subscriber_note, :week_id, :day_of_note, :menu_type, :opens_at, :max_per_order
   includes :pickup_days, menu_items: [ :item ]
   config.sort_order = "LOWER(week_id) desc"
 
@@ -18,6 +18,7 @@ ActiveAdmin.register Menu do
   scope("emailed") { |scope| scope.where("emailed_at is not null") }
   scope("not emailed") { |scope| scope.where("emailed_at is null") }
   scope("holiday menus") { |scope| scope.holiday }
+  scope("pre-order menus") { |scope| scope.preorder }
 
   # create big buttons on every menu page
   action_item :preview, except: [ :index, :new ] do
@@ -38,6 +39,10 @@ ActiveAdmin.register Menu do
       if menu.holiday?
         br
         status_tag "Holiday", color: "orange", style: "margin-left: 3px"
+      end
+      if menu.preorder?
+        br
+        status_tag "Pre-order", color: "orange", style: "margin-left: 3px"
       end
     end
     column :items do |menu|
@@ -147,7 +152,8 @@ ActiveAdmin.register Menu do
 
     inputs do
       input :menu_type, as: :select,
-            collection: [ [ "Regular", "regular" ], [ "Holiday", "holiday" ] ],
+            collection: [ [ "Regular", "regular" ], [ "Holiday", "holiday" ],
+                          [ "Pre-order (pizza night: pickup times, toppings)", "preorder" ] ],
             include_blank: false
       if menu.week_locked?
         input :week_id, as: :string, input_html: { disabled: true }, hint: week_locked_hint(menu)
@@ -164,6 +170,15 @@ ActiveAdmin.register Menu do
       input :subscriber_note
       input :menu_note
       input :day_of_note, placeholder: "Included in reminder emails sent out on pickup day"
+    end
+    inputs "Pre-orders (pizza night)" do
+      para "For pre-order menus only. The menu shows up at #{preorder_url} and in the weekly menu email by itself; " \
+           "online ordering opens at this time and closes at the pickup day's order deadline " \
+           "(set that before service, so walk-ups go on Square).",
+           style: "margin-left: 20%; padding-left: 8px; color: #6B615B"
+      input :opens_at, as: :string, hint: "e.g. Tuesday at noon. Leave blank to keep the menu hidden.",
+            input_html: { type: "datetime-local", value: menu.opens_at&.strftime("%Y-%m-%dT%H:%M") }
+      input :max_per_order, hint: "e.g. 2 pizzas per order. Blank for no limit."
     end
     actions
     render "admin/menus/week_picker_script" unless menu.week_locked?
@@ -196,7 +211,9 @@ ActiveAdmin.register Menu do
         render "builder"
       end
       row :send_test_email do
-        if menu.holiday?
+        if menu.preorder?
+          em "Pre-order menus don't send their own email: they're added to the weekly menu email for their week."
+        elsif menu.holiday?
           em "Holiday menus don't send emails — announce in the regular weekly menu's subscriber note."
         else
           button_to("Send yourself a test menu email", test_email_admin_menu_path(menu), method: :post)
@@ -205,11 +222,22 @@ ActiveAdmin.register Menu do
       row :created_at
       row :updated_at
       row :emailed_at do
-        if menu.holiday?
+        if menu.preorder?
+          render "preorder_status", menu: menu
+        elsif menu.holiday?
           render "holiday_open", menu: menu
         else
           render "email", { menu: menu }
         end
+      end
+    end
+
+    if menu.preorder?
+      panel "Pre-order setup", id: "preorder-setup" do
+        render "admin/menus/preorder_setup", menu: menu
+      end
+      panel "Pickup list", id: "preorder-pickup-list" do
+        render "admin/menus/preorder_pickup_list", menu: menu
       end
     end
 

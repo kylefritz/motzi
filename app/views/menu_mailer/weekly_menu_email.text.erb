@@ -8,6 +8,11 @@
 <%= render partial: 'menu_mailer/credits_remaining' %>
 
 This week's menu: <%= current_menu_url(uid: @user.hashid) %>
+<% if @preorder %>
+
+Pre-order: <%= @preorder.name %>. <%= @preorder.preorder_summary %>
+<%= preorder_url %>
+<% end %>
 
 <%= ordering_deadline_text(@menu) %>.
 

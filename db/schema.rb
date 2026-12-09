@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_11_120100) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_29_120000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pg_stat_statements"
@@ -322,6 +322,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_11_120100) do
     t.index "lower((name)::text)", name: "index_items_on_LOWER_name"
   end
 
+  create_table "menu_item_modifiers", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.bigint "menu_item_id", null: false
+    t.bigint "modifier_id", null: false
+    t.datetime "updated_at", null: false
+    t.index [ "menu_item_id", "modifier_id" ], name: "index_menu_item_modifiers_on_menu_item_id_and_modifier_id", unique: true
+    t.index [ "menu_item_id" ], name: "index_menu_item_modifiers_on_menu_item_id"
+    t.index [ "modifier_id" ], name: "index_menu_item_modifiers_on_modifier_id"
+  end
+
   create_table "menu_item_pickup_days", force: :cascade do |t|
     t.datetime "created_at", null: false
     t.integer "limit"
@@ -350,19 +360,43 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_11_120100) do
     t.datetime "created_at", null: false
     t.text "day_of_note"
     t.datetime "emailed_at", precision: nil
+    t.integer "max_per_order"
     t.text "menu_note"
     t.string "menu_type", default: "regular", null: false
     t.string "name"
+    t.datetime "opens_at"
     t.text "subscriber_note"
     t.datetime "updated_at", null: false
     t.string "week_id", null: false
     t.index [ "week_id", "menu_type" ], name: "index_menus_on_week_id_and_menu_type", unique: true
   end
 
+  create_table "modifiers", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.integer "limit"
+    t.bigint "menu_id", null: false
+    t.string "name", null: false
+    t.decimal "price", precision: 8, scale: 2, default: "0.0", null: false
+    t.integer "sort_order"
+    t.datetime "updated_at", null: false
+    t.index [ "menu_id" ], name: "index_modifiers_on_menu_id"
+  end
+
+  create_table "order_item_modifiers", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.bigint "modifier_id", null: false
+    t.bigint "order_item_id", null: false
+    t.decimal "price", precision: 8, scale: 2, null: false
+    t.datetime "updated_at", null: false
+    t.index [ "modifier_id" ], name: "index_order_item_modifiers_on_modifier_id"
+    t.index [ "order_item_id" ], name: "index_order_item_modifiers_on_order_item_id"
+  end
+
   create_table "order_items", force: :cascade do |t|
     t.datetime "created_at", null: false
     t.integer "credits", null: false
     t.bigint "item_id"
+    t.string "modifier_names"
     t.bigint "order_id"
     t.bigint "pickup_day_id", null: false
     t.decimal "price", precision: 8, scale: 2, null: false
@@ -378,12 +412,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_11_120100) do
     t.text "comments"
     t.datetime "created_at", null: false
     t.bigint "menu_id"
+    t.datetime "pickup_slot_at"
     t.decimal "stripe_charge_amount", precision: 8, scale: 2
     t.string "stripe_charge_id"
     t.string "stripe_payment_intent_id"
     t.string "stripe_receipt_url"
     t.datetime "updated_at", null: false
     t.bigint "user_id"
+    t.index [ "menu_id", "pickup_slot_at" ], name: "index_orders_on_menu_id_and_pickup_slot_at"
     t.index [ "menu_id" ], name: "index_orders_on_menu_id"
     t.index [ "stripe_payment_intent_id" ], name: "index_orders_on_stripe_payment_intent_id", unique: true, where: "(stripe_payment_intent_id IS NOT NULL)"
     t.index [ "user_id" ], name: "index_orders_on_user_id"
@@ -394,6 +430,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_11_120100) do
     t.bigint "menu_id", null: false
     t.datetime "order_deadline_at", precision: nil, null: false
     t.datetime "pickup_at", precision: nil, null: false
+    t.datetime "pickup_end_at"
+    t.integer "slot_capacity"
+    t.integer "slot_minutes"
     t.datetime "updated_at", null: false
     t.index [ "menu_id" ], name: "index_pickup_days_on_menu_id"
   end
@@ -637,6 +676,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_11_120100) do
   add_foreign_key "analysis_replies", "users"
   add_foreign_key "anomaly_analyses", "users"
   add_foreign_key "error_events", "users"
+  add_foreign_key "menu_item_modifiers", "menu_items"
+  add_foreign_key "menu_item_modifiers", "modifiers"
+  add_foreign_key "modifiers", "menus"
+  add_foreign_key "order_item_modifiers", "modifiers"
+  add_foreign_key "order_item_modifiers", "order_items"
   add_foreign_key "solid_queue_batch_executions", "solid_queue_batches", column: "batch_id", on_delete: :cascade
   add_foreign_key "solid_queue_batch_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade
   add_foreign_key "solid_queue_blocked_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade

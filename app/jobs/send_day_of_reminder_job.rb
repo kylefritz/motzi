@@ -10,6 +10,9 @@ class SendDayOfReminderJob < ApplicationJob
 
     PickupDay.for_pickup_at(Time.zone.now).each do |pickup_day|
       next unless pickup_day.menu.current?
+      # pizza night customers picked a time; the bread reminder's copy
+      # doesn't fit them (#449)
+      next if pickup_day.menu.preorder?
 
       send_reminders_for_day(pickup_day)
     end
