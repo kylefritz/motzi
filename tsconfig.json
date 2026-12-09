@@ -17,7 +17,8 @@
       "menu/*": ["app/javascript/packs/menu/*"],
       "credits/*": ["app/javascript/packs/credits/*"],
       "buy/*": ["app/javascript/packs/buy/*"],
-      "builder/*": ["app/javascript/packs/builder/*"]
+      "builder/*": ["app/javascript/packs/builder/*"],
+      "preorder/*": ["app/javascript/packs/preorder/*"]
     },
     "types": ["bun"]
   },

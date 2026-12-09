@@ -1,0 +1,12 @@
+# Plain red takes pepperoni and basil; sweet & spicy only basil (#449)
+plain_red_pepperoni:
+  menu_item: pizza_plain_red
+  modifier: pepperoni
+
+plain_red_basil:
+  menu_item: pizza_plain_red
+  modifier: basil
+
+sweet_spicy_basil:
+  menu_item: pizza_sweet_spicy
+  modifier: basil

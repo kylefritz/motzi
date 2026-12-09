@@ -18,6 +18,13 @@ class Setting < RailsSettings::Base
   HOMEPAGES = %w[menu marketing].freeze
   field :homepage, default: "menu", type: :string, validates: { inclusion: { in: HOMEPAGES } }
 
+  # Pizza pre-orders (#449) stay hidden until launch: for everyone but admins,
+  # /pizza is a 404, orders to a pre-order menu are refused, and the /menu
+  # banner and weekly-email block are left out. Admins see all of it, so staff
+  # can try it on the live site. To launch, add a Setting in Advanced →
+  # Settings with var "preorders_public" and value "true".
+  field :preorders_public, default: false, type: :boolean
+
   def self.marketing_live?
     homepage == "marketing"
   end

@@ -56,3 +56,20 @@ w26w15_rye:
   <<: *default
   menu: week_26w15
   item: rye
+
+# pizza night (#449): fixed prices
+pizza_plain_red:
+  menu: pizza_night
+  item: plain_red
+  subscriber: true
+  marketplace: true
+  pay_what_you_can: false
+  sort_order: 1
+
+pizza_sweet_spicy:
+  menu: pizza_night
+  item: sweet_spicy
+  subscriber: true
+  marketplace: true
+  pay_what_you_can: false
+  sort_order: 2
