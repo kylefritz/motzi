@@ -14,9 +14,11 @@ class PizzaPreorderFlowTest < ActionDispatch::IntegrationTest
     # open: Tue 12/8 at noon; deadline: Thu 12/10 at 4pm
     travel_to Time.zone.parse("2026-12-09 10:00")
     stub_payment_intent_create
+    Setting.preorders_public = true # launched; the hidden gate is tested in pizza_preorder_gate_test.rb
   end
 
   def teardown
+    Setting.preorders_public = false
     travel_back
   end
 

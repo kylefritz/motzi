@@ -43,6 +43,8 @@ class Admin::MenuControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "new menu form disables weeks taken by the same menu type and preselects the first free week" do
+    # a week no fixture uses: in 26w50 the pizza_night fixture also took it
+    travel_to Time.zone.parse("2027-06-02 10:00")
     this_week = Time.zone.now.week_id
     next_week = (Time.zone.now + 1.week).week_id
     Menu.create!(name: "taken", week_id: this_week, menu_type: "regular")

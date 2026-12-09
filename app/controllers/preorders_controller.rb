@@ -6,6 +6,9 @@ class PreordersController < ApplicationController
   include UserHashidable
 
   def show
+    # hidden until launch (Setting.preorders_public): a 404 like any other
+    raise ActionController::RoutingError, "Not Found" unless preorders_visible?
+
     @menu =
       if params[:menu_id].present? && current_admin_user.present?
         Menu.preorder.find(params[:menu_id]) # admin preview of any pre-order menu

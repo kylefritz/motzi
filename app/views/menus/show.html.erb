@@ -1,4 +1,4 @@
-<%- preorder = Menu.current_preorder %>
+<%- preorder = preorders_visible? && Menu.current_preorder %>
 <%- if preorder && preorder.pickup_days.any? && !preorder.ordering_closed? %>
   <div class="preorder-banner text-center mb-4" id="preorder-banner">
     <div class="preorder-banner-eyebrow">Pre-order</div>

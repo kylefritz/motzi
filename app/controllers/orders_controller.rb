@@ -32,7 +32,10 @@ class OrdersController < ApplicationController
 
     target_menu = params[:menu_id].present? ? Menu.find(params[:menu_id]) : Menu.current
 
-    open_menu_ids = [ Menu.current.id, Menu.current_holiday&.id, Menu.current_preorder&.id ].compact
+    open_menu_ids = [ Menu.current.id, Menu.current_holiday&.id ]
+    # pre-orders take orders from admins only until launch (Setting.preorders_public)
+    open_menu_ids << Menu.current_preorder&.id if Setting.preorders_public?
+    open_menu_ids.compact!
     unless current_admin_user.present? || target_menu.id.in?(open_menu_ids)
       return render_validation_failed("this menu is not available for ordering")
     end
