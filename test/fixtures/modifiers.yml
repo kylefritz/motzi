@@ -1,0 +1,13 @@
+# pizza night (#449)
+pepperoni:
+  menu: pizza_night
+  name: Pepperoni
+  price: 3.00
+  limit: 3
+  sort_order: 1
+
+basil:
+  menu: pizza_night
+  name: Extra basil
+  price: 0
+  sort_order: 2

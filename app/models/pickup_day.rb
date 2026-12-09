@@ -16,6 +16,52 @@ class PickupDay < ApplicationRecord
     where("(pickup_at AT TIME ZONE 'UTC' AT TIME ZONE ?)::date = ?", Time.zone.tzinfo.identifier, date)
   end
 
+  validates :slot_minutes, numericality: { only_integer: true, greater_than: 0 }, allow_nil: true
+  validates :slot_capacity, numericality: { only_integer: true, greater_than: 0 }, allow_nil: true
+  validate :slot_settings_complete
+
+  # Pickup time slots (#449): from pickup_at up to (not including)
+  # pickup_end_at, every slot_minutes, each holding slot_capacity items.
+  # Blank fields mean an ordinary pickup day with no slots.
+  def slotted?
+    slot_minutes.present? && slot_capacity.present? && pickup_end_at.present?
+  end
+
+  def slot_times
+    return [] unless slotted?
+    times = []
+    t = pickup_at
+    while t < pickup_end_at
+      times << t
+      t += slot_minutes.minutes
+    end
+    times
+  end
+
+  def slot?(time)
+    time.present? && slot_times.include?(time)
+  end
+
+  # { slot time (epoch seconds) => items ordered for it } across the menu's orders
+  def slot_counts
+    OrderItem.joins(:order)
+             .where(pickup_day_id: id, orders: { menu_id: menu_id })
+             .where.not(orders: { pickup_slot_at: nil })
+             .group("orders.pickup_slot_at")
+             .sum(:quantity)
+             .transform_keys(&:to_i)
+  end
+
+  # [{ at:, remaining: }] for every slot
+  def slots_with_remaining
+    counts = slot_counts
+    slot_times.map { |t| { at: t, remaining: [ slot_capacity - counts.fetch(t.to_i, 0), 0 ].max } }
+  end
+
+  def self.slot_label(time)
+    time.strftime("%-l:%M%P")
+  end
+
   def self.for_pickup_at(dt)
      PickupDay.where("? between pickup_at - interval '8 hours' AND pickup_at + interval '2 hours' ", dt)
   end
@@ -67,6 +113,17 @@ class PickupDay < ApplicationRecord
   end
 
   private
+
+  def slot_settings_complete
+    fields = [ slot_minutes, slot_capacity, pickup_end_at ]
+    return if fields.all?(&:blank?)
+
+    if fields.any?(&:blank?)
+      errors.add(:base, "Time slots need all three: pickup end, minutes per slot and items per slot")
+    elsif pickup_end_at <= pickup_at
+      errors.add(:pickup_end_at, "must be after the pickup time")
+    end
+  end
 
   def refuse_destroy_with_order_items
     count = order_items.count

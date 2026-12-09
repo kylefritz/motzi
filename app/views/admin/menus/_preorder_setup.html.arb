@@ -1,0 +1,42 @@
+# Pre-order settings (#449): when it opens, the per-order cap, pickup time
+# slots and toppings.
+attributes_table_for menu do
+  row("Opens at") { menu.opens_at ? menu.opens_at.strftime("%a %-m/%-d at %-l:%M%P") : em("not set (hidden)") }
+  row("Max per order") { menu.max_per_order || em("no limit") }
+  row("Edit") { a "Edit opens at / max per order", href: edit_admin_menu_path(menu) }
+end
+
+h4 "Pickup times"
+if menu.pickup_days.empty?
+  para "Add a pickup day in the menu builder above, then set its time slots here."
+end
+table_for menu.pickup_days do
+  column("Day") { |day| day.name_abbr }
+  column("Pickup") do |day|
+    times = PickupDay.slot_label(day.pickup_at)
+    times += "–#{PickupDay.slot_label(day.pickup_end_at)}" if day.pickup_end_at
+    times
+  end
+  column("Order deadline") { |day| day.order_deadline_at.strftime("%a %-m/%-d %-l:%M%P") }
+  column("Slots") do |day|
+    if day.slotted?
+      "every #{day.slot_minutes} min, #{day.slot_capacity} per slot (#{day.slot_times.size} slots, #{day.slot_times.size * day.slot_capacity} max)"
+    else
+      em "no time slots"
+    end
+  end
+  column("") { |day| a "Edit times & slots", href: edit_admin_pickup_day_path(day) }
+end
+
+h4 "Toppings"
+para "Each topping lists the pizzas that can have it. Its stock is for the whole night, across those pizzas.",
+     style: "color: #6B615B"
+ordered = Modifier.ordered_counts(menu)
+table_for menu.modifiers.includes(menu_items: :item) do
+  column(:name)
+  column(:price) { |m| number_to_currency(m.price) }
+  column("Stock") { |m| m.limit.nil? ? "unlimited" : "#{m.remaining(ordered.fetch(m.id, 0))} of #{m.limit} left" }
+  column("Pizzas") { |m| m.menu_items.map { |mi| mi.item.name }.sort.join(", ") }
+  column("") { |m| a "Edit", href: edit_admin_modifier_path(m) }
+end
+para { a "Add a topping", href: new_admin_modifier_path(modifier: { menu_id: menu.id }) }

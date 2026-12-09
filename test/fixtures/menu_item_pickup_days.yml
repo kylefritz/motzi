@@ -73,3 +73,12 @@ w26w15_rye_fri:
 w26w15_rye_sat:
   menu_item: w26w15_rye
   pickup_day: w26w15_sat
+
+# pizza night (#449)
+pizza_plain_red_thu:
+  menu_item: pizza_plain_red
+  pickup_day: pizza_thu
+
+pizza_sweet_spicy_thu:
+  menu_item: pizza_sweet_spicy
+  pickup_day: pizza_thu

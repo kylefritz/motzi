@@ -37,7 +37,7 @@
           <strong style="color: #352C63; font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase;">Pickup Details</strong>
           <br /><br />
           <% @order.pickup_days_with_items.each do |pickup_day| %>
-          <strong><%= pickup_day.pickup_summary %></strong><br />
+          <strong><%= @order.pickup_summary(pickup_day) %></strong><br />
           <% end %>
           <%= Setting.pickup_instructions_html %>
         </mj-text>

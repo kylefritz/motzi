@@ -7,6 +7,7 @@ import type {
   CreditItemResponse,
   ErrorEventRequest,
   MenuResponse,
+  PreorderResponse,
 } from "./api.generated";
 
 export type {
@@ -15,6 +16,21 @@ export type {
   CreditItemResponse,
   ErrorEventRequest,
   MenuResponse,
+  PreorderResponse,
+};
+
+// Pizza night pre-orders (#449)
+export type PreorderMenu = NonNullable<PreorderResponse["menu"]>;
+export type PreorderPickupDay = PreorderResponse["pickupDays"][number];
+export type PreorderSlot = PreorderPickupDay["slots"][number];
+export type PreorderModifier = PreorderResponse["modifiers"][number];
+export type PreorderItem = PreorderResponse["items"][number];
+export type PlacedPreorder = NonNullable<PreorderResponse["placedOrder"]>;
+export type PreorderCartLine = {
+  itemId: number;
+  quantity: number;
+  pickupDayId: number;
+  modifierIds: number[];
 };
 
 export type Menu = MenuResponse["menu"];

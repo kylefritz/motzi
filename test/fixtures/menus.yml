@@ -56,3 +56,12 @@ week_26w15:
   week_id: 26w10
   subscriber_note: |
     Regular bread this week!
+
+# pizza night (#449): Thursday 12/10/2026, opens Tue 12/8 at noon
+pizza_night:
+  name: Pizza Mazone
+  week_id: 26w50
+  menu_type: preorder
+  opens_at: <%= Time.zone.parse("2026-12-08 12:00") %>
+  max_per_order: 2
+  menu_note: Ezra's pizza night!

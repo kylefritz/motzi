@@ -35,6 +35,12 @@ class ApplicationController < ActionController::Base
     end
   end
 
+  # Pizza pre-orders (#449) are admin-only until Setting.preorders_public.
+  def preorders_visible?
+    Setting.preorders_public? || current_admin_user.present?
+  end
+  helper_method :preorders_visible?
+
   def push_gon
     gon.push({
       stripe_api_key: ENV["STRIPE_PUBLISHABLE_KEY"],
