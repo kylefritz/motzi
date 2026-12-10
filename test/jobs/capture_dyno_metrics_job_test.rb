@@ -7,7 +7,31 @@ class CaptureDynoMetricsJobTest < ActiveSupport::TestCase
   SAMPLE_LOGS = File.read(Rails.root.join("test/fixtures/files/heroku_memory_logs.txt"))
 
   # Assertions read back the rows the job writes; start without the fixtures.
-  setup { DynoMetric.delete_all }
+  # The job only runs on Heroku, which sets DYNO.
+  setup do
+    DynoMetric.delete_all
+    @original_dyno = ENV["DYNO"]
+    ENV["DYNO"] = "worker.1"
+  end
+
+  teardown { @original_dyno ? ENV["DYNO"] = @original_dyno : ENV.delete("DYNO") }
+
+  test "perform does nothing off Heroku (no DYNO)" do
+    ENV.delete("DYNO")
+    ENV["HEROKU_API_KEY"] ||= "test-key-for-ci"
+
+    assert_no_difference "DynoMetric.count" do
+      CaptureDynoMetricsJob.perform_now
+    end
+    assert_not_requested :post, "https://api.heroku.com/apps/motzibread/log-sessions"
+  end
+
+  test "rows it writes are tagged as Heroku log samples" do
+    ENV["HEROKU_API_KEY"] ||= "test-key-for-ci"
+    stub_heroku_api(SAMPLE_LOGS) { CaptureDynoMetricsJob.perform_now }
+
+    assert_equal [ DynoMetric::HEROKU_LOG ], DynoMetric.distinct.pluck(:source)
+  end
 
   test "parse_log_lines extracts memory samples grouped by dyno" do
     job = CaptureDynoMetricsJob.new

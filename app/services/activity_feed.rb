@@ -11,6 +11,7 @@ class ActivityFeed
     "AnalyzeAnomaliesJob" => "Anomaly analysis",
     "TrimAnalyticsJob" => "Analytics trim",
     "CaptureDynoMetricsJob" => "Dyno metrics capture",
+    "SampleProcessMemoryJob" => "Memory sample (in-process)",
     "CaptureDbBackupJob" => "DB backup",
     "ArchiveEmailMessagesJob" => "Email log archive (monthly, on the 2nd)",
     "SolidQueue::RecurringJob" => "Cleanup (finished jobs)"
@@ -642,14 +643,14 @@ class ActivityFeed
     # It is routine here, and its week-to-date count kept being read as a
     # growing memory crisis. R15 is the dyno being killed, and is the one that
     # matters.
-    lines = [ "== Dyno Memory ==" ]
+    lines = [ "== App Memory ==" ]
     all_errors = []
-    summary.sort_by { |dyno, _| dyno }.each do |dyno, stats|
-      parts = [ "avg #{stats[:avg_memory_total]}MB", "max #{stats[:max_memory_total]}MB" ]
-      parts << "(quota #{stats[:memory_quota]}MB)" if stats[:memory_quota]
-      kills = stats[:total_r15].to_i
-      kill_label = kills.zero? ? "no R15 kills" : "#{kills} R15 KILL#{'S' unless kills == 1} (dyno terminated)"
-      lines << "  #{dyno}: #{parts.join(' / ')} — #{kill_label}"
+    summary.sort_by { |series, _| series }.each do |series, stats|
+      lines << if stats[:source] == DynoMetric::PROCESS
+        "  #{series}: #{process_memory_text(stats)}"
+      else
+        "  #{series}: #{heroku_memory_text(stats)}"
+      end
       all_errors.concat(stats[:errors].reject { |e| LOG_NOISE.any? { |noise| e.include?(noise) } }) if stats[:errors].any?
     end
     if all_errors.any?
@@ -658,6 +659,31 @@ class ActivityFeed
       all_errors.uniq.first(10).each { |e| lines << "  #{e}" }
     end
     lines.join("\n")
+  end
+
+  # Heroku log-runtime-metrics (dyno names like web.1, worker.1).
+  def heroku_memory_text(stats)
+    parts = [ "avg #{stats[:avg_memory_total]}MB", "max #{stats[:max_memory_total]}MB" ]
+    parts << "(quota #{stats[:memory_quota]}MB)" if stats[:memory_quota]
+    kills = stats[:total_r15].to_i
+    kill_label = kills.zero? ? "no R15 kills" : "#{kills} R15 KILL#{'S' unless kills == 1} (dyno terminated)"
+    "#{parts.join(' / ')} — #{kill_label}"
+  end
+
+  # In-process samples: RSS of the app's process tree, any host.
+  def process_memory_text(stats)
+    processes = stats[:max_process_count].to_i
+    text = "avg #{stats[:avg_memory_total]}MB / max #{stats[:max_memory_total]}MB RSS"
+    text += " across #{processes} process#{'es' unless processes == 1}" if processes.positive?
+    text += " (warns above #{stats[:memory_threshold]}MB)" if stats[:memory_threshold]
+    episodes = stats[:high_memory_episodes].to_i
+    episode_label = if episodes.zero?
+      "no high-memory episodes"
+    else
+      "#{episodes} HIGH-MEMORY EPISODE#{'S' unless episodes == 1} (over the line #{ProcessMemory.warn_samples}+ samples in a row)"
+    end
+    restarts = stats[:restarts].to_i
+    "#{text} — #{episode_label}, #{restarts} restart#{'s' unless restarts == 1}"
   end
 
   def github_commits

@@ -531,30 +531,44 @@ ActiveAdmin.register_page "Activity Feed" do
 
     # Email panel removed — merged into "At a Glance" above
 
-    # Dyno Memory
+    # App Memory: Heroku log metrics per dyno, plus in-process samples (any host)
     memory_summary = DynoMetric.summary_for_period(week_start, week_start + 7.days)
-    panel "Dyno Memory" do
+    panel "App Memory" do
       if memory_summary.any?
-        table_for memory_summary.sort_by { |d, _| d }.map { |dyno, stats| stats.merge(dyno: dyno) } do
-          column("Dyno") { |s| s[:dyno] }
-          column("Avg") { |s| "#{s[:avg_memory_total]}MB" }
-          column("Max") { |s| "#{s[:max_memory_total]}MB" }
-          column("Quota") { |s| s[:memory_quota] ? "#{s[:memory_quota]}MB" : "—" }
-          column("Usage") { |s|
-            next "—" unless s[:memory_quota]&.positive?
-            pct = (s[:max_memory_total].to_f / s[:memory_quota] * 100).round
-            color = pct >= 90 ? "red" : pct >= 70 ? "orange" : "green"
-            span "#{pct}%", style: "color: #{color}; font-weight: bold"
-          }
-          column("Swap") { |s| s[:max_memory_swap] ? "#{s[:max_memory_swap]}MB" : "—" }
-          column("R14") { |s|
-            if s[:total_r14] > 0
-              span s[:total_r14], style: "color: red; font-weight: bold"
-            else
-              "0"
-            end
-          }
-          column("Samples") { |s| s[:sample_count] }
+        div style: "overflow-x: auto" do
+          table_for memory_summary.sort_by { |d, _| d }.map { |series, stats| stats.merge(series: series) } do
+            column("Process") { |s| s[:series] }
+            column("Avg") { |s| "#{s[:avg_memory_total]}MB" }
+            column("Max") { |s| "#{s[:max_memory_total]}MB" }
+            # Heroku's quota, or the in-process warning line (MEMORY_WARN_MB).
+            column("Limit") { |s|
+              limit = s[:memory_quota] || s[:memory_threshold]
+              limit ? "#{limit}MB" : "—"
+            }
+            column("Usage") { |s|
+              limit = s[:memory_quota] || s[:memory_threshold]
+              next "—" unless limit&.positive?
+              pct = (s[:max_memory_total].to_f / limit * 100).round
+              color = pct >= 90 ? "red" : pct >= 70 ? "orange" : "green"
+              span "#{pct}%", style: "color: #{color}; font-weight: bold"
+            }
+            column("Swap") { |s| s[:max_memory_swap] ? "#{s[:max_memory_swap]}MB" : "—" }
+            column("R14") { |s|
+              next "—" if s[:source] == DynoMetric::PROCESS
+              if s[:total_r14] > 0
+                span s[:total_r14], style: "color: red; font-weight: bold"
+              else
+                "0"
+              end
+            }
+            column("High episodes") { |s|
+              next "—" unless s[:source] == DynoMetric::PROCESS
+              episodes = s[:high_memory_episodes]
+              episodes.positive? ? span(episodes, style: "color: red; font-weight: bold") : "0"
+            }
+            column("Restarts") { |s| s[:source] == DynoMetric::PROCESS ? s[:restarts] : "—" }
+            column("Samples") { |s| s[:sample_count] }
+          end
         end
         if memory_summary.values.any? { |s| s[:errors].any? }
           div class: "dyno-errors" do
@@ -567,7 +581,7 @@ ActiveAdmin.register_page "Activity Feed" do
           end
         end
       else
-        para "No memory data yet. Data will appear after CaptureDynoMetricsJob runs.", class: "empty-state"
+        para "No memory data yet. Data will appear after SampleProcessMemoryJob runs.", class: "empty-state"
       end
     end
 

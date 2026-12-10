@@ -204,9 +204,12 @@ bin/prod-logs --since 2d -q "status=5"    # filter (case-insensitive)
 - Development and test use a local folder (`tmp/email_archive_store`), never S3.
 - The anomaly eval only replays weeks whose email log is still in Postgres (the week and the 4 before it newer than the cutoff); `rake ai:eval` prints the weeks it skips.
 
-## Heroku Memory / R14
+## Memory monitoring
 
-R14 is a **soft** memory warning — the dyno exceeded its 512MB quota and went to swap. On Heroku's essential tier this is expected behavior; the process keeps running. Do not treat R14 as an error or escalate it. Only R15 (hard kill, dyno terminated) is a real problem. The worker dyno routinely runs above quota in swap — this is acceptable for our workload. `CaptureDynoMetricsJob` counts both (`dyno_metrics.r14_count`, `r15_count`) and reports each R15 to error tracking as `CaptureDynoMetricsJob::DynoKilled`.
+Two sources share the `dyno_metrics` table (`source` column), shown together as "App Memory" in `/admin/activity_feed` and the anomaly feed. Rows are kept 90 days (`TrimAnalyticsJob`).
+
+- **In-process (any host)**: `SampleProcessMemoryJob` (every 10 min) records the RSS of the process tree that runs Solid Queue (`ProcessMemory`: `/proc/<pid>/status` on Linux, `ps` on macOS). On Railway that's Puma with the jobs inside it (`SOLID_QUEUE_IN_PUMA`); on Heroku it's only the worker dyno. Each row stores the warning line it was judged against and the process boot time, so a changed boot time marks a restart (deploys cause most of them). When RSS stays above `MEMORY_WARN_MB` (default 1024) for `MEMORY_WARN_SAMPLES` samples in a row (default 3, so ~30 min), it reports one `SampleProcessMemoryJob::HighMemory` warning per episode to error tracking. Railway has no hard memory limit, so this line is ours to tune: set both env vars on the service.
+- **Heroku log metrics (Heroku only)**: `CaptureDynoMetricsJob` reads log-runtime-metrics from the log drain for every dyno and only runs where `DYNO` is set. R14 is a **soft** warning (the dyno exceeded its 512MB quota and went to swap); on Heroku's essential tier that's expected and the worker routinely lives there. Do not treat R14 as an error or escalate it. Only R15 (hard kill, dyno terminated) is a real problem: it's counted in `r15_count` and reported as `CaptureDynoMetricsJob::DynoKilled`. This job and its rows' R14/R15 columns go away after the Railway cutover (#487); the old rows stay readable.
 
 ## MCP Notes
 

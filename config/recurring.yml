@@ -44,9 +44,17 @@ production: &default
     class: AnalyzeAnomaliesJob
     schedule: every day at 9:21pm America/New_York
 
+  # Heroku only: reads log-runtime-metrics from the log drain (skips itself
+  # off Heroku). SampleProcessMemoryJob below works on any host.
   capture_dyno_metrics:
     class: CaptureDynoMetricsJob
     schedule: "3,33 * * * *"
+
+  # RSS of the process tree running the jobs (Puma + Solid Queue on Railway).
+  # Every 10 minutes, off the :x0/:x5 uptime probes.
+  sample_process_memory:
+    class: SampleProcessMemoryJob
+    schedule: "1,11,21,31,41,51 * * * *"
 
   # Enqueues every 5 minutes; UptimeSchedule decides which targets (menu/admin)
   # are actually due at each slot, so most runs probe one URL or nothing.
