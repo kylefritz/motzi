@@ -41,9 +41,13 @@ class MailerPreviewsTest < ActionMailer::TestCase
 
   private
 
+  # Previews that show another action's email in a different state
+  PREVIEW_ACTIONS = { "menu_mailer/pizza_menu_email" => "weekly_menu_email" }.freeze
+
   # Derive the expected parts from the templates on disk, so text-only mailers
   # aren't asked for an html part. .mjml compiles to html.
-  def expected_content_types(mailer, action)
+  def expected_content_types(mailer, preview_email)
+    action = PREVIEW_ACTIONS.fetch("#{mailer}/#{preview_email}", preview_email)
     templates = Dir[Rails.root.join("app/views", mailer, "#{action}.*")].map { |f| File.basename(f) }
     types = []
     types << "text/html" if templates.any? { |t| t.end_with?(".mjml", ".html.erb") }

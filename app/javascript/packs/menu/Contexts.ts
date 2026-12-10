@@ -48,7 +48,11 @@ export function useDeadlineContext() {
     return pastDeadline(orderDeadlineAt);
   };
 
-  const allClosed = ({ pickupDays }: { pickupDays?: MenuPickupDay[] }) => {
+  const allClosed = ({
+    pickupDays,
+  }: {
+    pickupDays?: Pick<MenuPickupDay, "orderDeadlineAt">[];
+  }) => {
     if (ctx.ignoreDeadline) {
       return false;
     }

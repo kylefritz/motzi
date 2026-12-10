@@ -26,6 +26,7 @@ export type PreorderSlot = PreorderPickupDay["slots"][number];
 export type PreorderModifier = PreorderResponse["modifiers"][number];
 export type PreorderItem = PreorderResponse["items"][number];
 export type PlacedPreorder = NonNullable<PreorderResponse["placedOrder"]>;
+export type MyPreorder = PreorderResponse["myOrders"][number];
 export type PreorderCartLine = {
   itemId: number;
   quantity: number;
@@ -88,6 +89,23 @@ export type MarketplaceOrderRequest = MenuOrderRequest &
     mailingList?: boolean;
     price: number;
   };
+
+// Changing a pizza order (#489): the whole new cart, or an empty one to
+// cancel. Never charges a card.
+export type PreorderEditRequest = {
+  uid?: string;
+  cart: PreorderCartLine[];
+  pickupSlotAt?: string;
+  comments?: string | null;
+};
+
+// Saves an order (App.handleCreateOrder). throwErrors: reject with the
+// server's message instead of an alert, for a form that shows it inline.
+export type SaveOrderOptions = { throwErrors?: boolean };
+export type SaveOrder = (
+  order: MenuOrderRequest | MarketplaceOrderRequest,
+  options?: SaveOrderOptions
+) => Promise<unknown>;
 
 export type CreditPurchaseRequest = PaymentSubmission & {
   uid?: string | null;

@@ -3,7 +3,13 @@
 attributes_table_for menu do
   row("Opens") do
     weekly = menu.weekly_menu
-    if weekly&.emailed_at
+    if weekly.nil?
+      if menu.emailed_at
+        "when it was emailed to subscribers (#{menu.emailed_at.strftime('%a %-m/%-d at %-l:%M%P')})"
+      else
+        "No bread menu this week: when this pizza menu is emailed to subscribers (button above)"
+      end
+    elsif weekly.emailed_at
       "when #{weekly.name} was emailed (#{weekly.emailed_at.strftime('%a %-m/%-d at %-l:%M%P')})"
     else
       "when this week's regular menu is emailed"

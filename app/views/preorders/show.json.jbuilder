@@ -60,15 +60,25 @@ if menu
   end
 
   # The member's own orders on this menu: one per pickup time, and they may
-  # have several.
-  json.my_orders(member ? member.orders.where(menu: menu).includes(order_items: [ :item, :modifiers ]).order(:pickup_slot_at, :id) : []) do |order|
+  # have several. Editable until the order's pickup day closes (admins any
+  # time); only a credit order can be cancelled here (a card one needs a
+  # refund). items carry what the form needs to edit: the pizza and its
+  # toppings, one entry per order item (each is one pie).
+  my_orders = member ? member.orders.where(menu: menu).includes(order_items: [ :item, :modifiers, :pickup_day ]).order(:pickup_slot_at, :id) : []
+  json.my_orders(my_orders) do |order|
+    order_items = order.order_items.sort_by(&:id)
+    day = order_items.first&.pickup_day
+    editable = day.present? && (current_admin_user.present? || now <= day.order_deadline_at)
     json.extract! order, :id, :pickup_slot_at, :comments, :stripe_charge_amount
-    json.pickup_day_id order.order_items.first&.pickup_day_id
+    json.pickup_day_id day&.id
     json.paid_with order.stripe_charge_amount.nil? ? "credits" : "card"
     json.credits order.stripe_charge_amount.nil? ? order.credits : 0
-    json.items order.order_items do |order_item|
+    json.editable editable
+    json.cancellable editable && (order.stripe_charge_amount.nil? || current_admin_user.present?)
+    json.items order_items do |order_item|
       json.name order_item.display_name
-      json.extract! order_item, :quantity, :price
+      json.extract! order_item, :item_id, :quantity, :price
+      json.modifier_ids order_item.modifiers.map(&:id).sort
     end
   end
 else
@@ -99,7 +109,7 @@ json.placed_order do
     json.email placed_order.user.email
     json.paid_with placed_order.stripe_charge_amount.nil? ? "credits" : "card"
     json.credits placed_order.stripe_charge_amount.nil? ? placed_order.credits : 0
-    json.items placed_order.order_items.includes(:item, :modifiers) do |order_item|
+    json.items placed_order.order_items.includes(:item, :modifiers).order(:id) do |order_item|
       json.name order_item.display_name
       json.extract! order_item, :quantity, :price, :credits
     end
@@ -107,3 +117,10 @@ json.placed_order do
     json.null!
   end
 end
+
+# Set when this reply is for a cancelled order (OrdersController#update with an
+# empty cart).
+json.cancelled_order_id @cancelled_order_id
+
+# Where to write when something can't be done here (a card order to cancel)
+json.contact_email Setting.shop.email_reply_to

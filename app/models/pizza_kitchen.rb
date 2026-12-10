@@ -117,8 +117,10 @@ module PizzaKitchen
          .to_a
   end
 
+  # In the order they were added (order item id), so Tonight and the labels
+  # list an order's pies the same way every time.
   def pies_for(order, day)
-    order.order_items.select { |oi| oi.pickup_day_id == day.id }
+    order.order_items.select { |oi| oi.pickup_day_id == day.id }.sort_by(&:id)
   end
 
   def pie_count(order, day)

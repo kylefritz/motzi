@@ -1,7 +1,8 @@
 # This week (#489): the week card, Copy last week, nights, pizzas and
 # toppings. /pizza/admin shows the week Ezra is working on.
 class Pizza::WeeksController < Pizza::BaseController
-  before_action :load_menu, only: [ :show, :copy_last_week ]
+  before_action :load_menu, only: [ :show, :copy_last_week, :send_menu ]
+  before_action :forbid_unless_admin!, only: :send_menu
 
   def index
     menu = PizzaKitchen.default_menu
@@ -41,10 +42,27 @@ class Pizza::WeeksController < Pizza::BaseController
     redirect_to pizza_kitchen_week_path(@menu), alert: e.message
   end
 
+  # In a week with no bread menu, an admin emails the pizza menu to
+  # subscribers, which opens it (Menu#publish_to_subscribers!).
+  def send_menu
+    num_emails = @menu.publish_to_subscribers!
+    @menu.record_publish!(num_emails, by: current_user)
+    redirect_to pizza_kitchen_week_path(@menu), status: :see_other,
+                notice: "Emailed to #{num_emails} subscribers. Pizza is live."
+  rescue Menu::PublishError => e
+    redirect_to pizza_kitchen_week_path(@menu), status: :see_other, alert: e.message
+  end
+
   private
+
+  # Sending to every subscriber is the baker's call: admins only.
+  def forbid_unless_admin!
+    head :forbidden unless current_user&.is_admin?
+  end
 
   def render_week
     @status = PizzaKitchen.status(@menu)
+    @own_email = @menu.emails_on_its_own?
     @previous = PizzaKitchen.previous_menu(@menu)
     @weeks = PizzaKitchen.menus_newest_first.limit(20).to_a
     @weeks.unshift(@menu) unless @weeks.include?(@menu)

@@ -8,22 +8,21 @@ import EmailSettings from "./EmailSettings";
 import type {
   Menu as MenuType,
   MenuOrder,
-  MenuOrderRequest,
   MenuUser,
-  MarketplaceOrderRequest,
+  SaveOrder,
 } from "../../types/api";
 
 export type LayoutProps = {
   error?: string;
-  handleCreateOrder: (
-    order: MenuOrderRequest | MarketplaceOrderRequest
-  ) => Promise<unknown>;
+  handleCreateOrder: SaveOrder;
   isEditingOrder: boolean;
   menu: MenuType | null;
   order: MenuOrder | null;
   setIsEditingOrder: React.Dispatch<React.SetStateAction<boolean>>;
   user: MenuUser | null;
   initialTab?: string;
+  // inside MenuTabs, which shows the subscriber header itself
+  inTabs?: boolean;
 };
 
 export default function Layout({
@@ -35,6 +34,7 @@ export default function Layout({
   setIsEditingOrder,
   user,
   initialTab,
+  inTabs = false,
 }: LayoutProps) {
   const [showEmailSettings, setShowEmailSettings] = useState(
     initialTab === "email"
@@ -74,13 +74,23 @@ export default function Layout({
           order,
           menu,
           onEditOrder: handleEditOrder,
+          showSubscription: !inTabs,
         }}
       />
     );
   }
 
-  if (!user) {
-    return <Marketplace {...{ menu, onCreateOrder: handleCreateOrder }} />;
+  // a card order is changed in the card menu, and never charged again
+  const editingCardOrder =
+    order && isEditingOrder && order.stripeChargeAmount != null;
+  if (!user || editingCardOrder) {
+    return (
+      <Marketplace
+        {...{ menu, onCreateOrder: handleCreateOrder }}
+        editingOrder={editingCardOrder ? order : null}
+        onStopEditing={() => setIsEditingOrder(false)}
+      />
+    );
   }
 
   return (
@@ -91,6 +101,7 @@ export default function Layout({
         menu,
         onCreateOrder: handleCreateOrder,
         onShowEmailSettings: () => setShowEmailSettings(true),
+        showSubscription: !inTabs,
       }}
     />
   );

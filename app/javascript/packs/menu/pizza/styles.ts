@@ -31,6 +31,8 @@ export const Tab = styled.div`
   color: ${INK};
 `;
 
+// The Pizza tab's purple banner (#489), holding the shared Title
+// (variant="band"): name and pickup schedule in white
 export const Band = styled.div`
   background: ${PURPLE};
   color: white;
@@ -43,10 +45,6 @@ export const Band = styled.div`
     color: white;
     margin: 0;
     font-size: 1.6rem;
-  }
-  p {
-    margin: 0;
-    font-size: 0.9rem;
   }
 `;
 
@@ -134,7 +132,17 @@ export const Chips = styled.div<{ $columns?: number }>`
   gap: 8px;
 `;
 
-// A pill: pick one (day, time) or toggle (toppings)
+// The ring around a selected chip or pay option: the border stays 1.5px in
+// every state (only its color changes) and an inset shadow thickens it, so
+// selecting never changes the box's size.
+const selectedRing = css`
+  border-color: ${CRUST};
+  box-shadow: inset 0 0 0 1px ${CRUST};
+`;
+const CHIP_BORDER_WIDTH = "1.5px";
+
+// A pill: pick one (day, time) or toggle (toppings). Its text doesn't change
+// when it's picked either (chipState), so it keeps its width.
 export const Chip = styled.button<{
   $on: boolean;
   $dashed?: boolean;
@@ -151,10 +159,9 @@ export const Chip = styled.button<{
   color: ${INK};
   cursor: pointer;
   background: ${({ $on }) => ($on ? WHEAT : "white")};
-  border: ${({ $on, $dashed }) =>
-    $on
-      ? `2px solid ${CRUST}`
-      : `1.5px ${$dashed ? "dashed" : "solid"} ${LINE_STRONG}`};
+  border: ${CHIP_BORDER_WIDTH}
+    ${({ $dashed }) => ($dashed ? "dashed" : "solid")} ${LINE_STRONG};
+  ${({ $on }) => $on && selectedRing}
   ${({ $crossed }) =>
     $crossed &&
     css`
@@ -263,8 +270,8 @@ export const PayOption = styled.button<{ $on: boolean }>`
   color: ${INK};
   cursor: pointer;
   background: ${({ $on }) => ($on ? WHEAT : "white")};
-  border: ${({ $on }) =>
-    $on ? `2px solid ${CRUST}` : `1.5px solid ${LINE_STRONG}`};
+  border: ${CHIP_BORDER_WIDTH} solid ${LINE_STRONG};
+  ${({ $on }) => $on && selectedRing}
   .amount {
     ${oswald}
     font-size: 1.05rem;
@@ -349,6 +356,31 @@ export const Booked = styled.div`
   }
   li {
     font-size: 0.9rem;
+  }
+`;
+
+// Edit / Cancel under a booked order (#489)
+export const BookedActions = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 0 4px;
+`;
+
+// A quiet action: words, no box, still a full tap target
+export const TextButton = styled.button`
+  ${oswald}
+  min-height: 44px;
+  padding: 0 4px;
+  border: none;
+  background: none;
+  color: ${PURPLE};
+  text-decoration: underline;
+  cursor: pointer;
+  &:disabled {
+    color: ${INK_SOFT};
+    cursor: not-allowed;
   }
 `;
 
