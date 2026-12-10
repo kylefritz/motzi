@@ -1,33 +1,105 @@
 #!/usr/bin/env bash
+# Load a copy of production (Railway Postgres) into the local `motzi` database.
+#
+#   bin/seed_local                   # dump prod, replace local motzi, migrate
+#   bin/seed_local --images          # also download menu images from S3
+#   bin/seed_local --db motzi_eval   # load into another local database instead
+#
+# Read-only against production: pg_dump over Railway's public TCP proxy. It
+# dumps to a file first and only then drops and reloads the LOCAL database, so
+# a failed dump leaves your local copy alone. Needs the Railway CLI logged in
+# (`railway login`) with access to the `motzi` project, and Postgres 18 client
+# tools (prod is Postgres 18): `brew install postgresql@18`.
+# Credentials come from `railway variables` and are passed to pg_dump through
+# the environment, never printed or put on a command line.
 set -euo pipefail
 
-PROD_APP="motzibread"
 LOCAL_DB="motzi"
+IMAGES=false
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --images) IMAGES=true ;;
+    --db) LOCAL_DB="${2:?--db needs a database name}"; shift ;;
+    *) echo "Usage: bin/seed_local [--images] [--db NAME]" >&2; exit 1 ;;
+  esac
+  shift
+done
+# Point Rails (migrate, s3:download) at the database we're loading.
+[[ "$LOCAL_DB" != "motzi" ]] && export DATABASE_URL="postgres://localhost/$LOCAL_DB"
+
+RAILWAY_PROJECT="c6814fe7-c31a-4ab0-9f61-9f32b1333f8a"
+RAILWAY_ENV="production"
+
+cd "$(dirname "$0")/.."
+
+# Prod is Postgres 18: use 18's client tools even when the local server is older.
+PG18_BIN="/opt/homebrew/opt/postgresql@18/bin"
+[[ -x "$PG18_BIN/pg_dump" ]] && export PATH="$PG18_BIN:$PATH"
+if ! pg_dump --version | grep -q "PostgreSQL) 18"; then
+  echo "Need pg_dump 18 (prod is Postgres 18); found: $(pg_dump --version). brew install postgresql@18" >&2
+  exit 1
+fi
 
 if ! pg_isready -q; then
   echo "Postgres is not running (start postgres.app)" >&2
   exit 1
 fi
 
-echo "==> Dropping local database..."
-dropdb --if-exists "$LOCAL_DB"
-
-echo "==> Pulling $PROD_APP database to $LOCAL_DB..."
-# pg:pull exits non-zero because pg_restore can't create heroku_ext schema
-# and pg_stat_statements extension locally — this is expected and harmless.
-if ! heroku pg:pull DATABASE_URL "$LOCAL_DB" --app "$PROD_APP" 2>&1; then
-  # Verify the database was actually created despite the exit code
-  if ! psql -d "$LOCAL_DB" -c "SELECT 1" &>/dev/null; then
-    echo "Error: pg:pull failed and database was not created" >&2
-    exit 1
-  fi
-  echo "  (pg_restore warnings above are expected — heroku_ext/pg_stat_statements can't be created locally)"
+if ! command -v railway >/dev/null; then
+  echo "Railway CLI not found: brew install railway, then railway login" >&2
+  exit 1
 fi
 
-echo "==> Running migrations..."
-bin/rails db:migrate
+echo "==> Reading Railway Postgres connection settings..."
+if ! VARS=$(railway variables --project "$RAILWAY_PROJECT" --environment "$RAILWAY_ENV" --service Postgres --json 2>/dev/null); then
+  echo "Error: couldn't read Railway variables. Run 'railway login' and check access to the motzi project." >&2
+  exit 1
+fi
 
-if [[ " $* " == *" --images "* ]] || [[ " $* " == *" --images" ]]; then
+# Prefer DATABASE_PUBLIC_URL's host and port if Railway exposes it; otherwise
+# the TCP proxy settings.
+PROD_HOST=$(jq -r '(.DATABASE_PUBLIC_URL // "" | capture("@(?<h>[^:/]+):(?<p>[0-9]+)/").h) // .RAILWAY_TCP_PROXY_DOMAIN // empty' <<<"$VARS")
+PROD_PORT=$(jq -r '(.DATABASE_PUBLIC_URL // "" | capture("@(?<h>[^:/]+):(?<p>[0-9]+)/").p) // .RAILWAY_TCP_PROXY_PORT // empty' <<<"$VARS")
+if [[ -z "$PROD_HOST" || -z "$PROD_PORT" ]]; then
+  echo "Error: Railway Postgres has no public TCP proxy (DATABASE_PUBLIC_URL / RAILWAY_TCP_PROXY_DOMAIN)." >&2
+  echo "Turn one on in the Railway dashboard: Postgres -> Settings -> Networking." >&2
+  exit 1
+fi
+
+DUMP_DIR="tmp/seed_local"
+DUMP_FILE="$DUMP_DIR/prod.dump"
+mkdir -p "$DUMP_DIR"
+
+echo "==> Dumping production ($PROD_HOST:$PROD_PORT) to $DUMP_FILE..."
+PGHOST="$PROD_HOST" PGPORT="$PROD_PORT" \
+  PGUSER=$(jq -r '.PGUSER' <<<"$VARS") \
+  PGPASSWORD=$(jq -r '.PGPASSWORD' <<<"$VARS") \
+  PGDATABASE=$(jq -r '.PGDATABASE' <<<"$VARS") \
+  pg_dump --format=custom --no-owner --no-acl \
+    --exclude-schema=_heroku --exclude-schema=heroku_ext --exclude-extension=pg_stat_statements \
+    --file="$DUMP_FILE"
+unset VARS
+echo "  $(du -h "$DUMP_FILE" | cut -f1) dumped"
+
+echo "==> Replacing local database $LOCAL_DB..."
+dropdb --if-exists "$LOCAL_DB"
+createdb "$LOCAL_DB"
+# Prod was restored from a Heroku dump and still carries Heroku leftovers that
+# stock Postgres rejects: event triggers calling the (excluded) _heroku schema,
+# and a `pg_attver` option on every column. Skip both (they hold no data) and
+# stop on any other error.
+pg_restore --list "$DUMP_FILE" | grep -v " EVENT TRIGGER " > "$DUMP_DIR/restore.list"
+pg_restore --no-owner --no-acl --use-list="$DUMP_DIR/restore.list" --file=- "$DUMP_FILE" \
+  | sed -E '/^ALTER TABLE ONLY [^ ]+ ALTER COLUMN [^ ]+ SET \(pg_attver=[0-9]+\);$/d' \
+  | psql --no-psqlrc --quiet --set ON_ERROR_STOP=1 --dbname="$LOCAL_DB" >/dev/null
+rm -f "$DUMP_FILE" "$DUMP_DIR/restore.list"
+
+echo "==> Running migrations..."
+# Dump the schema somewhere throwaway: prod's column order differs from
+# db/schema.rb's, so dumping over it would leave a noisy diff in git.
+SCHEMA="$DUMP_DIR/schema.rb" bin/rails db:migrate
+
+if [[ "$IMAGES" == true ]]; then
   echo "==> Downloading menu images from S3..."
   bin/rails s3:download
 fi
@@ -37,7 +109,9 @@ echo ""
 echo "==> Freshness check..."
 LATEST=$(psql -d "$LOCAL_DB" -t -c "SELECT MAX(created_at)::date FROM anomaly_analyses" 2>/dev/null | tr -d ' ')
 VISITS=$(psql -d "$LOCAL_DB" -t -c "SELECT MAX(started_at)::date FROM ahoy_visits" 2>/dev/null | tr -d ' ')
+ORDERS=$(psql -d "$LOCAL_DB" -t -c "SELECT MAX(created_at) FROM orders" 2>/dev/null | sed 's/^ *//')
 echo "  Latest activity report: $LATEST"
 echo "  Latest visit: $VISITS"
+echo "  Latest order: $ORDERS"
 echo ""
 echo "==> Done. Local database is loaded with prod data."

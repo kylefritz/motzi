@@ -38,7 +38,7 @@ plugin :tmp_restart
 # Run the Solid Queue supervisor inside of Puma for single-server deployments
 # (Railway: one service, no separate worker). Async mode runs the dispatcher,
 # scheduler and workers as threads in this process; fork mode would add a full
-# Rails process per role. Heroku still runs a separate `worker` (Procfile).
+# Rails process per role. This is the only job runner in production.
 if ENV["SOLID_QUEUE_IN_PUMA"]
   plugin :solid_queue
   solid_queue_mode :async

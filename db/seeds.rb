@@ -31,15 +31,3 @@ unless User.system
     last_name: 'System',
   )
 end
-
-# Review app: create admin user with a random password.
-# Use "Forgot your password?" on the login page to set a new one via Devise.
-if ENV['REVIEW_APP'].present? && !User.find_by(email: 'kyle.p.fritz@gmail.com')
-  User.create!(
-    email: 'kyle.p.fritz@gmail.com',
-    first_name: 'Kyle',
-    last_name: 'Fritz',
-    is_admin: true,
-    password: SecureRandom.hex(16),
-  )
-end

@@ -14,7 +14,7 @@ class HealthController < ApplicationController
     menu: -> { Menu.current.present? },
     orders: -> { Menu.current.orders.limit(1).load; true },
     error_events: -> { ErrorEvent.maximum(:id); true },
-    # Probes run on the worker dyno, so a dead worker already shows up as
+    # Probes run as jobs (inside Puma on Railway), so a dead job runner shows up as
     # missed slots. This catches the other failure mode: a worker that still
     # heartbeats while ready jobs pile up unrun.
     queue: -> {

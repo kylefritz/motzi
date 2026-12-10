@@ -14,7 +14,7 @@ wrangler deploy
 
 ### reply-ingress
 
-Receives email replies at `motzi-analysis-replies@thepuff.co` via Cloudflare Email Routing. Cloudflare already rejects unauthenticated inbound mail (SPF+DKIM) before the worker runs, so the worker parses the MIME body, extracts the `In-Reply-To` header (shaped like `analysis-<id>@motzibread.herokuapp.com`), and POSTs to the Motzi `/reply_ingress` endpoint with a shared secret. If Motzi rejects, the worker bounces the message back to the sender with an explanation.
+Receives email replies at `motzi-analysis-replies@thepuff.co` via Cloudflare Email Routing. Cloudflare already rejects unauthenticated inbound mail (SPF+DKIM) before the worker runs, so the worker parses the MIME body, extracts the `In-Reply-To` header (shaped like `analysis-<id>@motzibread.com`; mail sent before the Railway move used `@motzibread.herokuapp.com`, which still matches), and POSTs to the Motzi `/reply_ingress` endpoint with a shared secret. If Motzi rejects, the worker bounces the message back to the sender with an explanation.
 
 ### log-drain
 

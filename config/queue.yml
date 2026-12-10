@@ -2,10 +2,11 @@ default: &default
   dispatchers:
     - polling_interval: 1
       batch_size: 500
-  # The Heroku worker runs `bin/jobs start --mode async` (Procfile): dispatcher,
-  # scheduler and worker share one process as threads. Fork mode ran four
-  # full Rails processes (~600MB idle), pushing the 512MB dyno past the 2x
-  # R15 kill line at its evening peak. `processes` is ignored in async mode.
+  # Production runs Solid Queue inside Puma in async mode (config/puma.rb,
+  # SOLID_QUEUE_IN_PUMA): dispatcher, scheduler and worker share the web
+  # process as threads. Fork mode ran four full Rails processes (~600MB idle),
+  # which pushed Heroku's 512MB worker past its memory kill line before the
+  # Railway move. `processes` is ignored in async mode.
   workers:
     - queues: "*"
       threads: 3

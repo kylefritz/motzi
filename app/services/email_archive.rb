@@ -10,7 +10,7 @@
 # the last year.
 #
 # DuckDB is an optional gem (Gemfile group :email_archive). Where it isn't
-# installed (Heroku), available? is false and archiving and the admin panels
+# installed (a dev machine without libduckdb), available? is false and archiving and the admin panels
 # switch off; rows simply stay in Postgres.
 class EmailArchive
   KEEP = 12.months

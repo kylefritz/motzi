@@ -47,6 +47,6 @@ class AnomalyMailerTest < ActionMailer::TestCase
     analysis = anomaly_analyses(:week1_analysis)
     email = AnomalyMailer.with(analysis: analysis).anomaly_report
 
-    assert_equal "analysis-#{analysis.id}@motzibread.herokuapp.com", email.message_id
+    assert_equal "analysis-#{analysis.id}@motzibread.com", email.message_id
   end
 end

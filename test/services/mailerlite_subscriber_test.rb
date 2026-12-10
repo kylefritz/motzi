@@ -37,7 +37,7 @@ class MailerliteSubscriberTest < ActiveSupport::TestCase
   end
 
   # This runs inside guest checkout, after the card is charged. Net::HTTP's
-  # default 60s timeouts would hold the order response past Heroku's 30s limit.
+  # default 60s timeouts would hold the order response past the 30s a member's browser or Stripe will wait.
   test "gives MailerLite 5 seconds, then reports the failure and carries on" do
     connection = nil
     hang = lambda do |_host, _port, **options|

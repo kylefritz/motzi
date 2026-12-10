@@ -1,6 +1,6 @@
 # Creates the Solid Queue and Solid Cable tables on a database that has none of
-# them (`rake solid:bootstrap`, which the Heroku release task runs on every
-# deploy).
+# them (`rake solid:bootstrap`, which `bin/rails release`, Railway's pre-deploy
+# command, runs on every deploy).
 #
 # db/queue_schema.rb and db/cable_schema.rb create every table with
 # `force: :cascade`, so loading one drops whatever is there first: on

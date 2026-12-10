@@ -2,9 +2,9 @@
 #
 # Convention: a test written for a production error cites it in a comment or
 # test name as "error_events #<id>" (several ids: "error_events #2048, #2214").
-# Test files ship in the Heroku slug, so in production this reads the tests of
-# the deployed release and can be checked with
-# `heroku run rake error_events:untested`.
+# Test files ship in the Docker image (.dockerignore keeps test/), so in
+# production this reads the tests of the deployed release and can be checked
+# with `railway ssh --service web -- bin/rails error_events:untested`.
 class RegressionTestIndex
   CITATION = /error_events\s+((?:#\d+(?:,\s*)?)+)/
 

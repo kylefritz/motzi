@@ -186,4 +186,19 @@ class ErrorEventTest < ActiveSupport::TestCase
     assert_equal "[FILTERED]", filtered["password"]
     assert_equal "26w14", filtered["week"]
   end
+
+  test "release comes from Railway's deployed commit" do
+    env = { "RAILWAY_GIT_COMMIT_SHA" => "abc123", "GIT_COMMIT" => "def456", "RAILWAY_DEPLOYMENT_ID" => "dep-1" }
+    assert_equal "abc123", ErrorEvent.release_from(env)
+  end
+
+  test "release falls back to GIT_COMMIT, then the Railway deployment id, then nil" do
+    assert_equal "def456", ErrorEvent.release_from("RAILWAY_GIT_COMMIT_SHA" => "", "GIT_COMMIT" => "def456")
+    assert_equal "dep-1", ErrorEvent.release_from("RAILWAY_DEPLOYMENT_ID" => "dep-1")
+    assert_nil ErrorEvent.release_from({})
+  end
+
+  test "release ignores the old Heroku slug variables" do
+    assert_nil ErrorEvent.release_from("HEROKU_SLUG_COMMIT" => "abc123", "SOURCE_VERSION" => "abc123")
+  end
 end

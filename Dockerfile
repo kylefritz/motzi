@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
-# Production image for Railway (#487). Heroku still builds from buildpacks
-# (app.json) and ignores this file.
+# Production image for Railway (#487). The retired Heroku app (a redirect
+# only, see Procfile) still builds from buildpacks and ignores this file.
 
 ARG RUBY_VERSION=3.3.13
 FROM docker.io/library/ruby:$RUBY_VERSION-slim AS base

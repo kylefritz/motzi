@@ -39,6 +39,23 @@ class ReplyIngressControllerTest < ActionDispatch::IntegrationTest
     assert reply.email?
   end
 
+  test "matches replies to both the current and the pre-Railway Message-ID domain" do
+    [ "motzibread.com", "motzibread.herokuapp.com" ].each_with_index do |domain, i|
+      post "/reply_ingress",
+        params: {
+          in_reply_to: "<analysis-#{@analysis.id}@#{domain}>",
+          from_email: @admin.email,
+          from_name: @admin.name,
+          body: "Reply #{i}",
+          message_id: "<domain-#{i}@gmail.com>"
+        }.to_json,
+        headers: auth_headers
+
+      assert_response :created
+      assert_equal @analysis, AnalysisReply.last.anomaly_analysis
+    end
+  end
+
   test "401 without auth header" do
     post "/reply_ingress",
       params: { in_reply_to: @in_reply_to }.to_json,

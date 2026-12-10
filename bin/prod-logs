@@ -1,6 +1,8 @@
 #!/usr/bin/env ruby
-# Production logs from the log drain (30 days, cloudflare/workers/log-drain),
-# in the `heroku logs` format. Heroku itself only keeps the last 1,500 lines.
+# Production logs from the log drain (30 days, cloudflare/workers/log-drain).
+# The Railway app ships its own log lines there (lib/log_shipper.rb); they
+# come back as `<time> app[web]: <line>`. The retired Heroku app's drain still
+# feeds it too, as `heroku[...]` / `app[...]` lines with Heroku dyno names.
 #
 #   bin/prod-logs                         # last 30 minutes
 #   bin/prod-logs --since 6h              # 30m, 6h, 2d, or an ISO time
@@ -8,12 +10,14 @@
 #   bin/prod-logs --since 1d -q status=500
 #
 # Reads LOG_DRAIN_URL and LOG_DRAIN_READ_TOKEN from the environment, or from
-# `heroku config` on motzibread. Without them it falls back to `heroku logs -n 1500`.
+# the Railway `web` service (`railway variables`). Without them it falls back
+# to `railway logs --service web`.
+require "json"
 require "net/http"
 require "optparse"
 require "uri"
 
-APP = "motzibread"
+RAILWAY = %w[--project c6814fe7-c31a-4ab0-9f61-9f32b1333f8a --environment production --service web].freeze
 opts = { since: "30m" }
 OptionParser.new do |o|
   o.banner = "Usage: bin/prod-logs [--since 30m] [--until TIME] [-q TEXT]"
@@ -22,17 +26,23 @@ OptionParser.new do |o|
   o.on("-q", "--query TEXT", "only lines containing TEXT (case-insensitive)") { |v| opts[:q] = v }
 end.parse!
 
-def heroku_config(name)
-  value = `heroku config:get #{name} --app #{APP} 2>/dev/null`.strip
-  value.empty? ? nil : value
+def railway_variables
+  @railway_variables ||= begin
+    out = IO.popen([ "railway", "variables", *RAILWAY, "--json" ], err: File::NULL, &:read)
+    $?.success? ? JSON.parse(out) : {}
+  rescue Errno::ENOENT, JSON::ParserError
+    {}
+  end
 end
 
-url = ENV["LOG_DRAIN_URL"] || heroku_config("LOG_DRAIN_URL")
-token = ENV["LOG_DRAIN_READ_TOKEN"] || heroku_config("LOG_DRAIN_READ_TOKEN")
+url = ENV["LOG_DRAIN_URL"] || railway_variables["LOG_DRAIN_URL"]
+token = ENV["LOG_DRAIN_READ_TOKEN"] || railway_variables["LOG_DRAIN_READ_TOKEN"]
 
 unless url && token
-  warn "LOG_DRAIN_URL / LOG_DRAIN_READ_TOKEN not set; falling back to heroku logs -n 1500 (--since/--until ignored)"
-  logs = IO.popen([ "heroku", "logs", "--app", APP, "-n", "1500" ], &:read)
+  warn "LOG_DRAIN_URL / LOG_DRAIN_READ_TOKEN not found; falling back to railway logs"
+  args = [ "railway", "logs", *RAILWAY, "--since", opts[:since] ]
+  args += [ "--until", opts[:until] ] if opts[:until]
+  logs = IO.popen(args, &:read)
   logs = logs.each_line.select { |line| line.downcase.include?(opts[:q].downcase) }.join if opts[:q]
   $stdout.write(logs)
   exit

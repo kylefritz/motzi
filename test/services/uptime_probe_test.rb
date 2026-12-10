@@ -5,12 +5,12 @@ class UptimeProbeTest < ActiveSupport::TestCase
   include WebMock::API
 
   setup do
-    @original_env = ENV.to_h.slice("UPTIME_PROBE_URL", "CANONICAL_HOST", "HEROKU_APP_NAME", "HEROKU_APP_DEFAULT_DOMAIN_NAME")
+    @original_env = ENV.to_h.slice("UPTIME_PROBE_URL", "CANONICAL_HOST", "RAILWAY_PUBLIC_DOMAIN")
     @original_env.each_key { |key| ENV.delete(key) }
   end
 
   teardown do
-    %w[UPTIME_PROBE_URL CANONICAL_HOST HEROKU_APP_NAME HEROKU_APP_DEFAULT_DOMAIN_NAME].each { |key| ENV.delete(key) }
+    %w[UPTIME_PROBE_URL CANONICAL_HOST RAILWAY_PUBLIC_DOMAIN].each { |key| ENV.delete(key) }
     @original_env.each { |key, value| ENV[key] = value }
     WebMock.reset!
   end
@@ -55,7 +55,7 @@ class UptimeProbeTest < ActiveSupport::TestCase
   end
 
   test "production probes the canonical host once CANONICAL_HOST is set" do
-    ENV["HEROKU_APP_NAME"] = "motzibread"
+    ENV["RAILWAY_PUBLIC_DOMAIN"] = "web-production-7dde4a87.up.railway.app"
     ENV["CANONICAL_HOST"] = "motzibread.com"
 
     Rails.stub(:env, ActiveSupport::EnvironmentInquirer.new("production")) do
@@ -63,11 +63,11 @@ class UptimeProbeTest < ActiveSupport::TestCase
     end
   end
 
-  test "production probes the heroku host before the cutover" do
-    ENV["HEROKU_APP_NAME"] = "motzibread"
+  test "production probes the Railway host when no CANONICAL_HOST is set" do
+    ENV["RAILWAY_PUBLIC_DOMAIN"] = "web-production-7dde4a87.up.railway.app"
 
     Rails.stub(:env, ActiveSupport::EnvironmentInquirer.new("production")) do
-      assert_equal "https://motzibread.herokuapp.com", UptimeProbe.url
+      assert_equal "https://web-production-7dde4a87.up.railway.app", UptimeProbe.url
     end
   end
 
