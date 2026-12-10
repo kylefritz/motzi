@@ -97,6 +97,26 @@ class HttpsMailDeliveryTest < ActiveSupport::TestCase
     assert_not_requested :post, SENDGRID
   end
 
+  # Cloudflare's REST API answers 429 once the account's daily sending quota
+  # is used up (and for burst throttling): the message must go out via SendGrid.
+  test "with Cloudflare primary, a 429 over the daily quota sends through SendGrid" do
+    stub_request(:post, CLOUDFLARE).to_return(
+      status: 429, body: { success: false, errors: [ { code: 10004, message: "email.sending.error.throttled" } ] }.to_json
+    )
+    stub_request(:post, SENDGRID).to_return(status: 202)
+    reported = []
+
+    Rails.error.stub(:report, ->(error, **opts) { reported << [ error, opts ] }) do
+      deliver(SETTINGS.merge(primary: :cloudflare))
+    end
+
+    assert_requested :post, SENDGRID
+    error, opts = reported.sole
+    assert_match "Cloudflare returned 429", error.message
+    assert_equal :cloudflare, opts[:context][:primary]
+    assert_equal :sendgrid, opts[:context][:backup]
+  end
+
   test "works with only one provider configured, and raises without a backup" do
     stub_request(:post, CLOUDFLARE).to_return(status: 200)
     deliver(SETTINGS.merge(sendgrid_api_key: nil))
