@@ -5,6 +5,7 @@
 // app/assets/stylesheets/admin/_mobile.scss.
 import { filtersActive, isDeleteLink, stampTables } from "../lib/adminMobile";
 import { setupNavDrawer, setupNestedMenus } from "../lib/adminNavDrawer";
+import { setupOrderItemsEditor } from "../lib/orderItemsEditor";
 import { setupWhatsNewHighlight } from "../lib/whatsNewHighlight";
 
 // What's New "Show me" links (?whats_new=<key>) on every admin page
@@ -71,6 +72,7 @@ function init() {
   addSidebarToggles();
   markDeleteActions();
   stampTables(document);
+  setupOrderItemsEditor(document);
   document.body.classList.add("am-js");
 }
 

@@ -83,12 +83,17 @@ ActiveAdmin.register Order do
   end
 
   show do
+    # Bread and holiday orders edit their lines in place (pickup day, and
+    # quantity on credit orders). Pizza orders move from the pizza kitchen.
+    editable = !order.menu.preorder? && order.order_items.any?
     attributes_table do
       row :user
       row :menu
       row :comments
-      row :order_items do |order|
-        render partial: "admin/orders/order", locals: { order: order }
+      unless editable
+        row :order_items do |order|
+          render partial: "admin/orders/order", locals: { order: order }
+        end
       end
       row :pickup_day
       row :stripe_receipt_url do |order|
@@ -102,69 +107,37 @@ ActiveAdmin.register Order do
       row :updated_at
     end
 
-    # A member's schedule changed: move what they pick up on one day to
-    # another day on the same menu. Pizza orders move from the pizza kitchen.
-    days_with_items = order.pickup_days_with_items
-    other_days = order.menu.pickup_days.to_a
-    if !order.menu.preorder? && days_with_items.any? && other_days.size > 1
-      panel "Move to another pickup day", "data-whats-new": "move-pickup-day" do
-        form action: move_pickup_day_admin_order_path(order), method: :post, class: "ap-move-pickup-day" do
-          input type: "hidden", name: "authenticity_token", value: form_authenticity_token
-          input type: "hidden", name: "_method", value: "patch"
-          if days_with_items.size == 1
-            input type: "hidden", name: "from", value: days_with_items.first.id
-            para "Picks up #{days_with_items.first.long_name}. Move to:", class: "ap-note"
-          else
-            label "From", for: "move-from"
-            select name: "from", id: "move-from" do
-              days_with_items.each { |day| option day.long_name, value: day.id }
-            end
-            label "To", for: "move-to"
-          end
-          # Preselect the first day they don't already pick up on
-          suggested = other_days.find { |day| !days_with_items.include?(day) }
-          select name: "to", id: "move-to" do
-            other_days.each do |day|
-              attrs = { value: day.id }
-              attrs[:selected] = "selected" if day == suggested
-              option day.long_name, **attrs
-            end
-          end
-          div do
-            label do
-              input type: "checkbox", name: "email", value: "1", checked: true
-              text_node " Email them the new day"
-            end
-          end
-          button "Move", type: "submit", class: "ap-btn"
-        end
+    if editable
+      panel "Items", "data-whats-new": "order-items-editor" do
+        render partial: "admin/orders/items_editor", locals: { order: order }
       end
     end
 
     active_admin_comments
   end
 
-  member_action :move_pickup_day, method: :patch do
+  # Save the items editor: each line's pickup day, quantity and remove box.
+  member_action :update_items, method: :patch do
     order = resource
     back = admin_order_path(order)
-    from = order.menu.pickup_days.find_by(id: params[:from])
-    to = order.menu.pickup_days.find_by(id: params[:to])
-    return redirect_to(back, alert: "Pick a day on this order's menu.") unless from && to
-    return redirect_to(back, notice: "This order is already on #{to.long_name}.") if from == to
+    changes = params.fetch(:items, {}).to_unsafe_h.transform_values do |line|
+      change = line.slice("pickup_day_id", "quantity")
+      change["quantity"] = 0 if line["remove"] == "1"
+      change
+    end
 
     begin
-      unusual = order.move_pickup_day!(from: from, to: to)
+      result = order.update_items!(changes)
     rescue ArgumentError => e
       return redirect_to(back, alert: e.message)
     end
+    return redirect_to(back, notice: "Nothing changed.") unless result.any?
 
-    emailed = params[:email] == "1"
+    emailed = params[:email] == "1" && result.moved_day?
     ConfirmationMailer.with(order: order.reload).order_email.deliver_later if emailed
-    logger.info "[orders] moved order_id=#{order.id} from=#{from.id} to=#{to.id} emailed=#{emailed}"
+    logger.info "[orders] updated items order_id=#{order.id} moved=#{result.moved.size} " \
+                "quantities=#{result.quantities.size} removed=#{result.removed.size} emailed=#{emailed}"
 
-    message = "Moved to #{to.long_name}."
-    message += " We emailed #{order.user.first_name.presence || 'them'} the new day." if emailed
-    message += " Heads up: #{unusual.to_sentence} #{unusual.size == 1 ? "isn't" : "aren't"} usually on the menu that day." if unusual.any?
-    redirect_to back, notice: message
+    redirect_to back, notice: result.summary(emailed: emailed ? order.user.first_name.presence || "them" : nil)
   end
 end

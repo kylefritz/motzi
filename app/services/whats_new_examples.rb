@@ -6,7 +6,7 @@
 # finds one. Nil when there is none, and the entry falls back to its href.
 #
 #   stocked_item     an item whose stock is counted (its admin page has the Stock panel)
-#   movable_order    a recent bread order that can move to another pickup day
+#   movable_order    a recent bread order whose items can move to another pickup day
 #   current_menu     the menu builder for this week's menu (Setting.menu_id)
 #   whats_new_page   the reader's own What's New page (the pizza kitchen's tab for a chef)
 class WhatsNewExamples
@@ -36,8 +36,8 @@ class WhatsNewExamples
     Item.unscoped.where.not(stock: nil).order(:id).first || Item.unscoped.active.order(id: :desc).first
   end
 
-  # The admin order page shows "Move to another pickup day" for an order on a
-  # bread or holiday menu with more than one pickup day.
+  # The admin order page's Items editor shows for an order on a bread or
+  # holiday menu; one with more than one pickup day shows off moving a line.
   def movable_order
     menu = current_menu
     return if menu.nil? || menu.preorder? || menu.pickup_days.size < 2
