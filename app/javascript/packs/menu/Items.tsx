@@ -247,7 +247,7 @@ type ItemsProps = {
   ) => void;
 };
 
-type DayOption = { id: number; label: string };
+type DayOption = { id: number; label: string; orderDeadlineAt: string };
 
 // The pickup days anything on this menu can be picked up, soonest first,
 // labeled "Thu"; "Thu 12/17" when two share a weekday.
@@ -266,10 +266,12 @@ export function dayOptions(items: MenuItem[]): DayOption[] {
   );
   return days.map((day) => {
     const label = short(day.pickupAt);
-    if ((counts.get(label) || 0) < 2) return { id: day.id, label };
+    const { id, orderDeadlineAt } = day;
+    if ((counts.get(label) || 0) < 2) return { id, label, orderDeadlineAt };
     return {
-      id: day.id,
+      id,
       label: `${label} ${parse(day.pickupAt).toFormat("M/d")}`,
+      orderDeadlineAt,
     };
   });
 }
@@ -285,9 +287,10 @@ function DayFilter({
   selected: number | null;
   onSelect: (id: number | null) => void;
 }) {
-  const choices: { id: number | null; label: string }[] = [
+  const { isClosed } = useDeadlineContext();
+  const choices: { id: number | null; label: string; closed?: boolean }[] = [
     { id: null, label: "All days" },
-    ...options,
+    ...options.map((o) => ({ ...o, closed: isClosed(o.orderDeadlineAt) })),
   ];
   return (
     <div
@@ -297,11 +300,15 @@ function DayFilter({
       data-testid="day-filter"
     >
       <small className="text-muted mr-2 mb-2">Pickup:</small>
-      {choices.map(({ id, label }) => (
+      {choices.map(({ id, label, closed }) => (
         <button
           key={id ?? "all"}
           type="button"
           aria-pressed={selected === id}
+          // ordering for that day has closed: crossed out, still clickable
+          aria-label={closed ? `${label} (ordering closed)` : undefined}
+          title={closed ? "Ordering closed" : undefined}
+          style={closed ? { textDecoration: "line-through" } : undefined}
           className={`btn btn-sm mr-2 mb-2 ${
             selected === id ? "btn-primary" : "btn-outline-primary"
           }`}

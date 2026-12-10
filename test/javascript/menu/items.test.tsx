@@ -132,3 +132,37 @@ test("no day filter when everything picks up the same day", () => {
   const { container } = render(<Items items={[baseItem()]} />);
   expect(container.querySelector("[data-testid=day-filter]")).toBeNull();
 });
+
+test("a day whose ordering has closed is crossed out but still filters", async () => {
+  const { fireEvent, screen, within } = await import("@testing-library/react");
+  const at = (hours: number) =>
+    now().plus(Duration.fromObject({ hours })).toISO()!;
+  const thu = {
+    id: 21,
+    pickupAt: at(2),
+    orderDeadlineAt: at(-10),
+    remaining: 10,
+  };
+  const sat = {
+    id: 22,
+    pickupAt: at(72),
+    orderDeadlineAt: at(68),
+    remaining: 10,
+  };
+  const items = [
+    baseItem({ id: 1, name: "Rye", pickupDays: [thu, sat] }),
+    baseItem({ id: 2, name: "Saturday only", pickupDays: [sat] }),
+  ];
+  render(<Items items={items} onAddToCart={() => {}} />);
+  const [, closedDay, openDay] = within(
+    screen.getByTestId("day-filter")
+  ).getAllByRole("button");
+
+  expect(closedDay.style.textDecoration).toBe("line-through");
+  expect(closedDay.getAttribute("aria-label")).toMatch(/ordering closed/);
+  expect(openDay.style.textDecoration).toBe("");
+
+  fireEvent.click(closedDay);
+  expect(closedDay.getAttribute("aria-pressed")).toBe("true");
+  expect(screen.queryByTestId("pickup-day-2-22")).toBeNull();
+});
