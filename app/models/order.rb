@@ -3,7 +3,7 @@ class Order < ApplicationRecord
   belongs_to :menu
   has_many :order_items, dependent: :destroy
   has_many :items, through: :order_items
-  has_paper_trail
+  has_paper_trail ignore: VersionPolicy::ORDER_IGNORE
   visitable :ahoy_visit
   scope :with_comments, -> { where("COALESCE(TRIM(comments), '') <> ''",) }
   # The one definition of a marketplace order vs a credit order: a marketplace

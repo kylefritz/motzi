@@ -219,9 +219,10 @@ class Admin::DashboardControllerTest < ActionDispatch::IntegrationTest
   # baseline with a few of each, add several more, and require the same count.
   #
   # The baseline size matters: "Recently updated content" preloads the latest
-  # 20 PaperTrail versions' items with one query per distinct item_type. Three
-  # rounds of activity (8 versions each) fill that window with the same types
-  # the growth step adds, so older fixture/setup versions (e.g. Setting) can't
+  # 20 PaperTrail versions' items with one query per distinct item_type. Four
+  # rounds of activity (5 versions each: a user, two credits, two orders; line
+  # items record no create version) fill that window with the same types the
+  # growth step adds, so older fixture/setup versions (e.g. Setting) can't
   # fall out of the window and change the count.
   #
   # DASHBOARD_MAX_QUERIES: measured 50 on 2026-11-12, plus headroom (41 before
@@ -231,14 +232,14 @@ class Admin::DashboardControllerTest < ActionDispatch::IntegrationTest
   DASHBOARD_MAX_QUERIES = 55
 
   test "dashboard query count does not grow with orders, users, or credits" do
-    add_dashboard_activity(3)
+    add_dashboard_activity(4)
 
     get "/admin/dashboard" # warm up
     assert_response :success
     baseline = count_queries { get "/admin/dashboard" }
     assert_operator baseline, :<=, DASHBOARD_MAX_QUERIES
 
-    add_dashboard_activity(6, offset: 3)
+    add_dashboard_activity(6, offset: 4)
 
     assert_queries_count(baseline) { get "/admin/dashboard" }
     assert_response :success
