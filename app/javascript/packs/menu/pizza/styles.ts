@@ -174,6 +174,9 @@ export const Chip = styled.button<{
     color: ${INK_SOFT};
     min-height: 1em;
   }
+  .dots {
+    margin-top: 4px;
+  }
   .sub.warn {
     color: ${CRUST};
   }

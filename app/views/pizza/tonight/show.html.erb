@@ -79,7 +79,15 @@
       <div class="pk-slot-time">
         <span class="pk-slot-clock"><%= slot.at ? PizzaKitchen.short_time(slot.at) : "Other" %></span>
         <% if slot.capacity %>
-          <span class="pk-caption-soft"><%= slot.pies %> of <%= slot.capacity %></span>
+          <%# one circle per spot: filled booked, empty open (#489) %>
+          <span class="pk-slot-dots" aria-hidden="true">
+            <svg width="<%= slot.capacity * 14 - 4 %>" height="10" viewBox="0 0 <%= slot.capacity * 14 - 4 %> 10">
+              <% slot.capacity.times do |i| %>
+                <circle cx="<%= i * 14 + 5 %>" cy="5" r="4" stroke="#B8793A" stroke-width="1.5" fill="<%= i < slot.pies ? "#B8793A" : "none" %>" data-booked="<%= i < slot.pies %>"></circle>
+              <% end %>
+            </svg>
+          </span>
+          <span class="pk-visually-hidden"><%= slot.pies %> of <%= slot.capacity %> booked</span>
         <% end %>
       </div>
       <div class="pk-slot-orders">

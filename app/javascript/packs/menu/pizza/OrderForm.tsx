@@ -26,9 +26,11 @@ import {
   type PayWith,
   type Pie,
   shortDay,
+  slotLabel,
   slotRoom,
   slotTime,
 } from "./logic";
+import { SlotDots, SlotKey } from "./Parts";
 import * as S from "./styles";
 
 type AccountInfo = Pick<
@@ -194,7 +196,8 @@ export default function OrderForm({ data, uid, onPlaced }: Props) {
       ? "Pick your pies"
       : null;
   const shortOfCredits = payingCredits && (credits ?? 0) > memberCredits;
-  const anyOneLeft = slots.some((s) => s.remaining === 1);
+  // spots per time, drawn as circles on each time (empty open, filled booked)
+  const capacity = day?.slotCapacity ?? null;
   const allFull = slots.length > 0 && slots.every((s) => s.remaining < 1);
 
   return (
@@ -249,11 +252,17 @@ export default function OrderForm({ data, uid, onPlaced }: Props) {
                   disabled={full}
                   onClick={() => chooseSlot(s.at)}
                   data-testid={`slot-${s.at}`}
+                  aria-label={slotLabel(s, capacity)}
                 >
                   <span className="name">{slotTime(s)}</span>
-                  <span className={`sub${s.remaining === 1 ? " warn" : ""}`}>
-                    {full ? "Full" : s.remaining === 1 ? "1 left!" : ""}
-                  </span>
+                  {capacity ? (
+                    <SlotDots
+                      capacity={capacity}
+                      booked={capacity - s.remaining}
+                    />
+                  ) : (
+                    full && <span className="sub">Full</span>
+                  )}
                 </S.Chip>
               );
             })}
@@ -264,9 +273,7 @@ export default function OrderForm({ data, uid, onPlaced }: Props) {
             Every time is full. Place an order for another day, or walk up!
           </S.Small>
         )}
-        {anyOneLeft && !allFull && (
-          <S.Small $soft>Times marked “1 left!” have room for one pie.</S.Small>
-        )}
+        {capacity && slots.length > 0 && !allFull ? <SlotKey /> : null}
       </S.Section>
 
       <S.Section aria-labelledby="pizza-step-2">

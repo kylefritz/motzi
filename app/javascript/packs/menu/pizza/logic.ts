@@ -64,6 +64,15 @@ export function dayWindow(day: PreorderPickupDay) {
 export const pizzaDays = (data: PreorderResponse) =>
   joinAnd(data.pickupDays.map((d) => shortDay(d.pickupAt)));
 
+// "6:20p, 1 of 2 spots open" or "6:00p, full", for a time chip
+export function slotLabel(slot: PreorderSlot, capacity: number | null) {
+  if (slot.remaining < 1) return `${slotTime(slot)}, full`;
+  if (!capacity) return slotTime(slot);
+  return `${slotTime(slot)}, ${slot.remaining} of ${capacity} ${
+    capacity === 1 ? "spot" : "spots"
+  } open`;
+}
+
 // How many pies one order may hold at a time: the slot's room, capped by the
 // menu's most per order.
 export function slotRoom(slot: PreorderSlot, maxPerOrder: number | null) {

@@ -374,9 +374,12 @@ class PizzaKitchenTest < ActionDispatch::IntegrationTest
 
     slots = css_select(".pk-slot")
     assert_equal 15, slots.size
-    assert_match(/6:00p.*0 of 2.*Open: walk-ins can take it/m, slots[0].text)
-    assert_match(/6:10p.*2 of 2.*Laura Flamm.*Plain Red Pizza \+ Pepperoni.*Sweet & Spicy Pizza.*Note: no basil please.*Paid by card \$63\.00/m, slots[1].text)
-    assert_match(/6:30p.*1 of 2.*Kyle Fritz.*Paid with 4 credits/m, slots[3].text)
+    assert_match(/6:00p.*0 of 2 booked.*Open: walk-ins can take it/m, slots[0].text)
+    assert_match(/6:10p.*2 of 2 booked.*Laura Flamm.*Plain Red Pizza \+ Pepperoni.*Sweet & Spicy Pizza.*Note: no basil please.*Paid by card \$63\.00/m, slots[1].text)
+    assert_match(/6:30p.*1 of 2 booked.*Kyle Fritz.*Paid with 4 credits/m, slots[3].text)
+    # circles for the spots at each time: filled booked, empty open
+    assert_equal %w[true true], css_select(slots[1], "circle").map { |c| c["data-booked"] }
+    assert_equal %w[true false], css_select(slots[3], "circle").map { |c| c["data-booked"] }
     assert_select "a[href='tel:5551234567']", "555-123-4567"
 
     assert_select "#stock", /Pepperoni\s+2 of 3 left tonight/

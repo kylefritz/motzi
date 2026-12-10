@@ -230,8 +230,23 @@ test("time first: pies stay locked until a time is picked", async () => {
   );
   expect(screen.queryByRole("button", { name: /One more/ })).toBeNull();
   expect(slot("00").disabled).toBe(true);
-  expect(slot("00").textContent).toContain("Full");
-  expect(slot("10").textContent).toContain("1 left!");
+  // one circle per spot: filled booked, empty open
+  const dots = (time: string) =>
+    Array.from(slot(time).querySelectorAll("circle")).map((c) =>
+      c.getAttribute("data-booked") === "true" ? "●" : "○"
+    );
+  expect(dots("00")).toEqual(["●", "●"]);
+  expect(dots("10")).toEqual(["●", "○"]);
+  expect(dots("20")).toEqual(["○", "○"]);
+  expect(slot("00").getAttribute("aria-label")).toBe(
+    `${shortTime(parse("2099-12-10T18:00:00-05:00"))}, full`
+  );
+  expect(slot("10").getAttribute("aria-label")).toBe(
+    `${shortTime(parse("2099-12-10T18:10:00-05:00"))}, 1 of 2 spots open`
+  );
+  expect(slot("10").textContent).not.toContain("left");
+  expect(screen.getByTestId("slot-key").textContent).toContain("open");
+  expect(screen.getByTestId("slot-key").textContent).toContain("booked");
 
   const action = within(screen.getByTestId("pizza-bar")).getByRole("button");
   expect(action.textContent).toBe("Pick a time");

@@ -9,6 +9,63 @@ import type { PlacedPreorder, PreorderResponse } from "../../../types/api";
 import { dollars, joinAnd, longDay, shortDay, slotTime } from "./logic";
 import * as S from "./styles";
 
+// One circle per spot at a pickup time: filled is booked, empty is open
+// (#489). Decorative; the time chip's aria-label says the same in words.
+export function SlotDots({
+  capacity,
+  booked,
+}: {
+  capacity: number;
+  booked: number;
+}) {
+  const size = 10;
+  const gap = 4;
+  return (
+    <svg
+      className="dots"
+      aria-hidden="true"
+      data-testid="slot-dots"
+      width={capacity * size + (capacity - 1) * gap}
+      height={size}
+      viewBox={`0 0 ${capacity * size + (capacity - 1) * gap} ${size}`}
+    >
+      {Array.from({ length: capacity }, (_, i) => (
+        <circle
+          key={i}
+          data-booked={i < booked}
+          cx={i * (size + gap) + size / 2}
+          cy={size / 2}
+          r={size / 2 - 1}
+          fill={i < booked ? S.CRUST : "none"}
+          stroke={S.CRUST}
+          strokeWidth={1.5}
+        />
+      ))}
+    </svg>
+  );
+}
+
+// The key under the times: ○ open  ● booked
+export function SlotKey() {
+  return (
+    <S.Small $soft data-testid="slot-key">
+      <KeyItem>
+        <SlotDots capacity={1} booked={0} /> open
+      </KeyItem>
+      <KeyItem>
+        <SlotDots capacity={1} booked={1} /> booked
+      </KeyItem>
+    </S.Small>
+  );
+}
+
+const KeyItem = styled.span`
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-right: 16px;
+`;
+
 // A drawn pie, since there's no photography yet
 function PieDrawing({ vegan }: { vegan: boolean }) {
   return (
