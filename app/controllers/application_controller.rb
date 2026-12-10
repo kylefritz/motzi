@@ -40,7 +40,7 @@ class ApplicationController < ActionController::Base
     end
   end
 
-  # Ezra's pizza kitchen at /pizza/admin (#489): pizza chefs and admins. A
+  # Ezra's pizza kitchen at /admin/pizza (#489): pizza chefs and admins. A
   # pizza chef never gets ActiveAdmin.
   def redirect_unless_pizza_kitchen!
     return if current_user&.pizza_kitchen_access?

@@ -76,10 +76,10 @@ Rails.application.routes.draw do
     end
   end
 
-  # Ezra's pizza kitchen (#489): This week, Tonight, labels and past weeks, for
-  # pizza chefs and admins (Pizza::BaseController checks).
-  get "/pizza/admin", to: "pizza/weeks#index", as: :pizza_kitchen
-  scope "/pizza/admin", module: :pizza, as: :pizza_kitchen do
+  # Ezra's pizza kitchen (#489): Menu, Prep, Orders, Accounting and labels, for
+  # pizza chefs and admins (Pizza::BaseController checks; not ActiveAdmin).
+  get "/admin/pizza", to: "pizza/weeks#index", as: :pizza_kitchen
+  scope "/admin/pizza", module: :pizza, as: :pizza_kitchen do
     resources :weeks, only: [ :show, :new, :create ] do
       post :copy_last_week, on: :member
       # admins only: email the pizza menu in a week with no bread menu
@@ -100,8 +100,14 @@ Rails.application.routes.draw do
     # Accounting: a week's sales, Motzi's cut and the chef's payout (Past weeks before)
     get "accounting", to: "accounting#show", as: :accounting
     patch "accounting/:id", to: "accounting#update", as: :accounting_cut
-    get "past", to: redirect("/pizza/admin/accounting")
+    get "past", to: redirect("/admin/pizza/accounting")
   end
+  # The kitchen lived at /pizza/admin until Dec 2026: old links and bookmarks
+  # land on the same page (and query) under /admin/pizza.
+  get "/pizza/admin(/*rest)", format: false, to: redirect { |params, req|
+    path = [ "/admin/pizza", params[:rest] ].compact.join("/")
+    req.query_string.present? ? "#{path}?#{req.query_string}" : path
+  }
 
   # browser error ingest — accepts a session, posts errors to error_events
   resources :error_events, only: [ :create ]

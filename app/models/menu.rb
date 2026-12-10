@@ -273,7 +273,7 @@ class Menu < ApplicationRecord
   end
 
   # The admin comment and activity feed entry for a send, from /admin or
-  # /pizza/admin.
+  # /admin/pizza.
   def record_publish!(num_emails, by:)
     notice = "Menu '#{name}' was emailed to #{num_emails} subscribers"
     ActiveAdmin::Comment.create(body: notice, namespace: "admin", resource: self, author: by)

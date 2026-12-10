@@ -1,6 +1,6 @@
 require "test_helper"
 
-# Ezra's pizza kitchen at /pizza/admin (#489): who gets in, This week (copy
+# Ezra's pizza kitchen at /admin/pizza (#489): who gets in, This week (copy
 # last week, nights, pizzas, toppings), Tonight (86 switches, picked up),
 # labels and past weeks.
 class PizzaKitchenTest < ActionDispatch::IntegrationTest
@@ -36,7 +36,7 @@ class PizzaKitchenTest < ActionDispatch::IntegrationTest
 
   # --- who gets in ---
 
-  PAGES = [ "/pizza/admin", "/pizza/admin/tonight", "/pizza/admin/labels", "/pizza/admin/accounting" ].freeze
+  PAGES = [ "/admin/pizza", "/admin/pizza/tonight", "/admin/pizza/labels", "/admin/pizza/accounting" ].freeze
 
   test "a pizza chef and an admin see every page" do
     [ @chef, users(:kyle) ].each do |user|
@@ -62,7 +62,7 @@ class PizzaKitchenTest < ActionDispatch::IntegrationTest
     end
 
     modifier = modifiers(:pepperoni)
-    post "/pizza/admin/weeks/#{@menu.id}/toppings/#{modifier.id}/toggle"
+    post "/admin/pizza/weeks/#{@menu.id}/toppings/#{modifier.id}/toggle"
     assert_redirected_to "/"
     assert modifier.reload.available?, "a member can't 86 a topping"
   end
@@ -70,12 +70,12 @@ class PizzaKitchenTest < ActionDispatch::IntegrationTest
   test "a pizza chef doesn't get ActiveAdmin: /admin sends him to his kitchen" do
     sign_in @chef
     get "/admin/menus"
-    assert_redirected_to "/pizza/admin"
+    assert_redirected_to "/admin/pizza"
   end
 
   test "only pre-order menus are reachable" do
     sign_in @chef
-    get "/pizza/admin/weeks/#{menus(:week1).id}"
+    get "/admin/pizza/weeks/#{menus(:week1).id}"
     assert_response :not_found
   end
 
@@ -86,9 +86,9 @@ class PizzaKitchenTest < ActionDispatch::IntegrationTest
     ActionController::Base.allow_forgery_protection = true
     sign_in @chef
     modifier = modifiers(:pepperoni)
-    toggle = "/pizza/admin/weeks/#{@menu.id}/toppings/#{modifier.id}/toggle"
+    toggle = "/admin/pizza/weeks/#{@menu.id}/toppings/#{modifier.id}/toggle"
 
-    get "/pizza/admin/weeks/#{@menu.id}"
+    get "/admin/pizza/weeks/#{@menu.id}"
     token = css_select("meta[name='csrf-token']").first["content"]
     assert_select "form[action='#{toggle}'] input[name=authenticity_token]"
     post toggle, params: { authenticity_token: token }
@@ -122,7 +122,7 @@ class PizzaKitchenTest < ActionDispatch::IntegrationTest
 
   test "This week shows the next pizza week with its nights, pizzas and toppings" do
     sign_in @chef
-    get "/pizza/admin"
+    get "/admin/pizza"
     assert_response :success
 
     assert_select ".pk-brand", "Pizza Mazone"
@@ -144,19 +144,19 @@ class PizzaKitchenTest < ActionDispatch::IntegrationTest
   test "the week card says Draft until the weekly menu is emailed, and Closed after the last deadline" do
     sign_in @chef
     @weekly.update!(emailed_at: nil)
-    get "/pizza/admin/weeks/#{@menu.id}"
+    get "/admin/pizza/weeks/#{@menu.id}"
     assert_select ".pk-stamp", "Draft"
     assert_match "Goes live on its own when Motzi sends this week's menu. Have it ready by Saturday 2pm.", response.body
 
     @weekly.update!(emailed_at: Time.zone.now)
     travel_to at("17:00")
-    get "/pizza/admin/weeks/#{@menu.id}"
+    get "/admin/pizza/weeks/#{@menu.id}"
     assert_select ".pk-stamp", "Closed"
   end
 
   test "create next week and copy last week into it" do
     sign_in @chef
-    get "/pizza/admin/weeks/new"
+    get "/admin/pizza/weeks/new"
     # The week picker's no-JS select: this week through 12 weeks out, readable
     # labels, next week picked, this week's pizza week taken.
     assert_select "select[name='week[week_id]'][data-week-picker][data-this-week='2026-12-06']" do
@@ -170,16 +170,16 @@ class PizzaKitchenTest < ActionDispatch::IntegrationTest
     assert_select "script[src*='week_picker']"
     assert_select "input[name='week[name]'][value='Pizza Mazone']"
 
-    post "/pizza/admin/weeks", params: { week: { week_id: "26w51", name: "Pizza Mazone" } }
+    post "/admin/pizza/weeks", params: { week: { week_id: "26w51", name: "Pizza Mazone" } }
     week = Menu.unscoped.preorder.find_by!(week_id: "26w51")
-    assert_redirected_to "/pizza/admin/weeks/#{week.id}"
+    assert_redirected_to "/admin/pizza/weeks/#{week.id}"
     follow_redirect!
     assert_select ".pk-stamp", "Draft"
-    assert_select "form[action='/pizza/admin/weeks/#{week.id}/copy_last_week'] button", /Copy last week \(Dec 10\)/
+    assert_select "form[action='/admin/pizza/weeks/#{week.id}/copy_last_week'] button", /Copy last week \(Dec 10\)/
 
     modifiers(:pepperoni).update!(available: false) # 86'd last week; a new week starts fresh
-    post "/pizza/admin/weeks/#{week.id}/copy_last_week"
-    assert_redirected_to "/pizza/admin/weeks/#{week.id}"
+    post "/admin/pizza/weeks/#{week.id}/copy_last_week"
+    assert_redirected_to "/admin/pizza/weeks/#{week.id}"
 
     week.reload
     assert_equal [ "Plain Red Pizza", "Sweet & Spicy Pizza" ], week.sorted_menu_items.map { |mi| mi.item.name }
@@ -197,7 +197,7 @@ class PizzaKitchenTest < ActionDispatch::IntegrationTest
     assert_equal week.id, pepperoni.menu_items.first.menu_id
 
     assert_no_difference "MenuItem.count" do
-      post "/pizza/admin/weeks/#{week.id}/copy_last_week"
+      post "/admin/pizza/weeks/#{week.id}/copy_last_week"
     end
     assert_equal "This week already has pizzas or toppings, so there's nothing to copy into.", flash[:alert]
   end
@@ -205,9 +205,9 @@ class PizzaKitchenTest < ActionDispatch::IntegrationTest
   test "a new week needs a week id like 26w51 that isn't taken" do
     sign_in @chef
     assert_no_difference "Menu.count" do
-      post "/pizza/admin/weeks", params: { week: { week_id: "next week", name: "Pizza" } }
+      post "/admin/pizza/weeks", params: { week: { week_id: "next week", name: "Pizza" } }
       assert_response :unprocessable_content
-      post "/pizza/admin/weeks", params: { week: { week_id: "26w50", name: "Pizza" } }
+      post "/admin/pizza/weeks", params: { week: { week_id: "26w50", name: "Pizza" } }
       assert_response :unprocessable_content
     end
     # The form comes back with the picker, on the first free week.
@@ -217,7 +217,7 @@ class PizzaKitchenTest < ActionDispatch::IntegrationTest
   test "the new week picker starts on the first free week when the next one is out of range" do
     sign_in @chef
     Menu.create!(name: "Far off", week_id: "27w30", menu_type: "preorder")
-    get "/pizza/admin/weeks/new"
+    get "/admin/pizza/weeks/new"
     assert_select "select[name='week[week_id]'] option", 13
     assert_select "select[name='week[week_id]'] option[selected][value='26w51']"
   end
@@ -226,13 +226,13 @@ class PizzaKitchenTest < ActionDispatch::IntegrationTest
 
   test "add, edit and remove a night" do
     sign_in @chef
-    get "/pizza/admin/weeks/#{@menu.id}/days/new"
+    get "/admin/pizza/weeks/#{@menu.id}/days/new"
     assert_select "input[name='day[date]'][value='2026-12-12']", 1, "defaults to two days after the last night"
     assert_select "input[name='day[slot_minutes]'][value='10']"
     assert_select "input[name='day[slot_capacity]'][value='2']"
 
     assert_difference "@menu.pickup_days.count", 1 do
-      post "/pizza/admin/weeks/#{@menu.id}/days", params: { day: {
+      post "/admin/pizza/weeks/#{@menu.id}/days", params: { day: {
         date: "2026-12-12", start_time: "17:00", end_time: "19:00", close_time: "15:00", close_days_before: "0",
         slot_minutes: "10", slot_capacity: "2"
       } }
@@ -243,10 +243,10 @@ class PizzaKitchenTest < ActionDispatch::IntegrationTest
     follow_redirect!
     assert_select "#days", /12 pickup times · room for 24 pies/
 
-    get "/pizza/admin/weeks/#{@menu.id}/days/#{saturday.id}/edit"
+    get "/admin/pizza/weeks/#{@menu.id}/days/#{saturday.id}/edit"
     assert_select "input[name='day[start_time]'][value='17:00']"
 
-    patch "/pizza/admin/weeks/#{@menu.id}/days/#{saturday.id}", params: { day: {
+    patch "/admin/pizza/weeks/#{@menu.id}/days/#{saturday.id}", params: { day: {
       date: "2026-12-12", start_time: "17:00", end_time: "20:00", close_time: "18:00", close_days_before: "1",
       slot_minutes: "15", slot_capacity: "3"
     } }
@@ -254,7 +254,7 @@ class PizzaKitchenTest < ActionDispatch::IntegrationTest
     assert_equal [ at("20:00", "2026-12-12"), at("18:00", "2026-12-11"), 15, 3 ],
                  [ saturday.pickup_end_at, saturday.order_deadline_at, saturday.slot_minutes, saturday.slot_capacity ]
 
-    patch "/pizza/admin/weeks/#{@menu.id}/days/#{saturday.id}", params: { day: {
+    patch "/admin/pizza/weeks/#{@menu.id}/days/#{saturday.id}", params: { day: {
       date: "2026-12-12", start_time: "19:00", end_time: "18:00", close_time: "15:00", close_days_before: "0",
       slot_minutes: "10", slot_capacity: "2"
     } }
@@ -263,7 +263,7 @@ class PizzaKitchenTest < ActionDispatch::IntegrationTest
     assert_equal at("17:00", "2026-12-12"), saturday.reload.pickup_at
 
     assert_difference "@menu.pickup_days.count", -1 do
-      delete "/pizza/admin/weeks/#{@menu.id}/days/#{saturday.id}"
+      delete "/admin/pizza/weeks/#{@menu.id}/days/#{saturday.id}"
     end
   end
 
@@ -271,7 +271,7 @@ class PizzaKitchenTest < ActionDispatch::IntegrationTest
     place_order!(user: users(:ljf), time: "18:10", lines: [ [ :plain_red, [] ] ])
     sign_in @chef
     assert_no_difference "PickupDay.count" do
-      delete "/pizza/admin/weeks/#{@menu.id}/days/#{@day.id}"
+      delete "/admin/pizza/weeks/#{@menu.id}/days/#{@day.id}"
     end
     assert_match(/Can't delete/, flash[:alert])
   end
@@ -280,12 +280,12 @@ class PizzaKitchenTest < ActionDispatch::IntegrationTest
 
   test "add and edit a pizza" do
     sign_in @chef
-    get "/pizza/admin/weeks/#{@menu.id}/pizzas/new"
+    get "/admin/pizza/weeks/#{@menu.id}/pizzas/new"
     assert_select "input[name='pizza[credits]'][value='4']"
     assert_select "input[name='pizza[modifier_ids][]'][type=checkbox][checked]", 2, "every topping, to start"
 
     assert_difference [ "Item.count", "@menu.menu_items.count" ], 1 do
-      post "/pizza/admin/weeks/#{@menu.id}/pizzas", params: { pizza: {
+      post "/admin/pizza/weeks/#{@menu.id}/pizzas", params: { pizza: {
         name: "Carrot Cream", description: "Carrot, cream", price: "32", credits: "4", vegan: "1",
         modifier_ids: [ "", modifiers(:basil).id.to_s ]
       } }
@@ -297,14 +297,14 @@ class PizzaKitchenTest < ActionDispatch::IntegrationTest
     assert menu_item.available
     assert_equal [ modifiers(:basil) ], menu_item.modifiers.to_a
 
-    patch "/pizza/admin/weeks/#{@menu.id}/pizzas/#{menu_item.id}", params: { pizza: {
+    patch "/admin/pizza/weeks/#{@menu.id}/pizzas/#{menu_item.id}", params: { pizza: {
       name: "Carrot Cream", price: "34", credits: "5", vegan: "0", modifier_ids: [ "" ]
     } }
     assert_equal [ 34, 5, false ], [ item.reload.price, item.credits, item.vegan ]
     assert_empty menu_item.reload.modifiers
 
     assert_no_difference "Item.count" do
-      post "/pizza/admin/weeks/#{@menu.id}/pizzas", params: { pizza: { name: "", price: "30", credits: "4" } }
+      post "/admin/pizza/weeks/#{@menu.id}/pizzas", params: { pizza: { name: "", price: "30", credits: "4" } }
     end
     assert_response :unprocessable_content
     assert_match "Name is needed", response.body
@@ -318,19 +318,19 @@ class PizzaKitchenTest < ActionDispatch::IntegrationTest
 
   def edit_pizza(menu_item, **attrs)
     item = menu_item.item
-    patch "/pizza/admin/weeks/#{@menu.id}/pizzas/#{menu_item.id}", params: { pizza: {
+    patch "/admin/pizza/weeks/#{@menu.id}/pizzas/#{menu_item.id}", params: { pizza: {
       name: item.name, price: item.price.to_s, credits: item.credits.to_s, modifier_ids: [ "" ]
     }.merge(attrs) }
   end
 
   test "a chef adds a photo with a new pizza, replaces it and removes it" do
     sign_in @chef
-    get "/pizza/admin/weeks/#{@menu.id}/pizzas/new"
+    get "/admin/pizza/weeks/#{@menu.id}/pizzas/new"
     assert_select "form.pk-form[enctype='multipart/form-data']"
     assert_select "input[type=file][name='pizza[photo]'][accept='image/*']"
     assert_select "input[name='pizza[remove_photo]']", 0, "nothing to remove yet"
 
-    post "/pizza/admin/weeks/#{@menu.id}/pizzas", params: { pizza: {
+    post "/admin/pizza/weeks/#{@menu.id}/pizzas", params: { pizza: {
       name: "Carrot Cream", price: "32", credits: "4", photo: photo
     } }
     item = Item.find_by!(name: "Carrot Cream")
@@ -343,12 +343,12 @@ class PizzaKitchenTest < ActionDispatch::IntegrationTest
     assert_select "#pizzas img.pk-thumb[alt='Carrot Cream']", 1
     assert_select "#pizzas img.pk-thumb[src*='/rails/active_storage/representations/']"
 
-    get "/pizza/admin/weeks/#{@menu.id}/pizzas/#{menu_item.id}/edit"
+    get "/admin/pizza/weeks/#{@menu.id}/pizzas/#{menu_item.id}/edit"
     assert_select "img.pk-photo[src*='/rails/active_storage/representations/']"
     assert_select "input[type=checkbox][name='pizza[remove_photo]']"
 
     edit_pizza(menu_item, photo: photo("bread-corn.jpg"))
-    assert_redirected_to "/pizza/admin/weeks/#{@menu.id}#pizzas"
+    assert_redirected_to "/admin/pizza/weeks/#{@menu.id}#pizzas"
     refute_equal first_blob.id, item.reload.image.blob.id
     assert_equal file_fixture("bread-corn.jpg").binread, item.image.download
     assert_equal "carrot-cream.jpg", item.image.filename.to_s
@@ -389,7 +389,7 @@ class PizzaKitchenTest < ActionDispatch::IntegrationTest
     big.write("\0" * (Item::PHOTO_MAX_BYTES + 1))
     big.rewind
     assert_no_difference "Item.count" do
-      post "/pizza/admin/weeks/#{@menu.id}/pizzas", params: { pizza: {
+      post "/admin/pizza/weeks/#{@menu.id}/pizzas", params: { pizza: {
         name: "Huge Pie", price: "30", credits: "4", photo: Rack::Test::UploadedFile.new(big.path, "image/jpeg")
       } }
     end
@@ -406,7 +406,7 @@ class PizzaKitchenTest < ActionDispatch::IntegrationTest
     assert_redirected_to "/users/sign_in"
 
     sign_in users(:ljf)
-    get "/pizza/admin/weeks/#{@menu.id}/pizzas/#{menu_item.id}/edit"
+    get "/admin/pizza/weeks/#{@menu.id}/pizzas/#{menu_item.id}/edit"
     assert_redirected_to "/"
     edit_pizza(menu_item, photo: photo)
     assert_redirected_to "/"
@@ -416,13 +416,13 @@ class PizzaKitchenTest < ActionDispatch::IntegrationTest
   test "switch a pizza off and on" do
     sign_in @chef
     menu_item = menu_items(:pizza_sweet_spicy)
-    post "/pizza/admin/weeks/#{@menu.id}/pizzas/#{menu_item.id}/toggle"
-    assert_redirected_to "/pizza/admin/weeks/#{@menu.id}#pizzas"
+    post "/admin/pizza/weeks/#{@menu.id}/pizzas/#{menu_item.id}/toggle"
+    assert_redirected_to "/admin/pizza/weeks/#{@menu.id}#pizzas"
     refute menu_item.reload.available
     follow_redirect!
     assert_select "#pizzas button[role=switch][aria-checked=false][aria-label='Offer Sweet & Spicy Pizza this week']"
 
-    post "/pizza/admin/weeks/#{@menu.id}/pizzas/#{menu_item.id}/toggle"
+    post "/admin/pizza/weeks/#{@menu.id}/pizzas/#{menu_item.id}/toggle"
     assert menu_item.reload.available
   end
 
@@ -430,16 +430,16 @@ class PizzaKitchenTest < ActionDispatch::IntegrationTest
 
   test "add a topping for some pizzas, with a weekly limit" do
     sign_in @chef
-    get "/pizza/admin/weeks/#{@menu.id}/toppings/new"
+    get "/admin/pizza/weeks/#{@menu.id}/toppings/new"
     assert_equal [ "No limit", "Per night", "Per week" ],
                  css_select("select[name='topping[limit_period]'] option").map { |o| o.text.strip }
     assert_select "select[name='topping[limit_period]'] option[selected]", "No limit"
 
-    post "/pizza/admin/weeks/#{@menu.id}/toppings", params: { topping: {
+    post "/admin/pizza/weeks/#{@menu.id}/toppings", params: { topping: {
       name: "Hot honey", price: "2", limit_period: "week", limit: "8",
       menu_item_ids: [ "", menu_items(:pizza_plain_red).id.to_s ]
     } }
-    assert_redirected_to "/pizza/admin/weeks/#{@menu.id}#toppings"
+    assert_redirected_to "/admin/pizza/weeks/#{@menu.id}#toppings"
     honey = @menu.modifiers.find_by!(name: "Hot honey")
     assert_equal [ 8, "week", true ], [ honey.limit, honey.limit_period, honey.available ]
     assert_equal [ menu_items(:pizza_plain_red) ], honey.menu_items.to_a
@@ -451,7 +451,7 @@ class PizzaKitchenTest < ActionDispatch::IntegrationTest
     sign_in @chef
     pepperoni = modifiers(:pepperoni)
 
-    patch "/pizza/admin/weeks/#{@menu.id}/toppings/#{pepperoni.id}", params: { topping: {
+    patch "/admin/pizza/weeks/#{@menu.id}/toppings/#{pepperoni.id}", params: { topping: {
       name: "Pepperoni", price: "3", limit_period: "night", limit: "", menu_item_ids: [ menu_items(:pizza_sweet_spicy).id ]
     } }
     assert_response :unprocessable_content
@@ -460,7 +460,7 @@ class PizzaKitchenTest < ActionDispatch::IntegrationTest
     assert_equal [ 3, "night" ], [ pepperoni.limit, pepperoni.limit_period ]
     assert_equal [ menu_items(:pizza_plain_red) ], pepperoni.menu_items.to_a, "its pizzas didn't change either"
 
-    patch "/pizza/admin/weeks/#{@menu.id}/toppings/#{pepperoni.id}", params: { topping: {
+    patch "/admin/pizza/weeks/#{@menu.id}/toppings/#{pepperoni.id}", params: { topping: {
       name: "Pepperoni", price: "3.5", limit_period: "", limit: "7", menu_item_ids: [ menu_items(:pizza_plain_red).id ]
     } }
     pepperoni.reload
@@ -471,12 +471,12 @@ class PizzaKitchenTest < ActionDispatch::IntegrationTest
     place_order!(user: users(:ljf), time: "18:10", lines: [ [ :plain_red, [ :pepperoni ] ] ])
     sign_in @chef
     assert_no_difference "Modifier.count" do
-      delete "/pizza/admin/weeks/#{@menu.id}/toppings/#{modifiers(:pepperoni).id}"
+      delete "/admin/pizza/weeks/#{@menu.id}/toppings/#{modifiers(:pepperoni).id}"
     end
     assert_match "Switch it off to 86 it instead", flash[:alert]
 
     assert_difference "Modifier.count", -1 do
-      delete "/pizza/admin/weeks/#{@menu.id}/toppings/#{modifiers(:basil).id}"
+      delete "/admin/pizza/weeks/#{@menu.id}/toppings/#{modifiers(:basil).id}"
     end
   end
 
@@ -488,12 +488,12 @@ class PizzaKitchenTest < ActionDispatch::IntegrationTest
     place_order!(user: users(:kyle), time: "18:30", lines: [ [ :plain_red, [], 1 ] ], card: nil)
 
     sign_in @chef
-    get "/pizza/admin/tonight"
+    get "/admin/pizza/tonight"
     assert_response :success
     assert_select "h1", "Thursday, Dec 10"
     assert_select ".pk-stat", /3\s+pies booked of 30/
     assert_select ".pk-stat", /4p\s+online orders close/
-    assert_select "a[href=?]", "/pizza/admin/labels?day=#{@day.id}", text: "Print labels (3 pies)"
+    assert_select "a[href=?]", "/admin/pizza/labels?day=#{@day.id}", text: "Print labels (3 pies)"
 
     slots = css_select(".pk-slot")
     assert_equal 15, slots.size
@@ -514,22 +514,22 @@ class PizzaKitchenTest < ActionDispatch::IntegrationTest
     order = place_order!(user: users(:ljf), time: "18:10", lines: [ [ :plain_red, [], 2 ] ])
     sign_in @chef
 
-    post "/pizza/admin/orders/#{order.id}/picked_up", params: { day_id: @day.id }
-    assert_redirected_to "/pizza/admin/tonight?day=#{@day.id}#order-#{order.id}"
+    post "/admin/pizza/orders/#{order.id}/picked_up", params: { day_id: @day.id }
+    assert_redirected_to "/admin/pizza/tonight?day=#{@day.id}#order-#{order.id}"
     assert_equal Time.zone.now, order.reload.picked_up_at
     follow_redirect!
     assert_select ".pk-stat", /2\s+picked up/
     assert_select "#order-#{order.id} button[aria-pressed=true]", "✓ Picked up"
 
-    post "/pizza/admin/orders/#{order.id}/picked_up", params: { day_id: @day.id }
+    post "/admin/pizza/orders/#{order.id}/picked_up", params: { day_id: @day.id }
     assert_nil order.reload.picked_up_at
   end
 
   test "86 from Tonight goes back to Tonight" do
     sign_in @chef
     pepperoni = modifiers(:pepperoni)
-    post "/pizza/admin/weeks/#{@menu.id}/toppings/#{pepperoni.id}/toggle", params: { day_id: @day.id }
-    assert_redirected_to "/pizza/admin/tonight?day=#{@day.id}#stock"
+    post "/admin/pizza/weeks/#{@menu.id}/toppings/#{pepperoni.id}/toggle", params: { day_id: @day.id }
+    assert_redirected_to "/admin/pizza/tonight?day=#{@day.id}#stock"
     refute pepperoni.reload.available
     follow_redirect!
     assert_select "#stock", /Pepperoni\s+86’d · shows as out/
@@ -538,7 +538,7 @@ class PizzaKitchenTest < ActionDispatch::IntegrationTest
   test "a regular menu's order can't be marked picked up here" do
     sign_in @chef
     order = orders(:kyle_week1)
-    post "/pizza/admin/orders/#{order.id}/picked_up"
+    post "/admin/pizza/orders/#{order.id}/picked_up"
     assert_response :not_found
   end
 
@@ -550,13 +550,13 @@ class PizzaKitchenTest < ActionDispatch::IntegrationTest
     sign_in @chef
 
     { nil => [ "5163", 10 ], "5163" => [ "5163", 10 ], "5164" => [ "5164", 6 ], "5162" => [ "5162", 14 ], "9999" => [ "5163", 10 ] }.each do |sheet, (id, _per)|
-      get "/pizza/admin/labels", params: { day: @day.id, sheet: sheet }.compact
+      get "/admin/pizza/labels", params: { day: @day.id, sheet: sheet }.compact
       assert_response :success
       assert_select ".pk-sheet.pk-sheet-#{id}", 1
       assert_select ".pk-label", 3
     end
 
-    get "/pizza/admin/labels", params: { day: @day.id }
+    get "/admin/pizza/labels", params: { day: @day.id }
     labels = css_select(".pk-label").map { |l| l.text.squish }
     assert_equal "6:10p Thu 12/10 Laura F. Plain Red Pizza + Pepperoni, Extra basil Note: extra crispy Pie 1 of 2", labels[0]
     assert_match "Pie 2 of 2", labels[1]
@@ -573,7 +573,7 @@ class PizzaKitchenTest < ActionDispatch::IntegrationTest
   test "labels fill a new sheet after the last one is full" do
     6.times { |i| place_order!(user: users(:ljf), time: "18:#{i}0", lines: [ [ :plain_red, [], 2 ] ]) }
     sign_in @chef
-    get "/pizza/admin/labels", params: { day: @day.id, sheet: "5164" }
+    get "/admin/pizza/labels", params: { day: @day.id, sheet: "5164" }
     assert_select ".pk-sheet", 2
     assert_select ".pk-label", 12
   end
@@ -595,7 +595,7 @@ class PizzaKitchenTest < ActionDispatch::IntegrationTest
   test "accounting totals pies and toppings by type, the cut and the payout" do
     place_accounting_orders!
     sign_in @chef
-    get "/pizza/admin/accounting"
+    get "/admin/pizza/accounting"
     assert_response :success
     assert_select ".pk-tab[aria-current=page]", text: "Accounting"
     assert_select "h1", text: "Week of Dec 7"
@@ -630,15 +630,15 @@ class PizzaKitchenTest < ActionDispatch::IntegrationTest
     later = Menu.create!(name: "Pizza Mazone", week_id: "26w51", menu_type: "preorder")
     sign_in @chef
 
-    get "/pizza/admin/accounting", params: { week: @menu.id }
-    assert_select "a[rel=prev][href=?]", "/pizza/admin/accounting?week=#{earlier.id}"
-    assert_select "a[rel=next][href=?]", "/pizza/admin/accounting?week=#{later.id}"
+    get "/admin/pizza/accounting", params: { week: @menu.id }
+    assert_select "a[rel=prev][href=?]", "/admin/pizza/accounting?week=#{earlier.id}"
+    assert_select "a[rel=next][href=?]", "/admin/pizza/accounting?week=#{later.id}"
 
-    get "/pizza/admin/accounting", params: { week: earlier.id }
+    get "/admin/pizza/accounting", params: { week: earlier.id }
     assert_select "a[rel=prev]", 0
     assert_select "p", text: "No orders this week."
 
-    get "/pizza/admin/accounting", params: { week: menus(:week1).id }
+    get "/admin/pizza/accounting", params: { week: menus(:week1).id }
     assert_response :not_found, "only pizza weeks"
   end
 
@@ -646,36 +646,36 @@ class PizzaKitchenTest < ActionDispatch::IntegrationTest
     Menu.create!(name: "Pizza Mazone", week_id: "26w51", menu_type: "preorder") # no nights yet
     travel_to at("19:00")
     sign_in @chef
-    get "/pizza/admin/accounting"
+    get "/admin/pizza/accounting"
     assert_select "h1", text: "Week of Dec 7"
   end
 
   test "Past weeks moved to Accounting" do
     sign_in @chef
-    get "/pizza/admin/past"
-    assert_redirected_to "/pizza/admin/accounting"
+    get "/admin/pizza/past"
+    assert_redirected_to "/admin/pizza/accounting"
   end
 
   test "an admin changes this week's cut and, if asked, the default for new weeks" do
     place_accounting_orders!
     sign_in users(:kyle)
-    get "/pizza/admin/accounting"
+    get "/admin/pizza/accounting"
     assert_select "#cut input[name='accounting[motzi_cut_percent]'][value='10']"
 
-    patch "/pizza/admin/accounting/#{@menu.id}", params: { accounting: { motzi_cut_percent: "15", default: "0" } }
-    assert_redirected_to "/pizza/admin/accounting?week=#{@menu.id}"
+    patch "/admin/pizza/accounting/#{@menu.id}", params: { accounting: { motzi_cut_percent: "15", default: "0" } }
+    assert_redirected_to "/admin/pizza/accounting?week=#{@menu.id}"
     assert_equal 15, @menu.reload.motzi_cut_percent
     assert_equal 10, Setting.pizza_motzi_cut_percent, "this week only"
     follow_redirect!
     assert_includes ledger("payout"), "Motzi's cut (15%) −$13.95"
     assert_includes ledger("payout"), "Payout to the chef $79.05"
 
-    patch "/pizza/admin/accounting/#{@menu.id}", params: { accounting: { motzi_cut_percent: "12.5", default: "1" } }
+    patch "/admin/pizza/accounting/#{@menu.id}", params: { accounting: { motzi_cut_percent: "12.5", default: "1" } }
     assert_equal 12.5, Setting.pizza_motzi_cut_percent
     assert_equal BigDecimal("12.5"), Menu.create!(name: "Pizza", week_id: "26w52", menu_type: "preorder").motzi_cut_percent
     assert_equal BigDecimal("12.5"), @menu.reload.motzi_cut_percent
 
-    patch "/pizza/admin/accounting/#{@menu.id}", params: { accounting: { motzi_cut_percent: "120" } }
+    patch "/admin/pizza/accounting/#{@menu.id}", params: { accounting: { motzi_cut_percent: "120" } }
     assert_equal "The cut should be a percent from 0 to 100.", flash[:alert]
   ensure
     Setting.pizza_motzi_cut_percent = 10
@@ -693,15 +693,78 @@ class PizzaKitchenTest < ActionDispatch::IntegrationTest
 
   test "a pizza chef can't change the cut" do
     sign_in @chef
-    patch "/pizza/admin/accounting/#{@menu.id}", params: { accounting: { motzi_cut_percent: "0" } }
+    patch "/admin/pizza/accounting/#{@menu.id}", params: { accounting: { motzi_cut_percent: "0" } }
     assert_response :forbidden
     assert_nil @menu.reload.motzi_cut_percent
   end
 
   test "the kitchen's tabs are Menu, Prep, Orders and Accounting" do
     sign_in @chef
-    get "/pizza/admin"
+    get "/admin/pizza"
     assert_equal %w[Menu Prep Orders Accounting], css_select(".pk-tab").map { |a| a.text.strip }
+  end
+
+  # --- the shared week picker ---
+
+  test "every tab has the week picker, and the tabs keep the week you picked" do
+    later = Menu.create!(name: "Pizza Mazone", week_id: "26w51", menu_type: "preorder")
+    later.pickup_days.create!(pickup_at: at("18:00", "2026-12-17"), pickup_end_at: at("20:30", "2026-12-17"),
+                              order_deadline_at: at("16:00", "2026-12-17"), slot_minutes: 10, slot_capacity: 2)
+    sign_in @chef
+
+    { "/admin/pizza/weeks/#{later.id}" => "/admin/pizza/weeks/%d",
+      "/admin/pizza/prep?week=#{later.id}" => "/admin/pizza/prep?week=%d",
+      "/admin/pizza/tonight?week=#{later.id}" => "/admin/pizza/tonight?week=%d",
+      "/admin/pizza/accounting?week=#{later.id}" => "/admin/pizza/accounting?week=%d" }.each do |page, option|
+      get page
+      assert_response :success, page
+      assert_select "#pk-week-select option[selected][value=?]", format(option, later.id)
+      assert_select "#pk-week-select option[value=?]", format(option, @menu.id), { text: /Week of Dec 7 \(26w50\)/ }, page
+      assert_equal [ "/admin/pizza/weeks/#{later.id}", "/admin/pizza/prep?week=#{later.id}",
+                     "/admin/pizza/tonight?week=#{later.id}", "/admin/pizza/accounting?week=#{later.id}" ],
+                   css_select(".pk-tab").map { |a| a["href"] }, page
+    end
+  end
+
+  test "Orders for a picked week opens that week's night" do
+    later = Menu.create!(name: "Pizza Mazone", week_id: "26w51", menu_type: "preorder")
+    night = later.pickup_days.create!(pickup_at: at("18:00", "2026-12-17"), pickup_end_at: at("20:30", "2026-12-17"),
+                                      order_deadline_at: at("16:00", "2026-12-17"), slot_minutes: 10, slot_capacity: 2)
+    sign_in @chef
+    get "/admin/pizza/tonight", params: { week: later.id }
+    assert_select "h1", text: night.pickup_at.strftime("%A, %b %-d")
+
+    empty = Menu.create!(name: "Pizza Mazone", week_id: "26w52", menu_type: "preorder")
+    get "/admin/pizza/tonight", params: { week: empty.id }
+    assert_redirected_to "/admin/pizza/weeks/#{empty.id}"
+    assert_equal "No pizza nights that week. Add one under Days & times.", flash[:alert]
+  end
+
+  test "another week than the one being worked on says so and offers the way back" do
+    later = Menu.create!(name: "Pizza Mazone", week_id: "26w51", menu_type: "preorder")
+    sign_in @chef
+
+    get "/admin/pizza/accounting", params: { week: @menu.id }
+    assert_select "#pk-other-week", 0, "the week being worked on"
+
+    get "/admin/pizza/accounting", params: { week: later.id }
+    assert_select "#pk-other-week", text: /Later week: this isn't the week you're working on/
+    assert_select "#pk-other-week a[href=?]", "/admin/pizza/accounting?week=#{@menu.id}", text: "Go to the week of Dec 7 →"
+
+    earlier = Menu.create!(name: "Pizza Mazone", week_id: "26w48", menu_type: "preorder")
+    get "/admin/pizza/weeks/#{earlier.id}"
+    assert_select "#pk-other-week", text: /Earlier week/
+    assert_select "#pk-other-week a[href=?]", "/admin/pizza/weeks/#{@menu.id}"
+  end
+
+  test "the kitchen moved from /pizza/admin to /admin/pizza; old links still land" do
+    sign_in @chef
+    get "/pizza/admin"
+    assert_redirected_to "/admin/pizza"
+    get "/pizza/admin/tonight?day=#{@day.id}"
+    assert_redirected_to "/admin/pizza/tonight?day=#{@day.id}"
+    get "/pizza/admin/weeks/#{@menu.id}"
+    assert_redirected_to "/admin/pizza/weeks/#{@menu.id}"
   end
 
   # --- /admin ---
@@ -719,6 +782,6 @@ class PizzaKitchenTest < ActionDispatch::IntegrationTest
     assert_select ".status_tag", /pizza chef/i
 
     get "/admin/menus/#{@menu.id}"
-    assert_select "a#pizza-kitchen-link[href='/pizza/admin/weeks/#{@menu.id}']"
+    assert_select "a#pizza-kitchen-link[href='/admin/pizza/weeks/#{@menu.id}']"
   end
 end

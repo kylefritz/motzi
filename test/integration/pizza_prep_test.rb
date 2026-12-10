@@ -1,6 +1,6 @@
 require "test_helper"
 
-# What to make: the pizza kitchen's prep list at /pizza/admin/prep, the 86
+# What to make: the pizza kitchen's prep list at /admin/pizza/prep, the 86
 # switches on it, its print view, and the pizza cards it puts on the admin
 # dashboard's What to bake grid. Counting is PizzaKitchen.prep_for_days.
 class PizzaPrepTest < ActionDispatch::IntegrationTest
@@ -99,16 +99,16 @@ class PizzaPrepTest < ActionDispatch::IntegrationTest
   test "a pizza chef and an admin get the page; a member and a guest don't" do
     [ @chef, users(:kyle) ].each do |user|
       sign_in user
-      get "/pizza/admin/prep"
+      get "/admin/pizza/prep"
       assert_response :success, user.email
       sign_out user
     end
 
-    get "/pizza/admin/prep"
+    get "/admin/pizza/prep"
     assert_redirected_to "/users/sign_in"
 
     sign_in users(:ljf)
-    get "/pizza/admin/prep"
+    get "/admin/pizza/prep"
     assert_redirected_to "/"
   end
 
@@ -117,7 +117,7 @@ class PizzaPrepTest < ActionDispatch::IntegrationTest
     place_order!(user: users(:ljf), lines: [ [ :plain_red, [ :pepperoni ], 2 ] ])
     sign_in @chef
 
-    get "/pizza/admin/prep"
+    get "/admin/pizza/prep"
     assert_response :success
     assert_select ".pk-tab[aria-current=page]", text: "Prep"
     assert_select "section.pk-prep", 2
@@ -129,19 +129,24 @@ class PizzaPrepTest < ActionDispatch::IntegrationTest
       assert_select "[data-testid=prep-total] .pk-prep-count", text: "2"
       assert_select "[data-testid=prep-toppings] .pk-prep-row[data-name=Pepperoni] [data-testid=prep-stock]", text: /3 per night · 1 left/
       assert_select "[data-testid=prep-toppings] .pk-prep-row[data-name='Extra basil'] [data-testid=prep-count]", text: "0"
-      assert_select "a[href=?]", "/pizza/admin/tonight?day=#{@thu.id}", text: "Orders"
+      assert_select "a[href=?]", "/admin/pizza/tonight?day=#{@thu.id}", text: "Orders"
       assert_select ".pk-switch", 4, "a switch per pizza and topping"
     end
     assert_select "#night-#{fri.id} .pk-prep-date", text: "Fri 12/11"
   end
 
-  test "nights after next week aren't listed" do
-    @thu.update!(pickup_at: @thu.pickup_at + 14.days, pickup_end_at: @thu.pickup_end_at + 14.days,
-                 order_deadline_at: @thu.order_deadline_at + 14.days)
+  test "Prep lists the nights of the week in the week picker, and only that week" do
+    later = Menu.create!(name: "Pizza Mazone", week_id: "26w51", menu_type: "preorder")
     sign_in @chef
-    get "/pizza/admin/prep"
+
+    get "/admin/pizza/prep", params: { week: later.id }
     assert_select "section.pk-prep", 0
-    assert_select ".pk-card", text: /No pizza nights this week or next/
+    assert_select ".pk-card", text: /No pizza nights this week yet/
+    assert_select ".pk-card a[href=?]", "/admin/pizza/weeks/#{later.id}", text: "Add a night under Menu"
+
+    get "/admin/pizza/prep"
+    assert_select "section.pk-prep", 1, "the week being worked on"
+    assert_select "#pk-week-select option[selected][value=?]", "/admin/pizza/prep?week=#{@menu.id}"
   end
 
   # --- 86 ---
@@ -149,37 +154,37 @@ class PizzaPrepTest < ActionDispatch::IntegrationTest
   test "86 from What to make switches it off for everyone and comes back to the card" do
     sign_in @chef
     pepperoni = modifiers(:pepperoni)
-    back = "/pizza/admin/prep#night-#{@thu.id}"
+    back = "/admin/pizza/prep#night-#{@thu.id}"
 
-    post "/pizza/admin/weeks/#{@menu.id}/toppings/#{pepperoni.id}/toggle", params: { return_to: back }
+    post "/admin/pizza/weeks/#{@menu.id}/toppings/#{pepperoni.id}/toggle", params: { return_to: back }
     assert_redirected_to back
     assert_not pepperoni.reload.available?
 
     menu_item = menu_items(:pizza_plain_red)
-    post "/pizza/admin/weeks/#{@menu.id}/pizzas/#{menu_item.id}/toggle", params: { return_to: back }
+    post "/admin/pizza/weeks/#{@menu.id}/pizzas/#{menu_item.id}/toggle", params: { return_to: back }
     assert_redirected_to back
     assert_not menu_item.reload.available?
 
-    get "/pizza/admin/prep"
+    get "/admin/pizza/prep"
     assert_select ".pk-prep-row[data-name=Pepperoni] .pk-strike", text: "Pepperoni"
     assert_select ".pk-prep-row[data-name=Pepperoni] .pk-switch[aria-checked=false]"
     assert_select ".pk-prep-row[data-name='Plain Red Pizza'] .pk-danger", text: /Off/
 
     # the same as 86-ing it from Tonight
-    get "/pizza/admin/tonight?day=#{@thu.id}"
+    get "/admin/pizza/tonight?day=#{@thu.id}"
     assert_select "#stock .pk-strike", text: "Pepperoni"
 
-    post "/pizza/admin/weeks/#{@menu.id}/toppings/#{pepperoni.id}/toggle", params: { return_to: back }
+    post "/admin/pizza/weeks/#{@menu.id}/toppings/#{pepperoni.id}/toggle", params: { return_to: back }
     assert pepperoni.reload.available?, "and back on"
   end
 
   test "return_to only goes back to kitchen pages" do
     sign_in @chef
     pepperoni = modifiers(:pepperoni)
-    [ "https://evil.example.com/pizza/admin", "//evil.example.com/pizza/admin", "/pizza/adminx",
-      "/admin/dashboard", "/pizza/admin/prep\r\nX-Evil: 1", "javascript:alert(1)" ].each do |bad|
-      post "/pizza/admin/weeks/#{@menu.id}/toppings/#{pepperoni.id}/toggle", params: { return_to: bad }
-      assert_redirected_to "/pizza/admin/weeks/#{@menu.id}#toppings", bad.inspect
+    [ "https://evil.example.com/admin/pizza", "//evil.example.com/admin/pizza", "/admin/pizzax",
+      "/admin/dashboard", "/admin/pizza/prep\r\nX-Evil: 1", "javascript:alert(1)" ].each do |bad|
+      post "/admin/pizza/weeks/#{@menu.id}/toppings/#{pepperoni.id}/toggle", params: { return_to: bad }
+      assert_redirected_to "/admin/pizza/weeks/#{@menu.id}#toppings", bad.inspect
     end
   end
 
@@ -189,14 +194,14 @@ class PizzaPrepTest < ActionDispatch::IntegrationTest
     place_order!(user: users(:ljf), lines: [ [ :plain_red, [ :pepperoni ], 1 ] ])
     sign_in @chef
 
-    get "/pizza/admin/prep?print=1"
+    get "/admin/pizza/prep?print=1"
     assert_response :success
     assert_select "body.pk-print-view"
     assert_select "section.pk-prep", 1
     assert_select ".pk-switch", 0
     assert_select "button[onclick='window.print()']", text: "Print"
 
-    get "/pizza/admin/prep?print=1&day=#{@thu.id}"
+    get "/admin/pizza/prep?print=1&day=#{@thu.id}"
     assert_select "section.pk-prep#night-#{@thu.id}", 1
   end
 
@@ -232,7 +237,7 @@ class PizzaPrepTest < ActionDispatch::IntegrationTest
       assert_equal [ [ "Plain Red Pizza", "2" ], [ "Sweet & Spicy Pizza", "1" ], [ "TOTAL", "3 of #{PizzaKitchen.day_room(@thu)}" ] ], rows
       toppings = css_select(".pizza-toppings tbody tr").map { |tr| tr.css("td").map { |td| td.text.strip } }
       assert_equal [ [ "Pepperoni", "2" ], [ "Extra basil", "1" ] ], toppings
-      assert_select "a[href=?]", "/pizza/admin/prep#night-#{@thu.id}", text: "Open in kitchen →"
+      assert_select "a[href=?]", "/admin/pizza/prep?week=#{@menu.id}#night-#{@thu.id}", text: "Open in kitchen →"
       assert_select ".pk-switch, form", 0, "no 86 switches on the dashboard"
     end
   end

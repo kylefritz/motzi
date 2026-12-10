@@ -14,7 +14,7 @@ class WeekPickerSystemTest < ApplicationSystemTestCase
     chef = User.create!(first_name: "Ezra", last_name: "Oven", email: "ezra@example.com",
                         password: "pizzapizza", phone: "410-555-0100", pizza_chef: true)
     login_as chef, scope: :user
-    visit "/pizza/admin/weeks/new"
+    visit "/admin/pizza/weeks/new"
 
     assert_no_selector "select[name='week[week_id]']"
     assert_selector ".week-picker-panel [role=listbox]" # opens on this page
