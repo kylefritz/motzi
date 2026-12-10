@@ -18,7 +18,9 @@ class AnomalyMailerTest < ActionMailer::TestCase
       email.deliver_now
     end
 
-    assert_includes email.to, users(:kyle).email
+    # Kyle alone: his additional_email is Meg's
+    assert_equal [ users(:kyle).email ], email.to
+    assert_empty Array(email.cc)
     assert_includes email.subject, "26w01"
     assert_includes email.subject, "Warning"
 
