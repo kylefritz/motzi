@@ -1,0 +1,120 @@
+<% content_for :tab, "accounting" %>
+<% content_for :title, "Accounting · #{PizzaKitchen.week_label(@menu)}" %>
+<% a = @accounting %>
+<% pct = ->(n) { number_to_percentage(n, strip_insignificant_zeros: true) } %>
+
+<nav class="pk-pager" aria-label="Weeks">
+  <% if @earlier %>
+    <%= link_to "← #{PizzaKitchen.week_label(@earlier).delete_prefix('Week of ')}", pizza_kitchen_accounting_path(week: @earlier.id), class: "pk-link", rel: "prev" %>
+  <% else %>
+    <span></span>
+  <% end %>
+  <% if @later %>
+    <%= link_to "#{PizzaKitchen.week_label(@later).delete_prefix('Week of ')} →", pizza_kitchen_accounting_path(week: @later.id), class: "pk-link", rel: "next" %>
+  <% end %>
+</nav>
+
+<section class="pk-card">
+  <div class="pk-row-baseline">
+    <h1 class="pk-display"><%= PizzaKitchen.week_label(@menu) %></h1>
+    <span class="pk-small pk-soft"><%= @menu.week_id %></span>
+  </div>
+  <p class="pk-small pk-soft">
+    <%= pluralize(a.orders, "order") %> · <%= pluralize(a.pies, "pie") %>
+  </p>
+
+  <% if a.pies.zero? %>
+    <p class="pk-soft">No orders this week.</p>
+  <% else %>
+    <table class="pk-ledger" id="pizzas">
+      <thead>
+        <tr><th scope="col">Pizzas</th><th scope="col" class="pk-num">Pies</th><th scope="col" class="pk-num">Each</th><th scope="col" class="pk-num">Total</th></tr>
+      </thead>
+      <tbody>
+        <% a.pizzas.each do |line| %>
+          <tr>
+            <th scope="row"><%= line.name %></th>
+            <td class="pk-num"><%= line.count %></td>
+            <td class="pk-num"><%= line.each_price ? number_to_currency(line.each_price) : "varied" %></td>
+            <td class="pk-num"><%= number_to_currency(line.total) %></td>
+          </tr>
+        <% end %>
+      </tbody>
+      <tfoot>
+        <tr><th scope="row" colspan="3">Pizzas</th><td class="pk-num"><%= number_to_currency(a.pizza_total) %></td></tr>
+      </tfoot>
+    </table>
+
+    <table class="pk-ledger" id="toppings">
+      <thead>
+        <tr><th scope="col">Toppings</th><th scope="col" class="pk-num">Count</th><th scope="col" class="pk-num">Each</th><th scope="col" class="pk-num">Total</th></tr>
+      </thead>
+      <tbody>
+        <% if a.toppings.empty? %>
+          <tr><td colspan="4" class="pk-soft">No toppings ordered.</td></tr>
+        <% end %>
+        <% a.toppings.each do |line| %>
+          <tr>
+            <th scope="row"><%= line.name %></th>
+            <td class="pk-num"><%= line.count %></td>
+            <td class="pk-num"><%= line.each_price ? number_to_currency(line.each_price) : "varied" %></td>
+            <td class="pk-num"><%= number_to_currency(line.total) %></td>
+          </tr>
+        <% end %>
+      </tbody>
+      <tfoot>
+        <tr><th scope="row" colspan="3">Toppings</th><td class="pk-num"><%= number_to_currency(a.topping_total) %></td></tr>
+      </tfoot>
+    </table>
+  <% end %>
+
+  <table class="pk-ledger pk-ledger-totals" id="payout">
+    <tbody>
+      <tr>
+        <th scope="row">Sales</th>
+        <td class="pk-num"><%= number_to_currency(a.sales) %></td>
+      </tr>
+      <tr class="pk-ledger-sub">
+        <th scope="row">Paid by card</th>
+        <td class="pk-num"><%= number_to_currency(a.by_card) %></td>
+      </tr>
+      <tr class="pk-ledger-sub">
+        <th scope="row">Paid with credits (<%= pluralize(a.credits_spent, "credit") %>)</th>
+        <td class="pk-num"><%= number_to_currency(a.by_credits) %></td>
+      </tr>
+      <tr>
+        <th scope="row">Motzi's cut (<%= pct.(a.cut_percent) %>)</th>
+        <td class="pk-num">−<%= number_to_currency(a.cut) %></td>
+      </tr>
+      <tr class="pk-ledger-payout">
+        <th scope="row">Payout to the chef</th>
+        <td class="pk-num"><%= number_to_currency(a.payout) %></td>
+      </tr>
+    </tbody>
+  </table>
+  <p class="pk-small pk-soft">
+    Pies paid with credits count at their menu price. Card fees aren't taken out.
+    <% if a.charged != a.by_card %>
+      Stripe charged <%= number_to_currency(a.charged) %> for this week's card orders.
+    <% end %>
+  </p>
+</section>
+
+<% if current_user.is_admin? %>
+  <section class="pk-card" id="cut">
+    <h2 class="pk-title">Motzi's cut</h2>
+    <%= form_with scope: :accounting, url: pizza_kitchen_accounting_cut_path(@menu), method: :patch, class: "pk-form" do |f| %>
+      <label class="pk-field">
+        Percent of this week's sales
+        <%= f.number_field :motzi_cut_percent, value: a.cut_percent.to_s("F").delete_suffix(".0"),
+                           min: 0, max: 100, step: 0.5, class: "pk-input pk-input-short" %>
+      </label>
+      <label class="pk-check">
+        <%= f.check_box :default, {}, "1", "0" %>
+        Use it for new weeks too (now <%= pct.(Setting.pizza_motzi_cut_percent) %>)
+      </label>
+      <%= f.submit "Save", class: "pk-btn pk-btn-primary" %>
+    <% end %>
+    <p class="pk-small pk-soft">Only admins see this. Changing the rate for new weeks doesn't change past weeks.</p>
+  </section>
+<% end %>

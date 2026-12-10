@@ -19,6 +19,12 @@ class Menu < ApplicationRecord
 
   validates :week_id, presence: true, uniqueness: { scope: :menu_type }
   validates :max_per_order, numericality: { only_integer: true, greater_than: 0 }, allow_nil: true
+  validates :motzi_cut_percent, numericality: { in: 0..100 }, allow_nil: true
+
+  # A new pizza week takes today's cut, and keeps it if the rate changes later
+  before_validation(on: :create) do
+    self.motzi_cut_percent ||= Setting.pizza_motzi_cut_percent if preorder?
+  end
   validate :week_id_unchanged_once_locked, on: :update
 
   # Once a menu has gone out to subscribers or taken orders it belongs to its week

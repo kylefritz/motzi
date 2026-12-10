@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_10_150000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_10_160000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pg_stat_statements"
@@ -372,6 +372,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_150000) do
     t.integer "max_per_order"
     t.text "menu_note"
     t.string "menu_type", default: "regular", null: false
+    t.decimal "motzi_cut_percent", precision: 5, scale: 2
     t.string "name"
     t.datetime "opens_at"
     t.text "subscriber_note"

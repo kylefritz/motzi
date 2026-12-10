@@ -11,7 +11,7 @@
 </style>
 
 <div class="pk-label-controls">
-  <%= link_to "← Tonight", pizza_kitchen_tonight_path(day: @day.id), class: "pk-link" %>
+  <%= link_to "← Orders", pizza_kitchen_tonight_path(day: @day.id), class: "pk-link" %>
   <h1 class="pk-title"><%= pluralize(@labels.size, "label") %> for <%= @day.pickup_at.strftime("%A, %b %-d") %></h1>
   <form method="get" action="<%= pizza_kitchen_labels_path %>" class="pk-sheet-picker">
     <input type="hidden" name="day" value="<%= @day.id %>">
