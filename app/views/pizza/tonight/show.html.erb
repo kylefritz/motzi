@@ -79,15 +79,21 @@
       <div class="pk-slot-time">
         <span class="pk-slot-clock"><%= slot.at ? PizzaKitchen.short_time(slot.at) : "Other" %></span>
         <% if slot.capacity %>
-          <%# one circle per spot: filled booked, empty open (#489) %>
+          <%# one circle per spot: filled booked, empty open (#489); pies the
+              kitchen moved in past the limit add red circles %>
+          <% dots = [ slot.capacity, slot.pies ].max %>
           <span class="pk-slot-dots" aria-hidden="true">
-            <svg width="<%= slot.capacity * 14 - 4 %>" height="10" viewBox="0 0 <%= slot.capacity * 14 - 4 %> 10">
-              <% slot.capacity.times do |i| %>
-                <circle cx="<%= i * 14 + 5 %>" cy="5" r="4" stroke="#B8793A" stroke-width="1.5" fill="<%= i < slot.pies ? "#B8793A" : "none" %>" data-booked="<%= i < slot.pies %>"></circle>
+            <svg width="<%= dots * 14 - 4 %>" height="10" viewBox="0 0 <%= dots * 14 - 4 %> 10">
+              <% dots.times do |i| %>
+                <% color = i < slot.capacity ? "#B8793A" : "#D5482C" %>
+                <circle cx="<%= i * 14 + 5 %>" cy="5" r="4" stroke="<%= color %>" stroke-width="1.5" fill="<%= i < slot.pies ? color : "none" %>" data-booked="<%= i >= slot.capacity ? "over" : i < slot.pies %>"></circle>
               <% end %>
             </svg>
           </span>
           <span class="pk-visually-hidden"><%= slot.pies %> of <%= slot.capacity %> booked</span>
+          <% if slot.pies > slot.capacity %>
+            <span class="pk-caption pk-over"><%= slot.pies - slot.capacity %> over</span>
+          <% end %>
         <% end %>
       </div>
       <div class="pk-slot-orders">
@@ -111,6 +117,26 @@
               <span class="pk-caption-soft">
                 <%= order.stripe_charge_amount.nil? ? "Paid with #{pluralize(order.credits, 'credit')}" : "Paid by card #{number_to_currency(order.stripe_charge_amount)}" %>
               </span>
+              <% if @day.slotted? %>
+                <details class="pk-move">
+                  <summary>Move to another time</summary>
+                  <%= form_with url: pizza_kitchen_move_order_path(order), method: :patch, class: "pk-move-form" do |f| %>
+                    <label class="pk-visually-hidden" for="move-<%= order.id %>">New pickup time for <%= user.name %></label>
+                    <select name="pickup_slot_at" id="move-<%= order.id %>" class="pk-select">
+                      <% @slots.select(&:at).each do |s| %>
+                        <option value="<%= s.at.iso8601 %>" <%= "selected" if s.at.to_i == order.pickup_slot_at.to_i %>>
+                          <%= PizzaKitchen.short_time(s.at) %> · <%= s.pies > s.capacity ? "#{s.pies - s.capacity} over" : s.pies == s.capacity ? "full" : "#{s.capacity - s.pies} open" %>
+                        </option>
+                      <% end %>
+                    </select>
+                    <label class="pk-check pk-small">
+                      <input type="checkbox" name="email" value="1" checked> Email <%= user.first_name.presence || "them" %> the new time
+                    </label>
+                    <button type="submit" class="pk-btn pk-btn-primary">Move</button>
+                    <span class="pk-caption-soft">Full times are fine: this skips the limit online orders have.</span>
+                  <% end %>
+                </details>
+              <% end %>
             </div>
             <%= button_to pizza_kitchen_picked_up_path(order, day_id: @day.id), class: "pk-pickup #{'pk-pickup-on' if order.picked_up_at}",
                           form_class: "pk-pickup-form", aria: { pressed: order.picked_up_at.present?.to_s, label: "#{user.name} picked up" } do %>

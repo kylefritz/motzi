@@ -96,6 +96,8 @@ Rails.application.routes.draw do
     get "prep", to: "prep#show", as: :prep
     get "tonight", to: "tonight#show", as: :tonight
     post "orders/:id/picked_up", to: "tonight#picked_up", as: :picked_up
+    # the kitchen moves an order to another pickup time, full or not
+    patch "orders/:id/pickup_time", to: "tonight#move", as: :move_order
     get "labels", to: "labels#show", as: :labels
     # Accounting: a week's sales, Motzi's cut and the chef's payout (Past weeks before)
     get "accounting", to: "accounting#show", as: :accounting

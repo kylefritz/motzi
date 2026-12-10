@@ -45,10 +45,11 @@ class ConfirmationMailer < ApplicationMailer
 
   # Keyed on the order's contents, not just its id, so a legitimate edit-and-
   # resend within the window still goes out while a double-invocation for the
-  # same state is dropped. Public so the mailer preview can clear it.
+  # same state is dropped. The pickup time counts too, so a pizza order the
+  # kitchen moves gets its new time. Public so the mailer preview can clear it.
   def self.order_email_dedup_key(order)
     items = order.order_items.order(:item_id, :pickup_day_id).pluck(:item_id, :quantity, :pickup_day_id)
-    fingerprint = Digest::SHA256.hexdigest([ items, order.comments ].to_json)
+    fingerprint = Digest::SHA256.hexdigest([ items, order.comments, order.pickup_slot_at&.to_i ].to_json)
     "confirmation_mailer/order_email/#{order.id}/#{fingerprint}"
   end
 

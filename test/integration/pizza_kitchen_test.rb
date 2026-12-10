@@ -525,6 +525,71 @@ class PizzaKitchenTest < ActionDispatch::IntegrationTest
     assert_nil order.reload.picked_up_at
   end
 
+  test "the kitchen moves an order into a full time, past the online limit" do
+    place_order!(user: users(:ljf), time: "18:10", lines: [ [ :plain_red, [], 2 ] ])
+    order = place_order!(user: users(:kyle), time: "18:30", lines: [ [ :plain_red, [], 1 ] ], card: nil)
+    sign_in @chef
+
+    get "/admin/pizza/tonight"
+    assert_select "#order-#{order.id} select[name=pickup_slot_at] option[selected]", /6:30p · 1 open/
+    assert_select "#order-#{order.id} select[name=pickup_slot_at] option", /6:10p · full/
+
+    assert_enqueued_emails 1 do
+      patch "/admin/pizza/orders/#{order.id}/pickup_time", params: { pickup_slot_at: at("18:10").iso8601, email: "1" }
+    end
+    assert_redirected_to "/admin/pizza/tonight?day=#{@day.id}#order-#{order.id}"
+    assert_equal at("18:10"), order.reload.pickup_slot_at
+    follow_redirect!
+    assert_select ".pk-flash", "Moved Kyle F. to 6:10p (3 pies, 1 over). We emailed them the new time."
+
+    slot = css_select(".pk-slot")[1]
+    assert_match(/6:10p.*3 of 2 booked.*1 over.*Laura Flamm.*Kyle Fritz/m, slot.text)
+    assert_equal %w[true true over], css_select(slot, "circle").map { |c| c["data-booked"] }
+    assert_select "#order-#{order.id} option[selected]", /6:10p · 1 over/
+    # online, the time stays full
+    assert_equal 0, @day.slots_with_remaining.find { |s| s[:at] == at("18:10") }[:remaining]
+  end
+
+  test "moving without the email box sends nothing" do
+    order = place_order!(user: users(:kyle), time: "18:30", lines: [ [ :plain_red, [], 1 ] ], card: nil)
+    sign_in @chef
+    assert_no_enqueued_emails do
+      patch "/admin/pizza/orders/#{order.id}/pickup_time", params: { pickup_slot_at: at("18:00").iso8601 }
+    end
+    assert_equal at("18:00"), order.reload.pickup_slot_at
+    follow_redirect!
+    assert_select ".pk-flash", "Moved Kyle F. to 6:00p."
+  end
+
+  test "a move must be to one of the night's pickup times" do
+    order = place_order!(user: users(:kyle), time: "18:30", lines: [ [ :plain_red, [], 1 ] ], card: nil)
+    sign_in @chef
+    [ at("18:05").iso8601, at("18:10", "2026-12-11").iso8601, "", "soon" ].each do |time|
+      patch "/admin/pizza/orders/#{order.id}/pickup_time", params: { pickup_slot_at: time }
+      assert_redirected_to "/admin/pizza/tonight?day=#{@day.id}#order-#{order.id}"
+      assert_equal "Pick one of the night's pickup times.", flash[:alert]
+      assert_equal at("18:30"), order.reload.pickup_slot_at
+    end
+  end
+
+  test "only the kitchen moves pizza orders, and never a bread order" do
+    order = place_order!(user: users(:kyle), time: "18:30", lines: [ [ :plain_red, [], 1 ] ], card: nil)
+    sign_in users(:ljf)
+    patch "/admin/pizza/orders/#{order.id}/pickup_time", params: { pickup_slot_at: at("18:00").iso8601 }
+    assert_equal at("18:30"), order.reload.pickup_slot_at
+
+    sign_in @chef
+    patch "/admin/pizza/orders/#{orders(:kyle_week1).id}/pickup_time", params: { pickup_slot_at: at("18:00").iso8601 }
+    assert_response :not_found
+  end
+
+  test "a moved order's confirmation isn't taken for a duplicate" do
+    order = place_order!(user: users(:kyle), time: "18:30", lines: [ [ :plain_red, [], 1 ] ], card: nil)
+    before = ConfirmationMailer.order_email_dedup_key(order)
+    order.update!(pickup_slot_at: at("18:00"))
+    refute_equal before, ConfirmationMailer.order_email_dedup_key(order)
+  end
+
   test "86 from Tonight goes back to Tonight" do
     sign_in @chef
     pepperoni = modifiers(:pepperoni)
