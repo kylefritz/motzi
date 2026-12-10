@@ -429,20 +429,6 @@ ActiveAdmin.register Menu do
     render "admin/menus/menu_builder", formats: [ :json ]
   end
 
-  # An item's stock, shared by every menu it's on (Item#stock): set from the
-  # builder's Limit section. Blank clears it; setting it starts a new count.
-  member_action :item_stock, method: :patch do
-    @menu = Menu.find(params[:id])
-    item = @menu.items.find(params[:item_id])
-    stock = params[:stock].presence&.to_i
-    if item.update(stock: stock)
-      logger.info "[builder] stock for item_id=#{item.id} set to #{stock.inspect} by admin_id=#{current_admin_user&.id}"
-      render "admin/menus/menu_builder", formats: [ :json ]
-    else
-      render json: { error: item.errors.full_messages.to_sentence }, status: :unprocessable_content
-    end
-  end
-
   member_action :remove_menu_item, method: :post do
     @menu = Menu.find(params[:id])
     MenuItem.where(menu: @menu, item_id: params[:item_id]).destroy_all

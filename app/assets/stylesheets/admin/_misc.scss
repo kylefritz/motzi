@@ -55,3 +55,57 @@
   align-items: flex-start;
   gap: 10px;
 }
+
+// An item's Stock panel (admin/items/_stock_panel)
+.am-stock {
+  .am-stock-on-hand {
+    font-size: 20px;
+    margin: 0 0 4px;
+    strong {
+      font-size: 28px;
+    }
+  }
+  .am-stock-hint {
+    color: $ink-soft;
+    margin: 0 0 12px;
+  }
+  table.am-stock-math {
+    width: auto;
+    margin: 0 0 16px;
+    color: $ink-soft;
+    td {
+      padding: 2px 16px 2px 0;
+      border: 0;
+    }
+    td:last-child {
+      text-align: right;
+      white-space: nowrap;
+    }
+    .am-stock-total td {
+      color: $ink;
+      font-weight: 600;
+      border-top: 1px solid $line;
+    }
+  }
+  .am-stock-form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin: 0 0 10px;
+    input[type="number"] {
+      width: 80px;
+    }
+  }
+  .am-btn {
+    @include am-btn;
+    @include am-btn-primary;
+  }
+  .am-btn-quiet {
+    @include am-btn-outline;
+  }
+  .am-stock-history {
+    color: $ink-soft;
+    padding-left: 18px;
+  }
+}

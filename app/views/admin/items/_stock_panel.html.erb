@@ -1,0 +1,54 @@
+<%# An item's stock (Item#stock), shared by every menu it's on. %>
+<div class="panel" id="stock">
+  <h3>Stock</h3>
+  <div class="panel_contents am-stock">
+    <% if item.stocked? %>
+      <p class="am-stock-on-hand"><strong><%= item.stock_left %></strong> on hand</p>
+      <table class="am-stock-math" data-no-cards>
+        <tr><td>Counted <%= item.stock_counted_from.strftime("%a %-m/%-d, %-l:%M%P") %></td><td><%= item.stock %></td></tr>
+        <tr><td>Sold in the shop since</td><td>&minus; <%= item.stock_sold_in_shop %></td></tr>
+        <tr><td>Ordered online since, every menu</td><td>&minus; <%= item.sold_online_since_counted %></td></tr>
+        <tr class="am-stock-total"><td>On hand</td><td><%= item.stock_left %></td></tr>
+      </table>
+
+      <form action="<%= stock_shop_sale_admin_item_path(item) %>" method="post" class="am-stock-form" id="stock-shop-sale">
+        <input type="hidden" name="authenticity_token" value="<%= form_authenticity_token %>">
+        <label for="stock_sold">Sold in the shop</label>
+        <input type="number" min="1" step="1" name="sold" id="stock_sold" value="1" required>
+        <button type="submit" class="am-btn">Record</button>
+      </form>
+
+      <form action="<%= stock_recount_admin_item_path(item) %>" method="post" class="am-stock-form" id="stock-recount">
+        <input type="hidden" name="authenticity_token" value="<%= form_authenticity_token %>">
+        <label for="stock_on_hand">Recount: we have</label>
+        <input type="number" min="0" step="1" name="on_hand" id="stock_on_hand" value="<%= item.stock_left %>" required>
+        <button type="submit" class="am-btn">Save count</button>
+      </form>
+      <p class="am-stock-hint">Record shop sales as they happen. Recount after a restock, or when the shelf doesn't match: that becomes the new starting count.</p>
+
+      <form action="<%= stock_stop_admin_item_path(item) %>" method="post" class="am-stock-form"
+            onsubmit="return confirm('Stop counting <%= j item.name %>? Menus will only use their own limits.')">
+        <input type="hidden" name="authenticity_token" value="<%= form_authenticity_token %>">
+        <button type="submit" class="am-btn am-btn-quiet">Stop counting</button>
+      </form>
+    <% else %>
+      <p>Not counted: only each menu's own limits apply. Count stock for something you have a fixed number of, like the Dana Bechert cups.</p>
+      <form action="<%= stock_recount_admin_item_path(item) %>" method="post" class="am-stock-form" id="stock-recount">
+        <input type="hidden" name="authenticity_token" value="<%= form_authenticity_token %>">
+        <label for="stock_on_hand">We have</label>
+        <input type="number" min="0" step="1" name="on_hand" id="stock_on_hand" required>
+        <button type="submit" class="am-btn">Start counting</button>
+      </form>
+    <% end %>
+
+    <% history = item.stock_history %>
+    <% if history.any? %>
+      <h4>History</h4>
+      <ul class="am-stock-history">
+        <% history.each do |event| %>
+          <li><%= event.created_at.strftime("%-m/%-d %-l:%M%P") %> · <%= event.description %><%= " · #{event.user.first_name}" if event.user %></li>
+        <% end %>
+      </ul>
+    <% end %>
+  </div>
+</div>

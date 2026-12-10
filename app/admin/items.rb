@@ -1,6 +1,6 @@
 ActiveAdmin.register Item do
   menu priority: 3
-  permit_params :name, :description, :image, :price, :credits, :stock
+  permit_params :name, :description, :image, :price, :credits
   includes image_attachment: :blob
   config.sort_order = "LOWER(name)"
   config.create_another = true
@@ -68,13 +68,6 @@ ActiveAdmin.register Item do
     attributes_table do
       row :name
       row :credits
-      row("Stock") do |item|
-        if item.stocked?
-          "#{item.stock_left} on hand (counting since #{item.stock_counted_from.strftime('%-m/%-d %-l:%M%P')})"
-        else
-          "Not counted"
-        end
-      end
       row :price
       row :description
       row :status do |item|
@@ -101,6 +94,8 @@ ActiveAdmin.register Item do
       end
     end
 
+    render "stock_panel", item: resource
+
     panel "Actions" do
       if resource.archived?
         para link_to("Unarchive — make available in menu builder", unarchive_admin_item_path(resource), method: :put, class: "button")
@@ -116,6 +111,34 @@ ActiveAdmin.register Item do
     end
 
     active_admin_comments
+  end
+
+  # Stock (Item#stock), managed here: a recount, a shop sale, or stop.
+  member_action :stock_recount, method: :post do
+    on_hand = Integer(params[:on_hand].to_s, exception: false)
+    if on_hand.nil? || on_hand.negative?
+      redirect_to admin_item_path(resource, anchor: "stock"), alert: "On hand is a whole number, 0 or more."
+    else
+      resource.recount_stock!(on_hand, by: current_admin_user)
+      redirect_to admin_item_path(resource, anchor: "stock"), notice: "#{on_hand} on hand. Online orders count down from here."
+    end
+  end
+
+  member_action :stock_shop_sale, method: :post do
+    sold = Integer(params[:sold].to_s, exception: false)
+    if sold.nil? || sold < 1
+      redirect_to admin_item_path(resource, anchor: "stock"), alert: "How many sold? A whole number, 1 or more."
+    else
+      resource.record_shop_sale!(sold, by: current_admin_user)
+      redirect_to admin_item_path(resource, anchor: "stock"), notice: "Recorded #{sold} sold in the shop. #{resource.stock_left} on hand."
+    end
+  rescue ArgumentError => e
+    redirect_to admin_item_path(resource, anchor: "stock"), alert: "#{e.message}. Recount if the shelf has more."
+  end
+
+  member_action :stock_stop, method: :post do
+    resource.stop_counting_stock!(by: current_admin_user)
+    redirect_to admin_item_path(resource, anchor: "stock"), notice: "Stopped counting #{resource.name}."
   end
 
   member_action :archive, method: :put do

@@ -624,7 +624,7 @@ class OrdersController < ApplicationController
 
   # An item's stock (items.stock) is shared by every menu it's on: the cart's
   # quantity across all days counts against what's left since the stock was
-  # set. Locks the items rows first, like the menu limits below, so two orders
+  # counted, after shop sales. Locks the items rows first, like the menu limits below, so two orders
   # can't both take the last one. An edit doesn't count against itself.
   def enforce_item_stock!(requested, order: nil)
     item_ids = requested.keys.map(&:first).uniq
@@ -637,7 +637,7 @@ class OrdersController < ApplicationController
       already_had = order ? order.order_items.where(item_id: item.id, created_at: item.stock_counted_from..).sum(:quantity) : 0
       next if quantity <= already_had
 
-      left = [ item.stock - (sold.fetch(item.id, 0) - already_had), 0 ].max
+      left = [ item.stock - item.stock_sold_in_shop - (sold.fetch(item.id, 0) - already_had), 0 ].max
       next if quantity <= left
 
       raise OrderError.new("#{item.name} is sold out. Please remove it from your cart") if left.zero?

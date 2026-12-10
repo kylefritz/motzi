@@ -434,55 +434,20 @@ function LimitEditor({ item, pickupDays }: RowParts) {
   );
 }
 
-// Stock: how many there are across every menu (the Dana Bechert cups), shop
-// sales included. The field shows what's left now; typing a number says "we
-// have this many now" (after selling some in the shop), and online orders
-// count down from it. Blank is no stock count.
-function StockEditor({ item }: Pick<RowParts, "item">) {
-  const api = useApi();
-  const [editing, setEditing] = useState(item.stock != null);
-
-  if (item.stock == null && !editing) {
-    return (
-      <Group>
-        <SectionLabel>Stock</SectionLabel>
-        <Chips>
-          <Plain>Not counted</Plain>
-          <Button onClick={() => setEditing(true)}>Count stock</Button>
-        </Chips>
-      </Group>
-    );
-  }
-
+// Stock is counted on the item (every menu shares it) and managed on the
+// item's page, where shop sales are recorded: here it's only shown.
+function StockLine({ item }: Pick<RowParts, "item">) {
+  if (item.stockLeft == null) return null; // not counted (or an old tab)
   return (
     <Group>
       <SectionLabel>Stock</SectionLabel>
-      <LimitFields>
-        <LimitField>
-          <span>On hand</span>
-          <NumberField
-            label="on hand, every menu"
-            placeholder="not counted"
-            autoFocus={item.stock == null}
-            value={item.stockLeft}
-            onSave={(stock) => api.item.setStock(item.itemId, stock)}
-          />
-        </LimitField>
-      </LimitFields>
       <Hint>
-        Shared by every menu it&rsquo;s on. Online orders count down from here;
-        after selling some in the shop, type what&rsquo;s left.
+        {item.stockLeft === 0 ? "Out of stock" : `${item.stockLeft} on hand`},
+        shared by every menu.{" "}
+        <a href={`/admin/items/${item.itemId}#stock`}>
+          Record shop sales or recount on the item page
+        </a>
       </Hint>
-      <Links>
-        <LinkButton
-          onClick={() => {
-            if (item.stock != null) api.item.setStock(item.itemId, null);
-            setEditing(false);
-          }}
-        >
-          {item.stock != null ? "Stop counting" : "Don't count after all"}
-        </LinkButton>
-      </Links>
     </Group>
   );
 }
@@ -537,7 +502,7 @@ function Editor({
       )}
 
       <LimitEditor item={item} pickupDays={pickupDays} />
-      <StockEditor item={item} />
+      <StockLine item={item} />
 
       <Group>
         <SectionLabel>Price</SectionLabel>

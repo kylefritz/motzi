@@ -325,6 +325,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_200000) do
     t.decimal "price", precision: 8, scale: 2, default: "5.0", null: false
     t.integer "stock"
     t.datetime "stock_counted_from"
+    t.integer "stock_sold_in_shop", default: 0, null: false
     t.datetime "updated_at", null: false
     t.boolean "vegan", default: false, null: false
     t.index "lower((name)::text)", name: "index_items_on_LOWER_name"

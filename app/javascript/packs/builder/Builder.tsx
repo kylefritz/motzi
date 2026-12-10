@@ -264,26 +264,6 @@ export default function MenuBuilder() {
         );
       },
     },
-    item: {
-      // the item's stock, shared by every menu it's on
-      setStock: (itemId, stock) => {
-        console.log("set item stock", itemId, stock);
-        return enqueue<BuilderMenu>({
-          optimistic: (current) => ({
-            ...current,
-            menuItems: current.menuItems.map((item) =>
-              item.itemId === itemId ? { ...item, stock } : item
-            ),
-          }),
-          run: () =>
-            axios.patch(`/admin/menus/${menuId}/item_stock.json`, {
-              itemId,
-              stock,
-            }),
-          sync: "response",
-        });
-      },
-    },
     pickupDay: {
       add: (pickupDay) => {
         const json = { ...pickupDay, menuId };

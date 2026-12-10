@@ -1,11 +1,5 @@
 <%= semantic_form_for [:admin, @item], builder: ActiveAdmin::FormBuilder do |f| %>
   <%= f.inputs :name, :description, :credits, :price %>
-  <%= f.inputs "Stock" do %>
-    <%# what's on hand now: saving it starts a new count (Item#stock) %>
-    <%= f.input :stock, label: "On hand", required: false,
-                input_html: { value: @item.stock_left, placeholder: "not counted" },
-                hint: "How many you have across every menu, shop sales included. Online orders count down from here; after selling some in the shop, type what's left. Blank: not counted." %>
-  <% end %>
   <%= f.input :image, as: :file %>
   <%= f.actions %>
 <% end %>
