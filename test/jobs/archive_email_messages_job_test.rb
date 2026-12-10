@@ -2,14 +2,18 @@ require "test_helper"
 require "minitest/mock"
 
 class ArchiveEmailMessagesJobTest < ActiveJob::TestCase
+  # Each test gets its own archive folder: tests run on parallel workers, and a
+  # shared folder let one test's setup wipe another's archive mid-test.
   setup do
     Ahoy::Message.delete_all
-    @store_root = Rails.root.join("tmp/email_archive_store#{ENV['TEST_ENV_NUMBER']}")
-    FileUtils.rm_rf(@store_root)
+    @dir = Dir.mktmpdir("archive_job_test")
+    @previous_store = Rails.application.config.x.email_archive_store
+    Rails.application.config.x.email_archive_store = EmailArchive::DirStore.new(File.join(@dir, "store"))
   end
 
   teardown do
-    FileUtils.rm_rf(@store_root)
+    Rails.application.config.x.email_archive_store = @previous_store
+    FileUtils.rm_rf(@dir)
   end
 
   test "moves emails older than the cutoff out of Postgres" do
@@ -22,7 +26,8 @@ class ArchiveEmailMessagesJobTest < ActiveJob::TestCase
     ArchiveEmailMessagesJob.perform_now
 
     assert_equal [ recent.id ], Ahoy::Message.pluck(:id)
-    assert_equal [ old.id ], EmailArchive.new.search(user_id: user.id).map(&:id)
+    archive = EmailArchive.new(cache_dir: File.join(@dir, "cache"))
+    assert_equal [ old.id ], archive.search(user_id: user.id).map(&:id)
   end
 
   test "does nothing where DuckDB isn't installed" do
