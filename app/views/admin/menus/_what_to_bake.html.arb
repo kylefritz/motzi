@@ -5,7 +5,11 @@
 # Accepts either:
 #   - {menu: menu} for single menu (menu must be in locals)
 #   - {menus: [menu1, menu2]} for multiple menus
+#   - pizza_preps: PizzaKitchen.prep_for_days(...) (optional) adds a card per
+#     pizza night, kept apart from same-date bread: Russell bakes, Ezra makes
+#     pizza. No 86 switches here; those live in the kitchen.
 menus_list = defined?(menus) ? menus : [ menu ]
+pizza_list = defined?(pizza_preps) ? Array(pizza_preps) : []
 
 days_by_date = {}
 counts_by_date = Hash.new { |h, k| h[k] = Hash.new(0) }
@@ -25,11 +29,19 @@ end
 all_item_ids = counts_by_date.values.flat_map(&:keys).uniq
 item_names = all_item_ids.any? ? Item.where(id: all_item_ids).pluck(:id, :name).to_h : {}
 
-grid_cols = days_by_date.size.clamp(1, 3)
+grid_cols = (days_by_date.size + pizza_list.size).clamp(1, 3)
 seen_day_abbrs = Set.new
 
 div class: "what-to-bake-grid", style: "--bake-cols: #{grid_cols}" do
-  days_by_date.sort.each do |date, pickup_days|
+  # Bread first on a date, then its pizza night
+  cards = days_by_date.map { |date, pickup_days| [ date, 0, pickup_days ] } +
+          pizza_list.map { |prep| [ prep.day.pickup_at.to_date, 1, prep ] }
+  cards.sort_by { |date, kind, _| [ date, kind ] }.each do |date, kind, payload|
+    if kind == 1
+      render "admin/menus/pizza_prep_card", prep: payload
+      next
+    end
+    pickup_days = payload
     first_day = pickup_days.first
     day_abbr = first_day.day_abbr
     card_id = seen_day_abbrs.add?(day_abbr) ? "what-to-bake-#{day_abbr}" : "what-to-bake-#{day_abbr}-#{date.iso8601}"

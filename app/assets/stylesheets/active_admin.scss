@@ -1269,7 +1269,8 @@ body.admin_dashboard table.subscribers {
   gap: 12px;
   align-items: start;
 
-  > .what-to-bake-card {
+  > .what-to-bake-card,
+  > .what-to-bake-pizza {
     float: none !important;
     width: auto !important;
     margin-right: 0 !important;
@@ -1280,7 +1281,8 @@ body.admin_dashboard table.subscribers {
     background: #fffdfa;
     overflow: hidden;
 
-    &.what-to-bake-holiday {
+    &.what-to-bake-holiday,
+    &.what-to-bake-pizza {
       border-top-color: $dash-crust;
     }
   }
@@ -1302,7 +1304,8 @@ body.admin_dashboard table.subscribers {
     gap: 6px;
     min-width: 0;
 
-    .holiday-tag {
+    .holiday-tag,
+    .pizza-tag {
       margin-left: 0;
     }
   }
@@ -1314,13 +1317,33 @@ body.admin_dashboard table.subscribers {
     white-space: nowrap;
   }
 
-  .what-to-bake-holiday .what-to-bake-date {
+  .what-to-bake-holiday .what-to-bake-date,
+  .what-to-bake-pizza .what-to-bake-date {
     color: $dash-crust;
   }
 
   .what-to-bake-pickup-link {
     font-size: 0.85em;
     white-space: nowrap;
+  }
+
+  // pizza night: its toppings under the pies
+  table.pizza-toppings {
+    margin-bottom: 0;
+    border-top: 1px solid $dash-line;
+
+    th,
+    td {
+      padding: 4px 10px;
+      font-size: 0.92em;
+    }
+
+    td:last-child,
+    th:last-child {
+      white-space: nowrap;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
   }
 
   table.breads {

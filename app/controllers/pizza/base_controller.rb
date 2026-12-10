@@ -23,8 +23,21 @@ class Pizza::BaseController < ApplicationController
   end
   helper_method :kitchen_title
 
-  # After a switch on the Tonight page, go back there; otherwise to the week.
+  # A kitchen page to go back to after a switch: a path under /pizza/admin,
+  # with an optional simple query and anchor. Anything else (another site,
+  # "//host", a backslash, a newline) is ignored.
+  KITCHEN_RETURN_TO = %r{\A/pizza/admin(?:/[\w\-/]*)?(?:\?[\w=&\-]*)?(?:#[\w\-]*)?\z}
+
+  def kitchen_return_to
+    path = params[:return_to].to_s
+    path if path.match?(KITCHEN_RETURN_TO)
+  end
+
+  # After a switch on the What to make page (return_to) or the Tonight page
+  # (day_id), go back there; otherwise to the week.
   def back_to_week_or_tonight(anchor:)
+    return redirect_to(kitchen_return_to, status: :see_other) if kitchen_return_to
+
     day = @menu.pickup_days.find_by(id: params[:day_id]) if params[:day_id].present?
     if day
       redirect_to pizza_kitchen_tonight_path(day: day.id, anchor: "stock"), status: :see_other

@@ -148,6 +148,72 @@ module PizzaKitchen
     [ user.first_name, user.last_name.to_s.first ].compact_blank.join(" ") + (user.last_name.present? ? "." : "")
   end
 
+  # --- What to make (prep) ---
+
+  # One night's prep list: pies booked against the room, every pizza on the
+  # week with its count (0 too) and switch, every topping with how many pies
+  # need it that night and what stock is left. The kitchen's What to make
+  # page and the admin dashboard's What to bake grid both read this.
+  Prep = Struct.new(:day, :menu, :pizzas, :toppings, :pies, :room, keyword_init: true)
+  PrepPizza = Struct.new(:menu_item, :name, :count, :available, keyword_init: true)
+  PrepTopping = Struct.new(:modifier, :name, :count, :available, :limit, :limit_period, :remaining,
+                           keyword_init: true) do
+    def limited? = !remaining.nil?
+
+    # "3 per night · 1 left", "10 per week · 5 left" or "no limit"
+    def stock_label
+      limited? ? "#{limit} per #{limit_period} · #{remaining} left" : "no limit"
+    end
+  end
+
+  def prep_for(day)
+    prep_for_days([ day ]).first
+  end
+
+  # Prep for several nights at once, a few queries per pizza week however
+  # many nights: menu items with their items, toppings, topping counts by
+  # night (also what weekly limits count) and pies by night and pizza.
+  def prep_for_days(days)
+    days = days.to_a
+    return [] if days.empty?
+
+    pies_by_day_item = OrderItem.joins(:order, :pickup_day)
+                                .where(pickup_day_id: days.map(&:id))
+                                .where("orders.menu_id = pickup_days.menu_id")
+                                .group(:pickup_day_id, :item_id).sum(:quantity)
+    menus = Menu.unscoped.where(id: days.map(&:menu_id).uniq).index_by(&:id)
+    per_menu = menus.transform_values do |menu|
+      { menu_items: menu.sorted_menu_items(includes: :item),
+        modifiers: menu.modifiers.to_a,
+        topping_counts: Modifier.ordered_counts_by_day(menu) }
+    end
+
+    days.map do |day|
+      data = per_menu.fetch(day.menu_id)
+      pizzas = data[:menu_items].map do |menu_item|
+        PrepPizza.new(menu_item: menu_item, name: menu_item.item.name, available: menu_item.available,
+                      count: pies_by_day_item.fetch([ day.id, menu_item.item_id ], 0))
+      end
+      toppings = data[:modifiers].map do |modifier|
+        PrepTopping.new(modifier: modifier, name: modifier.name, available: modifier.available,
+                        count: data[:topping_counts].fetch([ modifier.id, day.id ], 0),
+                        limit: modifier.limit, limit_period: modifier.limit_period,
+                        remaining: modifier.remaining(data[:topping_counts], day.id))
+      end
+      pies = pies_by_day_item.sum { |(day_id, _), n| day_id == day.id ? n : 0 }
+      Prep.new(day: day, menu: menus.fetch(day.menu_id), pizzas: pizzas, toppings: toppings,
+               pies: pies, room: day_room(day))
+    end
+  end
+
+  # The pizza nights of this week (Sunday on) and next week, in order
+  def prep_days(now = Time.zone.now)
+    start = now.beginning_of_week(:sunday)
+    PickupDay.unscoped.joins(:menu).where(menus: { menu_type: "preorder" })
+             .where(pickup_at: start...(start + 14.days))
+             .order(:pickup_at).to_a
+  end
+
   # --- Labels ---
 
   # Avery sheets, US letter, in inches: label size, columns x rows, page

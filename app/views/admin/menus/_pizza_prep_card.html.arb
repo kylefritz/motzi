@@ -1,0 +1,31 @@
+# One pizza night in the dashboard's What to bake grid: pies by pizza with a
+# TOTAL, then the toppings those pies need. Counting is
+# PizzaKitchen.prep_for_days; 86-ing happens in the kitchen (the link).
+# locals: prep (PizzaKitchen::Prep)
+day = prep.day
+date = day.pickup_at.to_date
+
+div class: "column what-to-bake-pizza", id: "what-to-make-pizza-#{date.iso8601}", "data-date": date.iso8601 do
+  div class: "what-to-bake-card-header" do
+    div class: "what-to-bake-card-title" do
+      span day.pickup_at.strftime("%a %-m/%-d"), class: "what-to-bake-date"
+      status_tag "Pizza", color: "orange", class: "pizza-tag"
+    end
+    a("Open in kitchen →", href: pizza_kitchen_prep_path(anchor: "night-#{day.id}"), class: "what-to-bake-pickup-link")
+  end
+
+  total_tag = "<strong>TOTAL</strong>".html_safe
+  rows = prep.pizzas.map { |p| [ p.available ? p.name : "#{p.name} (off)", p.count ] }
+  rows << [ total_tag, "<strong>#{prep.pies}#{" of #{prep.room}" if prep.room}</strong>".html_safe ]
+  table_for rows, class: "mt-0 breads pizzas" do
+    column("Pizza") { |name, _| name }
+    column("Pies") { |_, count| count }
+  end
+
+  if prep.toppings.any?
+    table_for prep.toppings, class: "mt-0 pizza-toppings" do
+      column("Toppings") { |t| t.available ? t.name : "#{t.name} (86’d)" }
+      column("Pies") { |t| t.count }
+    end
+  end
+end
