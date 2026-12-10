@@ -19,9 +19,27 @@ class Admin::ItemsControllerTest < ActionDispatch::IntegrationTest
     json  = @response.body
     assert json =~ /Classic/, "items serialized"
     assert json =~ /Pay it forward/, "items serialized"
-    items = JSON.load(json)
-
     validate_json_schema :admin_items, json
+    classic = JSON.parse(json)["items"].find { |i| i["name"] == "Classic" }
+    assert_equal [ 5.0, 1 ], classic.values_at("price", "credits"), "the builder's picker shows price and credits"
+  end
+
+  # ActiveAdmin pages every index at 250 (default_per_page); past that the
+  # builder's picker would have lost items without a word.
+  test "items.json is every active item, not the first page" do
+    now = Time.current
+    Item.insert_all(300.times.map { |i| { name: "Loaf %03d" % i, description: "", created_at: now, updated_at: now } })
+    Item.where(name: "Loaf 000").update_all(archived_at: now)
+
+    get "/admin/items.json"
+    names = JSON.parse(@response.body)["items"].map { |i| i["name"] }
+    assert_equal Item.active.count, names.size
+    assert_operator names.size, :>, 250
+    assert_includes names, "Loaf 299"
+    refute_includes names, "Loaf 000"
+
+    get "/admin/items" # the HTML index still pages
+    assert_select "#index_table_items tbody tr", 250
   end
 
   test "get show" do

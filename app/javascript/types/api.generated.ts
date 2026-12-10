@@ -1,11 +1,24 @@
 // This file is auto-generated from test/schemas/*.json.
 // Run `bin/generate_schema_types` to update.
 
+export type AdminCopySourcesResponse = {
+  menus: Array<{
+    id: number;
+    name: string;
+    weekId: string;
+    pickupDaysLabel: string;
+    itemCount: number;
+  }>;
+  suggestedId: number | null;
+};
+
 export type AdminItemsResponse = {
   items: Array<{
     id: number;
     name: string;
     description: string;
+    price: number;
+    credits: number;
     imagePath: null | string;
   }>;
 };
@@ -14,6 +27,9 @@ export type AdminMenuBuilderResponse = {
   id: number;
   orderingDeadlineText: string;
   leadtimeHours: number | null;
+  weekId: string;
+  defaultPickupDate: string;
+  addedMenuItemId: number | null;
   recentMenus: Array<{
     id: number;
     name: string;
@@ -41,8 +57,10 @@ export type AdminMenuBuilderResponse = {
     sortOrder: number | null;
     limitType: "day" | "week";
     weeklyLimit: number | null;
+    orderedCount: number;
     pickupDays: Array<{
       id: number;
+      pickupDayId: number;
       pickupAt: string;
       orderDeadlineAt: string;
       limit: number | null;

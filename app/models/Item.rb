@@ -68,6 +68,20 @@ class Item < ApplicationRecord
   PHOTO_MENU = { resize_to_limit: [ 1200, 1200 ], format: :jpeg }.freeze # Pizza tab
   PHOTO_EMAIL = { resize_to_fill: [ 960, 640 ], format: :jpeg }.freeze # email, 480px wide
 
+  # What's wrong with an uploaded photo, in words for the person uploading it,
+  # or nil when it's fine: a picture (judged by its bytes, not the name or the
+  # type the browser sent) of PHOTO_MAX_BYTES at most. The pizza kitchen and
+  # the menu builder's "create a new item" form both check with this.
+  def self.photo_problem(upload)
+    if upload.size > PHOTO_MAX_BYTES
+      return "Photo is too big: #{PHOTO_MAX_BYTES / 1.megabyte} MB at most."
+    end
+
+    type = Marcel::MimeType.for(upload.tempfile, name: upload.original_filename, declared_type: upload.content_type)
+    upload.tempfile.rewind
+    "Photo needs to be a picture (JPEG, PNG, HEIC or WebP)." unless PHOTO_TYPES.include?(type)
+  end
+
   # A photo (or an admin's PDF) that can be shown at one of the sizes above
   def photo(size)
     image.representation(size) if image.attached? && image.representable?

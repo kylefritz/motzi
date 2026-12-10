@@ -102,17 +102,9 @@ class Pizza::PizzasController < Pizza::BaseController
     @item.errors.empty?
   end
 
-  # A phone photo: a picture (judged by its bytes, not the name or the type
-  # the browser sent) of 10 MB at most.
+  # A phone photo: a picture of 10 MB at most (Item.photo_problem)
   def check_photo(photo)
-    if photo.size > Item::PHOTO_MAX_BYTES
-      return @item.errors.add(:base, "Photo is too big: #{Item::PHOTO_MAX_BYTES / 1.megabyte} MB at most.")
-    end
-
-    type = Marcel::MimeType.for(photo.tempfile, name: photo.original_filename, declared_type: photo.content_type)
-    photo.tempfile.rewind
-    return if Item::PHOTO_TYPES.include?(type)
-
-    @item.errors.add(:base, "Photo needs to be a picture (JPEG, PNG, HEIC or WebP).")
+    problem = Item.photo_problem(photo)
+    @item.errors.add(:base, problem) if problem
   end
 end

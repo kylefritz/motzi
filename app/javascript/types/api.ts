@@ -2,6 +2,7 @@
 // Source of truth: test/schemas/*.json (via bin/generate_schema_types).
 
 import type {
+  AdminCopySourcesResponse,
   AdminItemsResponse,
   AdminMenuBuilderResponse,
   CreditItemResponse,
@@ -11,6 +12,7 @@ import type {
 } from "./api.generated";
 
 export type {
+  AdminCopySourcesResponse,
   AdminItemsResponse,
   AdminMenuBuilderResponse,
   CreditItemResponse,
@@ -52,6 +54,7 @@ export type AdminPickupDay = AdminMenuBuilderResponse["pickupDays"][number];
 export type AdminMenuItem = AdminMenuBuilderResponse["menuItems"][number];
 export type AdminMenuItemPickupDay = AdminMenuItem["pickupDays"][number];
 export type AdminItem = AdminItemsResponse["items"][number];
+export type AdminCopySource = AdminCopySourcesResponse["menus"][number];
 
 export type MenuOrderRequest = {
   uid?: string | null;

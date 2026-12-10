@@ -80,6 +80,32 @@ class MenuTest < ActiveSupport::TestCase
                  week3.menu_items.map { |i| i.menu_item_pickup_days.count }.sum, "same sum of menu_item_pickup_days"
   end
 
+  test "copy_from skips items already on the menu and appends the rest" do
+    week1 = menus(:week1)
+    target = Menu.create!(name: "week4", week_id: "19w04")
+    target.pickup_days.create!(pickup_at: Time.zone.parse("2019-01-24 15:00"), order_deadline_at: Time.zone.parse("2019-01-22 21:00"))
+    mine = target.menu_items.create!(item: items(:classic), subscriber: false, sort_order: 3)
+
+    target.copy_from(week1)
+
+    assert_equal [ items(:classic).id, items(:pumpkin).id ], target.sorted_menu_items.map(&:item_id)
+    assert_equal [ 3, 4 ], target.sorted_menu_items.map(&:sort_order), "copied items go after what's there"
+    refute mine.reload.subscriber, "the item that was already here keeps its settings"
+
+    assert_no_difference [ "MenuItem.count", "MenuItemPickupDay.count", "PickupDay.count" ] do
+      target.copy_from(week1)
+    end
+  end
+
+  test "sorted_menu_items is stable: sort order, then id" do
+    menu = Menu.create!(name: "week4", week_id: "19w04")
+    c = menu.menu_items.create!(item: items(:classic))
+    b = menu.menu_items.create!(item: items(:rye), sort_order: 2)
+    a = menu.menu_items.create!(item: items(:donuts), sort_order: 2)
+    d = menu.menu_items.create!(item: items(:pumpkin))
+    assert_equal [ b, a, c, d ], menu.reload.sorted_menu_items
+  end
+
   test "copy_from keeps each item's pay what you can setting" do
     week1 = menus(:week1)
     menu_items(:w1_pumpkin).update!(pay_what_you_can: false)
