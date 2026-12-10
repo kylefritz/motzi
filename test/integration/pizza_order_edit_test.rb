@@ -40,13 +40,19 @@ class PizzaOrderEditTest < ActionDispatch::IntegrationTest
     CreditItem.create!(user: user, quantity: credits - user.credits, memo: "test")
   end
 
-  # jess books with credits, signed in
+  # jess books with credits, signed in, back when pizza took credits. The
+  # switch (Setting.pizza_credits) goes off again right after, so every test
+  # here also shows an existing credit order can be changed and cancelled
+  # while new credit orders are refused.
   def book_with_credits!(cart, at: "18:00", credits: 20)
     set_credits!(@jess, credits)
     sign_in @jess
+    Setting.pizza_credits = true
     post "/orders.json", params: { menu_id: @menu.id, cart: cart, pickup_slot_at: slot(at).iso8601, pay_with: "credits" }, as: :json
     assert_response :success
     @jess.orders.where(menu: @menu).last
+  ensure
+    Setting.pizza_credits = false
   end
 
   # a guest pays by card, then signs in

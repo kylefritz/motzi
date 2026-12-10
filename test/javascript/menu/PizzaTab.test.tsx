@@ -263,7 +263,8 @@ test("shows the week's pies and the oven note", async () => {
   expect(showcase.textContent).toContain("Plain Red");
   expect(showcase.textContent).toContain("Vegan");
   expect(showcase.textContent).toContain("$30 a pie. Toppings extra.");
-  const oven = screen.getByText(/Ezra fires two pies every ten minutes/);
+  // no chef's name in the member copy
+  const oven = screen.getByText(/We bake two pies every ten minutes/);
   expect(oven.textContent).toMatch(
     /timed to your pickup\. Please come at your time\.$/
   );
@@ -407,7 +408,10 @@ test("a guest pays by card, with no credits option", async () => {
   const plain = screen.getByTestId("pizza-100");
   await user.click(within(plain).getByRole("button", { name: /Pepperoni/ }));
   await user.click(more("Sweet & Spicy"));
-  await user.type(screen.getByLabelText(/Note for Ezra/), "light on the sauce");
+  const note = screen.getByLabelText<HTMLTextAreaElement>(/Note for us/);
+  expect(note.placeholder).toBe("e.g. allergies");
+  expect(document.body.textContent).not.toMatch(/Ezra|basil\./);
+  await user.type(note, "light on the sauce");
 
   // the form says what's missing, inline
   await user.type(screen.getByTestId("payment-element"), "4242");
@@ -461,6 +465,18 @@ test("a guest pays by card, with no credits option", async () => {
   await user.click(screen.getByRole("button", { name: "Place another order" }));
   expect(screen.queryByTestId("pizza-confirmation")).toBeNull();
   expect(screen.getByTestId("pizza-pies-locked")).toBeTruthy();
+});
+
+test("with credits for pizza switched off, a member with credits pays by card", async () => {
+  response = {
+    ...pizzaJson(),
+    member: { ...member, canPayWithCredits: false },
+  };
+  await renderTab();
+
+  expect(screen.queryByRole("radiogroup", { name: "Pay with" })).toBeNull();
+  expect(screen.getByText("$30 a pie. Toppings extra.")).toBeTruthy();
+  expect(document.body.textContent).not.toContain("credits");
 });
 
 test("a member can pay with credits", async () => {
@@ -772,6 +788,34 @@ test("Edit fills in the form, counts the order's own room, and saves with PUT", 
   expect(notice.textContent).toContain("Saved your changes");
   expect(screen.queryByTestId("pizza-confirmation")).toBeNull();
   expect(onRefresh).toHaveBeenCalledTimes(1);
+});
+
+test("with credits for pizza switched off, a credit order still edits in credits", async () => {
+  const noCredits = { ...member, canPayWithCredits: false };
+  response = {
+    ...pizzaJson(),
+    member: noCredits,
+    myOrders: [bookedOrder("credits")],
+  };
+  putResult = () =>
+    Promise.resolve({ data: { ...response, placedOrder: placed("credits") } });
+  const user = userEvent.setup();
+  await renderTab();
+
+  await user.click(screen.getByRole("button", { name: "Edit" }));
+  expect(
+    screen.getByText(
+      "Paid with credits. Changes take or give back the difference."
+    )
+  ).toBeTruthy();
+  await user.click(more("Sweet & Spicy"));
+  await act(async () => {
+    await user.click(
+      screen.getByRole("button", { name: "Save changes (4 more)" })
+    );
+  });
+  await waitFor(() => expect(putMock).toHaveBeenCalledTimes(1));
+  expect(putMock.mock.calls[0][0]).toBe("/orders/5.json");
 });
 
 test("Keep my order as is leaves the form", async () => {

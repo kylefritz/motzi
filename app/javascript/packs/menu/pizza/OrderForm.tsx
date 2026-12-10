@@ -493,7 +493,7 @@ export default function OrderForm({
         )}
       </S.Section>
 
-      <S.Section aria-labelledby="pizza-step-3">
+      <S.Section aria-labelledby="pizza-step-3" data-whats-new="pizza-pay">
         <S.Title id="pizza-step-3" $muted={!pies.length}>
           {editing ? "3 · Your note" : "3 · Pay"}
         </S.Title>
@@ -534,14 +534,14 @@ export default function OrderForm({
           </S.PayOptions>
         )}
         <S.Field>
-          Note for Ezra
+          Note for us
           <textarea
             className="form-control"
             rows={2}
+            placeholder="e.g. allergies"
             value={comments}
             onChange={(e) => setComments(e.target.value)}
           />
-          <small>Allergies, or leave off the basil.</small>
         </S.Field>
         {!member && !editing && <Account onChange={setAccount} />}
         {needsPhone && !editing && (
@@ -553,7 +553,7 @@ export default function OrderForm({
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
             />
-            <small>So Ezra can reach you about your pie.</small>
+            <small>So we can reach you about your pie.</small>
           </S.Field>
         )}
       </S.Section>

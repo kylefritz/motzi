@@ -91,14 +91,15 @@ else
 end
 
 # The signed-in member (or one using their menu-email link): any member may
-# pay with credits (#489) when their balance covers the order.
+# pay with credits (#489) when their balance covers the order, while
+# Setting.pizza_credits is on (it's off for now: card only).
 json.member do
   if member
     json.first_name member.first_name
     json.email member.email
     json.has_phone member.phone.present?
     json.credits member.credits
-    json.can_pay_with_credits true
+    json.can_pay_with_credits Setting.pizza_credits?
   else
     json.null!
   end

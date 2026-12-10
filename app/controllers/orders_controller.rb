@@ -52,6 +52,10 @@ class OrdersController < ApplicationController
     # validated up front so a bad cart never creates an order
     cart_items = order_item_attrs_for_cart(@menu, params.fetch(:cart))
     pickup_slot_at = pickup_slot_for_cart(@menu, cart_items) if @menu.preorder?
+    if pay_with_credits? && !Setting.pizza_credits?
+      # credits for pizza are switched off for now (Setting.pizza_credits)
+      raise OrderError.new("Pizza can't be paid for with credits right now. Please pay by card")
+    end
     if pay_with_credits?
       # a member's credits instead of a card (#489): no charge, so no price
       assign_preorder_credits!(@menu, cart_items)

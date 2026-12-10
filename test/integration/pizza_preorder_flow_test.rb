@@ -22,6 +22,7 @@ class PizzaPreorderFlowTest < ActionDispatch::IntegrationTest
 
   def teardown
     Setting.preorders_public = false
+    Setting.pizza_credits = false
     travel_back
   end
 
@@ -337,7 +338,28 @@ class PizzaPreorderFlowTest < ActionDispatch::IntegrationTest
     assert menu_json["adminCanOrder"]
   end
 
+  test "pizza is card only while credits for pizza are switched off" do
+    jess = users(:jess)
+    set_credits!(jess, 20)
+    sign_in jess
+
+    get "/pizza.json"
+    assert_equal false, JSON.parse(response.body)["member"]["canPayWithCredits"]
+
+    assert_no_difference "Order.count" do
+      place credit_params([ pizza(:plain_red) ])
+    end
+    assert_response :unprocessable_content
+    assert_equal "Pizza can't be paid for with credits right now. Please pay by card", JSON.parse(response.body)["message"]
+    assert_equal 20, jess.credits
+
+    place order_params([ pizza(:plain_red) ]).except(:email)
+    assert_response :success
+    assert_equal BigDecimal("30"), Order.last.stripe_charge_amount
+  end
+
   test "a member pays with credits: the pie's credits plus its toppings, rounded up" do
+    Setting.pizza_credits = true
     jess = users(:jess)
     set_credits!(jess, 20)
     sausage = topping!("Sausage", 4)
@@ -382,6 +404,7 @@ class PizzaPreorderFlowTest < ActionDispatch::IntegrationTest
   end
 
   test "credits must cover the whole order" do
+    Setting.pizza_credits = true
     jess = users(:jess)
     set_credits!(jess, 7)
     sign_in jess
@@ -395,6 +418,7 @@ class PizzaPreorderFlowTest < ActionDispatch::IntegrationTest
   end
 
   test "guests pay by card: credits need a signed-in member" do
+    Setting.pizza_credits = true
     assert_no_difference "Order.count" do
       place credit_params([ pizza(:plain_red) ], email: "pizza.fan@example.com", first_name: "Pizza")
     end

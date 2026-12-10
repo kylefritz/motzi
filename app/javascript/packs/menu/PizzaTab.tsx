@@ -151,7 +151,7 @@ export default function PizzaTab({ data, uid, onData }: Props) {
         <S.Callout>
           <strong>Hot from the oven at your time</strong>
           <p>
-            Ezra fires {numberWord(firstSlotted.slotCapacity!)}{" "}
+            We bake {numberWord(firstSlotted.slotCapacity!)}{" "}
             {firstSlotted.slotCapacity === 1 ? "pie" : "pies"} every{" "}
             {numberWord(firstSlotted.slotMinutes!)} minutes, timed to your
             pickup. Please come at your time.
