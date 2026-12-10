@@ -11,6 +11,8 @@
       <a href="/menu">Account</a>
       <% if current_user.is_admin? %>
         <a href="/admin">Admin</a>
+      <% elsif current_user.pizza_chef? %>
+        <%= link_to "Pizza kitchen", pizza_kitchen_path %>
       <% end %>
       <a href="/signout">Sign out</a>
     <% end %>

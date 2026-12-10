@@ -43,6 +43,10 @@
       <footer class="text-center mt-5">
         <small><a href="/admin">Admin Site</a></small>
       </footer>
+      <% elsif current_user&.pizza_chef? %>
+      <footer class="text-center mt-5">
+        <small><%= link_to "Pizza kitchen", pizza_kitchen_path %></small>
+      </footer>
       <% end %>
     </div>
   </div>

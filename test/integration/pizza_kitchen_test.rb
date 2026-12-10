@@ -67,10 +67,10 @@ class PizzaKitchenTest < ActionDispatch::IntegrationTest
     assert modifier.reload.available?, "a member can't 86 a topping"
   end
 
-  test "a pizza chef doesn't get ActiveAdmin" do
+  test "a pizza chef doesn't get ActiveAdmin: /admin sends him to his kitchen" do
     sign_in @chef
     get "/admin/menus"
-    assert_redirected_to "/"
+    assert_redirected_to "/pizza/admin"
   end
 
   test "only pre-order menus are reachable" do

@@ -23,10 +23,15 @@ class ApplicationController < ActionController::Base
 
   def redirect_unless_user_is_admin!
     # used by active admin to keep out non-admins
-    unless current_user&.is_admin?
-      logger.info "redirect_unless_user_is_admin: its NOT ok"
-      redirect_to "/", alert: "you must be an admin"
+    return if current_user&.is_admin?
+
+    # a pizza chef who types /admin wants his kitchen
+    if current_user&.pizza_chef? && request.path.start_with?("/admin")
+      return redirect_to pizza_kitchen_path
     end
+
+    logger.info "redirect_unless_user_is_admin: its NOT ok"
+    redirect_to "/", alert: "you must be an admin"
   end
 
   def current_admin_user
