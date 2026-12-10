@@ -170,7 +170,7 @@ test("a pizza menu adds the Pizza tab, opened by #pizza", async () => {
 
   render(<App pizzaMenuId={9} />);
 
-  const tab = await screen.findByRole("tab", { name: /Pizza Mazone/ });
+  const tab = await screen.findByRole("tab", { name: /^Pizza$/ });
   expect(tab.getAttribute("aria-selected")).toBe("true");
   expect(getMock).toHaveBeenCalledWith("/pizza.json", {
     params: { menu_id: 9, uid: "abc" },

@@ -6,6 +6,7 @@ import HolidayMenuTab from "./HolidayMenuTab";
 import EmailSettings from "./EmailSettings";
 import Subscription from "./Subscription";
 import { BreadTabCard } from "./PizzaTab";
+import { parse } from "../../lib/dates";
 import type {
   Menu as MenuType,
   MenuOrder,
@@ -30,6 +31,23 @@ type MenuTabsProps = {
   // the week's pizza menu (#489) and its tab's content (PizzaTab)
   pizza?: { data: PreorderResponse; panel: React.ReactNode } | null;
 };
+
+// The holiday tab's pickup dates, month written once per month:
+// "12/17, 18, 19, 23", "12/30, 31, 1/2". Every day is listed (a range would
+// suggest the days between). The full menu name is the heading inside.
+export function tabDates(pickupDays: { pickupAt: string }[]): string {
+  const days = pickupDays
+    .map((d) => parse(d.pickupAt))
+    .sort((a, b) => a.toMillis() - b.toMillis());
+  const labels: string[] = [];
+  let prev: (typeof days)[number] | null = null;
+  for (const d of days) {
+    if (prev && d.hasSame(prev, "day")) continue; // two pickups, one day
+    labels.push(prev && d.hasSame(prev, "month") ? d.toFormat("d") : d.toFormat("L/d"));
+    prev = d;
+  }
+  return labels.join(", ");
+}
 
 // "Thanksgiving Pre-Order 2026" → "thanksgiving-pre-order-2026"
 export const menuSlug = (name: string) =>
@@ -178,21 +196,23 @@ export default function MenuTabs({
         aria-label="menu selection"
         onKeyDown={handleKeyDown}
       >
+        {/* short labels; each tab's full menu name is its heading inside */}
         {regularMenu && (
-          <TabButton {...tabProps("regular")}>{regularMenu.name}</TabButton>
+          <TabButton {...tabProps("regular")} title={regularMenu.name}>
+            Weekly bread
+          </TabButton>
         )}
         {holidayMenu && (
-          <TabButton {...tabProps("holiday")}>
-            <Badge aria-hidden="true">Holiday</Badge>
-            <span>{holidayMenu.name}</span>
+          <TabButton {...tabProps("holiday")} title={holidayMenu.name}>
+            <span>Holiday</span>
+            {holidayMenu.pickupDays.length > 0 && (
+              <TabDates>{tabDates(holidayMenu.pickupDays)}</TabDates>
+            )}
           </TabButton>
         )}
         {pizza && (
-          <TabButton {...tabProps("pizza")}>
-            <Badge aria-hidden="true" $pizza>
-              Pizza
-            </Badge>
-            <span>{pizza.data.menu?.name}</span>
+          <TabButton {...tabProps("pizza")} title={pizza.data.menu?.name}>
+            Pizza
           </TabButton>
         )}
       </TabBar>
@@ -300,16 +320,10 @@ const TabButton = styled.button<{ active: boolean }>`
   }
 `;
 
-// Holiday in red, Pizza in Crust (the design system's pre-order color)
-const Badge = styled.span<{ $pizza?: boolean }>`
-  flex-shrink: 0;
-  font-family: "Oswald", sans-serif;
-  font-size: 0.7rem;
-  font-weight: 500;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
-  background: ${({ $pizza }) => ($pizza ? "#b8793a" : "#d5482c")};
-  color: white;
-  padding: 2px 6px;
-  border-radius: 2px;
+// "12/18, 12/19, 12/23" under "Holiday"
+const TabDates = styled.span`
+  font-size: 0.8em;
+  font-weight: 400;
+  letter-spacing: 0;
+  opacity: 0.8;
 `;
