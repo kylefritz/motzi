@@ -1,0 +1,114 @@
+require "test_helper"
+require "minitest/mock"
+require "https_mail_delivery"
+
+# Regression for the Railway cutover: every message timed out on SMTP connect
+# (error_events #4097, #4098, #4099, #4100) because Railway blocks outbound SMTP.
+class HttpsMailDeliveryTest < ActiveSupport::TestCase
+  SENDGRID = "https://api.sendgrid.com/v3/mail/send".freeze
+  CLOUDFLARE = "https://api.cloudflare.com/client/v4/accounts/acct123/email/sending/send_raw".freeze
+  SETTINGS = { primary: :sendgrid, sendgrid_api_key: "SG.test", cloudflare_api_token: "cf-token",
+               cloudflare_account_id: "acct123" }.freeze
+
+  setup do
+    @mail = Mail.new do
+      from "Motzi <no-reply@motzibread.com>"
+      to "Member One <member@example.com>"
+      cc "member@example.com, partner@example.com"
+      reply_to "hello@motzibread.com"
+      subject "Your order"
+      message_id "analysis-42@motzibread.com"
+      text_part { body "plain hi" }
+      html_part do
+        content_type "text/html; charset=UTF-8"
+        body "<p>hi</p>"
+      end
+    end
+    @mail["List-Unsubscribe"] = "<https://motzibread.com/unsubscribe/x>"
+  end
+
+  def deliver(settings = SETTINGS)
+    HttpsMailDelivery.new(settings).deliver!(@mail)
+  end
+
+  test "sends through SendGrid's API with the message translated to JSON" do
+    stub = stub_request(:post, SENDGRID).with(headers: { "Authorization" => "Bearer SG.test" }).to_return(status: 202)
+
+    deliver
+
+    assert_requested stub
+    body = nil
+    assert_requested(:post, SENDGRID) { |req| body = JSON.parse(req.body) }
+    p = body["personalizations"].sole
+    assert_equal [ { "email" => "member@example.com", "name" => "Member One" } ], p["to"]
+    assert_equal [ { "email" => "partner@example.com" } ], p["cc"], "cc drops an address already in to (SendGrid rejects duplicates)"
+    assert_equal({ "email" => "no-reply@motzibread.com", "name" => "Motzi" }, body["from"])
+    assert_equal({ "email" => "hello@motzibread.com" }, body["reply_to"])
+    assert_equal "Your order", body["subject"]
+    assert_equal [ "text/plain", "text/html" ], body["content"].map { |c| c["type"] }
+    assert_equal "<analysis-42@motzibread.com>", body["headers"]["Message-ID"], "reply-ingress matches on this"
+    assert_equal "<https://motzibread.com/unsubscribe/x>", body["headers"]["List-Unsubscribe"]
+    assert_not body["headers"].key?("Subject")
+    assert_not_requested :post, CLOUDFLARE
+  end
+
+  test "falls back to Cloudflare send_raw with the exact MIME message, and reports it" do
+    stub_request(:post, SENDGRID).to_return(status: 401, body: "unauthorized")
+    stub_request(:post, CLOUDFLARE).with(headers: { "Authorization" => "Bearer cf-token" }).to_return(status: 200)
+    reported = []
+
+    Rails.error.stub(:report, ->(error, **opts) { reported << [ error, opts ] }) { deliver }
+
+    assert_requested(:post, CLOUDFLARE) do |req|
+      body = JSON.parse(req.body)
+      assert_equal "no-reply@motzibread.com", body["from"]
+      assert_equal %w[member@example.com partner@example.com], body["recipients"].sort
+      assert_includes body["mime-message"], "Message-ID: <analysis-42@motzibread.com>"
+    end
+    error, opts = reported.sole
+    assert_kind_of HttpsMailDelivery::Error, error
+    assert_equal :warning, opts[:severity]
+  end
+
+  test "fails over on network errors" do
+    stub_request(:post, SENDGRID).to_timeout
+    stub_request(:post, CLOUDFLARE).to_return(status: 200)
+
+    Rails.error.stub(:report, ->(*, **) { }) { deliver }
+
+    assert_requested :post, CLOUDFLARE
+  end
+
+  test "raises the backup's error when both fail, so the mail job retries" do
+    stub_request(:post, SENDGRID).to_return(status: 500)
+    stub_request(:post, CLOUDFLARE).to_return(status: 429, body: "rate limited")
+
+    Rails.error.stub(:report, ->(*, **) { }) do
+      error = assert_raises(HttpsMailDelivery::Error) { deliver }
+      assert_match "Cloudflare returned 429", error.message
+    end
+  end
+
+  test "MAIL_PRIMARY=cloudflare sends through Cloudflare first" do
+    stub_request(:post, CLOUDFLARE).to_return(status: 200)
+
+    deliver(SETTINGS.merge(primary: :cloudflare))
+
+    assert_not_requested :post, SENDGRID
+  end
+
+  test "works with only one provider configured, and raises without a backup" do
+    stub_request(:post, CLOUDFLARE).to_return(status: 200)
+    deliver(SETTINGS.merge(sendgrid_api_key: nil))
+    assert_requested :post, CLOUDFLARE
+
+    stub_request(:post, SENDGRID).to_return(status: 500)
+    assert_raises(HttpsMailDelivery::Error) { deliver(SETTINGS.merge(cloudflare_account_id: nil)) }
+  end
+
+  test "a single-part html message becomes html content" do
+    mail = Mail.new(from: "a@motzibread.com", to: "b@example.com", subject: "s", body: "<b>x</b>", content_type: "text/html")
+
+    assert_equal [ { type: "text/html", value: "<b>x</b>" } ], HttpsMailDelivery.sendgrid_payload(mail)[:content]
+  end
+end
