@@ -27,9 +27,12 @@ json.items menu_items.map do |menu_item, item|
   json.image item.image_path
 
   json.extract! menu_item, :subscriber, :marketplace, :pay_what_you_can
+  ordered_by_day = ordered_item_counts[item.id] || {}
+  # a weekly limit is shared by every pickup day: each day shows what's left for the week
+  weekly_left = remaining(menu_item.weekly_limit, ordered_by_day.values.sum) if menu_item.weekly_limit?
   json.pickup_days menu_item.menu_item_pickup_days do |mi_pd|
     json.extract! mi_pd.pickup_day, :id, :pickup_at, :order_deadline_at
     json.debug mi_pd.pickup_day.day_abbr
-    json.remaining remaining(mi_pd.limit, (ordered_item_counts[item.id] || {})[mi_pd.pickup_day_id])
+    json.remaining weekly_left || remaining(mi_pd.limit, ordered_by_day[mi_pd.pickup_day_id])
   end
 end

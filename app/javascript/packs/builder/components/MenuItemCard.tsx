@@ -24,6 +24,8 @@ export default function MenuItemCard({
   payWhatYouCan,
   price,
   sortOrder,
+  limitType,
+  weeklyLimit,
   pickupDays,
   menuPickupDays,
 }: MenuItemCardProps) {
@@ -58,13 +60,31 @@ export default function MenuItemCard({
       <SortOrder sortOrder={sortOrder} onChange={handleSortOrderChanged} />
 
       <Sub>Pickup Days</Sub>
+      <LimitType
+        limitType={limitType}
+        onChange={(next) =>
+          api.menuItem.update(menuItemId, { limitType: next })
+        }
+      />
       <PickupDays
         {...{
           menuItemId,
           pickupDays,
           menuPickupDays,
+          showDayLimits: limitType === "day",
         }}
       />
+      {limitType === "week" && (
+        <Row>
+          <WeeklyLimit
+            key={weeklyLimit ?? "none"}
+            limit={weeklyLimit}
+            onSave={(next) =>
+              api.menuItem.update(menuItemId, { weeklyLimit: next })
+            }
+          />
+        </Row>
+      )}
 
       <Sub>Menu Type</Sub>
       <MenuType
@@ -180,14 +200,78 @@ function SortOrder({
   );
 }
 
+// Per day: each pickup day has its own limit. Per week: one limit shared by
+// every pickup day (the per-day limits are kept, and come back on switching).
+function LimitType({
+  limitType,
+  onChange: handleChange,
+}: {
+  limitType: "day" | "week";
+  onChange: (next: "day" | "week") => void;
+}) {
+  return (
+    <Row>
+      <LeftLabelText>Limit</LeftLabelText>
+      {(["day", "week"] as const).map((type) => (
+        <RadioLabel key={type}>
+          <input
+            type="radio"
+            checked={limitType === type}
+            onChange={() => handleChange(type)}
+          />
+          <LabelText>{type === "day" ? "Per day" : "Per week"}</LabelText>
+        </RadioLabel>
+      ))}
+    </Row>
+  );
+}
+
+function WeeklyLimit({
+  limit,
+  onSave,
+}: {
+  limit: number | null;
+  onSave: (next: number | null) => void;
+}) {
+  const [newLimit, setNewLimit] = useState<number | "">(limit ?? "");
+  const hasChanged = newLimit !== (limit ?? "");
+
+  function handleSave(event: React.MouseEvent<HTMLButtonElement>) {
+    event.preventDefault();
+    onSave(newLimit === "" ? null : newLimit);
+  }
+
+  return (
+    <label>
+      limit per week:
+      <SmallInput
+        aria-label="limit per week"
+        value={newLimit}
+        onChange={(event) => {
+          const value = event.target.value;
+          setNewLimit(value === "" ? "" : parseInt(value));
+        }}
+        placeholder="none"
+      />
+      {hasChanged && (
+        <Button size="xs" onClick={handleSave}>
+          Save
+        </Button>
+      )}
+    </label>
+  );
+}
+
 function PickupDays({
   menuItemId,
   pickupDays: itemPickupDays,
   menuPickupDays,
+  showDayLimits,
 }: {
   menuItemId: number;
   pickupDays: AdminMenuItemPickupDay[];
   menuPickupDays: AdminPickupDay[];
+  showDayLimits: boolean;
 }) {
   const api = useApi();
 
@@ -217,7 +301,9 @@ function PickupDays({
               />
               <LabelText>{shortDay(menuPickupDay.pickupAt)}</LabelText>
             </CheckboxLabel>
-            {itemPickupDay && <Limit {...{ ...itemPickupDay }} />}
+            {itemPickupDay && showDayLimits && (
+              <Limit {...{ ...itemPickupDay }} />
+            )}
           </Row>
         );
       })}
@@ -281,6 +367,10 @@ const Sub = styled.h6`
 
 const CheckboxLabel = styled.label`
   width: 75px;
+`;
+
+const RadioLabel = styled.label`
+  margin-bottom: 0;
 `;
 
 const Row = styled.div`

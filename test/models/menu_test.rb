@@ -91,6 +91,25 @@ class MenuTest < ActiveSupport::TestCase
                  target.menu_items.pluck(:item_id, :pay_what_you_can).to_h)
   end
 
+  test "copy_from keeps each item's limit type and weekly limit, clearing a sold-out one" do
+    week1 = menus(:week1)
+    menu_items(:w1_classic).update!(limit_type: "week", weekly_limit: 12)
+    menu_items(:w1_pumpkin).update!(limit_type: "week", weekly_limit: 0)
+    target = Menu.create!(name: "week4", week_id: "19w04")
+
+    target.copy_from(week1)
+
+    assert_equal({ items(:classic).id => [ "week", 12 ], items(:pumpkin).id => [ "week", nil ] },
+                 target.menu_items.pluck(:item_id, :limit_type, :weekly_limit).to_h { |id, *rest| [ id, rest ] })
+  end
+
+  test "a menu item's limit type is day or week" do
+    menu_item = menu_items(:w1_classic)
+    assert_equal "day", menu_item.limit_type
+    menu_item.limit_type = "month"
+    refute menu_item.valid?
+  end
+
   test "copy_from clears sold-out limits" do
     original = menus(:week1)
     target = Menu.create!(name: "week4", week_id: "19w04")

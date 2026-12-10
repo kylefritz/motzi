@@ -39,6 +39,8 @@ export type AdminMenuBuilderResponse = {
     marketplace: boolean;
     payWhatYouCan: boolean;
     sortOrder: number | null;
+    limitType: "day" | "week";
+    weeklyLimit: number | null;
     pickupDays: Array<{
       id: number;
       pickupAt: string;
