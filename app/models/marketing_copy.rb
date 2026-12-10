@@ -18,10 +18,16 @@ module MarketingCopy
     "home" => { name: "Home", path: "/" },
     "about" => { name: "Our Process", path: "/about" },
     "subscribe" => { name: "How It Works", path: "/subscribe" },
-    "contact" => { name: "Contact Us", path: "/contact" }
+    "contact" => { name: "Contact Us", path: "/contact" },
+    "checkout" => { name: "Checkout (on /menu)", path: "/menu" }
   }.freeze
 
   BLOCKS = [
+    # --- checkout (the menu app, not the marketing site) ---
+    { key: "pay_what_you_can", page: "checkout", label: "Pay what you can: the note above the price", kind: :markdown,
+      original: "These are suggested prices based on our costs. We trust your assessment of what you can pay based on your individual situation, including not paying at all. If you are out of work or otherwise in a challenging financial situation please pay what you can or nothing at all. If you have the means to pay more we would welcome your support in providing for the community and ensuring our continued stability as a small business.",
+      hint: "Shows at checkout when pay what you can is on" },
+
     # --- banner ---
     { key: "banner_cta", page: "banner", label: "First line", kind: :line,
       original: "Pre-order [Here](/menu) + Walk-ins Welcome",

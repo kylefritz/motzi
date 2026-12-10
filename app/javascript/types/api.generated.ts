@@ -100,6 +100,7 @@ export type MenuResponse = {
     isCurrent: boolean;
     orderingDeadlineText: string;
     enablePayWhatYouCan: boolean;
+    payWhatYouCanHtml: string;
     pickupDays: Array<{
       id: number;
       pickupAt: string;
@@ -164,6 +165,7 @@ export type MenuResponse = {
     isCurrent: boolean;
     orderingDeadlineText: string;
     enablePayWhatYouCan: boolean;
+    payWhatYouCanHtml: string;
     pickupDays: Array<{
       id: number;
       pickupAt: string;

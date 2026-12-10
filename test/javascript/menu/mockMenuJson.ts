@@ -51,6 +51,7 @@ export default function mockMenuJson({
     orderingDeadlineText:
       "9:00 pm Tuesday for Thursday pickup or 9:00 pm Thurs for Sat pickup",
     enablePayWhatYouCan,
+    payWhatYouCanHtml: "<p>These are suggested prices based on our costs.</p>",
     pickupDays,
     items: [],
   };

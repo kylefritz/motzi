@@ -1,4 +1,5 @@
-import React, { useState } from "react";
+import React, { useContext, useState } from "react";
+import { SettingsContext } from "../menu/Contexts";
 import { formatMoney } from "accounting";
 import Tip from "./Tip";
 import { MAX_ABOVE_MINIMUM, isBelowMinimum, type CartPricing } from "./pricing";
@@ -21,6 +22,7 @@ export default function PayWhatYouCan({
   disabled,
   pricing,
 }: PayWhatYouCanProps) {
+  const { payWhatYouCanHtml } = useContext(SettingsContext) || {};
   const [tempPrice, setTempPrice] = useState<number | null>(null);
 
   const handleInputChanged = ({
@@ -55,16 +57,25 @@ export default function PayWhatYouCan({
 
   return (
     <>
-      <p>
-        <small>
-          These are suggested prices based on our costs. We want everyone to
-          have access to healthy food, regardless of ability to pay. If you are
-          out of work or otherwise in a challenging financial situation please
-          pay what you can or nothing at all. If you have the means to pay more
-          we would welcome your support in providing for the community and
-          ensuring our continued stability as a small business.
-        </small>
-      </p>
+      {payWhatYouCanHtml ? (
+        <small
+          className="d-block mb-3"
+          // rendered server-side from Markdown with raw HTML escaped (MarketingCopy)
+          dangerouslySetInnerHTML={{ __html: payWhatYouCanHtml }}
+        />
+      ) : (
+        <p>
+          <small>
+            These are suggested prices based on our costs. We trust your
+            assessment of what you can pay based on your individual situation,
+            including not paying at all. If you are out of work or otherwise in
+            a challenging financial situation please pay what you can or nothing
+            at all. If you have the means to pay more we would welcome your
+            support in providing for the community and ensuring our continued
+            stability as a small business.
+          </small>
+        </p>
+      )}
       <div
         className={`input-group ${belowMinimum ? "mb-2" : "mb-3"}`}
         data-testid="you-pay"

@@ -13,6 +13,8 @@ type DayContextValue = {
 
 type SettingsContextValue = {
   enablePayWhatYouCan?: boolean;
+  // the note above the price (HTML from Admin → Marketing Site)
+  payWhatYouCanHtml?: string;
   bundles?: CreditBundle[];
   onRefresh?: () => void;
   showCredits?: boolean;
