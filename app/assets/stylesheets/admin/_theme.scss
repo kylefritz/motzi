@@ -1,0 +1,1218 @@
+// ─── The Motzi look for ActiveAdmin (all widths) ───
+// Cream page, white cards with a Line border, purple header and headings,
+// Oswald for buttons / titles / stamps, Raleway for everything else. Red is
+// kept for errors and destructive actions. Phone layout: admin/_mobile.scss.
+
+// Utilities (also used in print)
+.text-success {
+  color: #28a745 !important;
+}
+.text-danger {
+  color: #dc3545 !important;
+}
+.text-muted {
+  color: $ink-soft;
+}
+.text-right {
+  text-align: right !important;
+}
+.mt-0,
+.panel h4 {
+  margin-top: 0 !important;
+}
+.mb-0 {
+  margin-bottom: 0 !important;
+}
+.col-comments {
+  max-width: 200px;
+}
+
+body {
+  font-family: $font-family;
+}
+
+// Pickup day, "By Item" tab (printed, so not screen-only)
+#by-item {
+  line-height: 1.5;
+
+  .columns {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 0;
+
+    .column {
+      float: none !important;
+      width: auto !important;
+      min-width: 180px;
+      max-width: 250px;
+      flex: 1 0 180px;
+      padding: 0 10px;
+
+      h3 { margin-top: 0; margin-bottom: 10px; }
+    }
+  }
+}
+
+@mixin am-flat {
+  background-image: none;
+  box-shadow: none;
+  text-shadow: none;
+}
+
+@mixin am-label {
+  font-family: $font-family;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 16px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+// Compact for a mouse (30px). Phones and touch screens get 44px targets:
+// see _mobile.scss and the (pointer: coarse) block at the end of this file.
+@mixin am-btn {
+  @include am-flat;
+  display: inline-block;
+  box-sizing: border-box;
+  min-height: 30px;
+  margin: 0;
+  padding: 5px 12px;
+  border: 1px solid transparent;
+  border-radius: $radius;
+  font-family: $accent-font;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 18px;
+  letter-spacing: 0.05rem;
+  text-transform: uppercase;
+  text-decoration: none;
+  text-align: center;
+  vertical-align: middle;
+  white-space: nowrap;
+  cursor: pointer;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-appearance: none;
+  appearance: none;
+  transition: color 0.15s ease-in-out, background-color 0.15s ease-in-out,
+    border-color 0.15s ease-in-out;
+}
+
+@mixin am-btn-colors($color, $background, $border, $hover-background, $hover-color: $color) {
+  color: $color;
+  background-color: $background;
+  border-color: $border;
+
+  &:hover,
+  &:active,
+  &:not(.disabled):hover,
+  &:not(.disabled):active {
+    color: $hover-color !important;
+    background-color: $hover-background !important;
+    border-color: $border !important;
+    background-image: none !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+  }
+}
+
+@mixin am-btn-primary {
+  @include am-btn-colors(#fff, $purple, $purple, lighten($purple, 9%));
+}
+
+@mixin am-btn-outline {
+  @include am-btn-colors($purple, $card, $purple, $wheat);
+}
+
+@mixin am-btn-danger-outline {
+  @include am-btn-colors($danger, transparent, rgba($danger, 0.45), mix($danger, #fff, 12%));
+}
+
+@mixin am-focus-ring($color: $purple) {
+  &:focus-visible {
+    outline: 2px solid $color;
+    outline-offset: 2px;
+  }
+}
+
+@media screen {
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+
+  body {
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 1.45;
+    color: $ink;
+    background-color: $cream;
+  }
+
+  // #wrapper is display:table on index pages, which stops wide content shrinking
+  body.admin_activity_feed #wrapper {
+    display: block;
+  }
+
+  a,
+  a:link,
+  a:visited {
+    color: $purple;
+  }
+
+  a,
+  button,
+  input,
+  select,
+  textarea,
+  summary {
+    @include am-focus-ring;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    color: $purple;
+  }
+
+  #active_admin_content {
+    padding: 14px 30px 30px;
+  }
+
+  // ─── Header ───
+  #header {
+    @include am-flat;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 8px;
+    height: auto;
+    min-height: 52px;
+    padding: 0 30px;
+    background-color: $purple;
+    font-size: 14px;
+
+    h1 {
+      display: block;
+      margin: 0 18px 0 0;
+      padding: 0;
+      font-family: $accent-font;
+      font-size: 20px;
+      font-weight: 400;
+      line-height: 52px;
+      letter-spacing: 0.05rem;
+      text-transform: uppercase;
+      color: #fff;
+    }
+
+    h1,
+    a,
+    a:link,
+    a:visited {
+      color: #fff;
+    }
+
+    a {
+      @include am-focus-ring($cream);
+    }
+
+    .header-item {
+      top: 0;
+      height: auto;
+    }
+
+    ul.tabs {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      height: auto;
+    }
+
+    #tabs {
+      flex: 1 1 auto;
+      width: auto;
+    }
+
+    ul.tabs > li {
+      margin: 0;
+      font-size: 14px;
+
+      > a {
+        display: block;
+        padding: 8px 10px;
+        border: 0;
+        border-radius: 0;
+        font-weight: 500;
+        line-height: 20px;
+        color: rgba(#fff, 0.88);
+      }
+
+      &.has_nested > a,
+      &.has_nested:hover > a {
+        padding-right: 20px;
+        border-bottom: 0;
+        border-radius: 0;
+      }
+
+      // current tab: Wheat text over a cream underline
+      &:hover > a,
+      &.open > a,
+      &.current > a {
+        background-color: transparent;
+        color: $wheat;
+        box-shadow: inset 0 -2px 0 $cream;
+        text-decoration: none;
+      }
+
+      // Credits / Advanced: a white card with purple links
+      > ul {
+        top: 100%;
+        left: 0;
+        width: auto;
+        min-width: 190px;
+        max-width: none;
+        margin-top: 0;
+        padding: 4px 0;
+        background: $card;
+        border: 1px solid $line;
+        border-radius: $radius-card;
+        box-shadow: 0 4px 12px rgba($ink, 0.14);
+
+        li a,
+        li a:link,
+        li a:visited {
+          padding: 8px 14px;
+          font-weight: 500;
+          line-height: 20px;
+          color: $purple;
+          border-radius: 0;
+          white-space: nowrap;
+        }
+
+        li a:hover,
+        li.current a {
+          background: $wheat;
+          color: $purple;
+        }
+      }
+    }
+
+    #utility_nav {
+      display: flex;
+      align-items: center;
+      gap: 2px;
+      // stays on the right when a narrow window wraps it under the tabs
+      margin-left: auto;
+      padding: 0;
+      font-size: 13px;
+
+      li > a,
+      li > a:link,
+      li > a:visited {
+        display: block;
+        padding: 8px;
+        color: rgba(#fff, 0.72);
+      }
+
+      li > a:hover {
+        color: #fff;
+        box-shadow: none;
+      }
+    }
+  }
+
+  // Touch screens have no hover: admin_mobile.ts opens these on tap
+  @media (hover: none) {
+    #header ul.tabs > li.has_nested.open > ul {
+      display: block;
+    }
+  }
+
+  // The phone "Menu" button, section name and sidebar toggles only exist
+  // under 768px. admin_mobile.ts wraps the tabs in nav.am-drawer; here that
+  // wrapper has no box of its own, so the header row is the same with it.
+  .am-nav-toggle,
+  .am-section,
+  .am-backdrop,
+  .am-sidebar-toggle {
+    display: none;
+  }
+
+  .am-drawer {
+    display: contents;
+  }
+
+  // ─── Title bar ───
+  #title_bar {
+    @include am-flat;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 10px 16px;
+    padding: 18px 30px 6px;
+    border: 0;
+    background-color: $cream;
+
+    &::before,
+    &::after {
+      display: none;
+    }
+
+    #titlebar_left,
+    #titlebar_right {
+      display: block;
+      height: auto;
+    }
+
+    h2 {
+      font-family: $accent-font;
+      font-size: 1.6rem;
+      font-weight: 400;
+      line-height: 1.2;
+      letter-spacing: 0.03rem;
+      text-transform: uppercase;
+      color: $purple;
+    }
+
+    .breadcrumb {
+      margin-bottom: 6px;
+      font-size: 12px;
+      letter-spacing: 0.05em;
+      color: $ink-soft;
+    }
+
+    .action_items {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    // Delete sits apart from Edit and never shouts
+    .action_item.am-danger-item {
+      order: 99;
+      margin-left: 16px;
+    }
+  }
+
+  // ─── Buttons ───
+  form input[type="submit"],
+  form input[type="button"],
+  form button,
+  #title_bar .action_items span.action_item > a,
+  #title_bar .action_items span.action_item > .dropdown_menu > a,
+  form.filter_form a.clear_filters_btn,
+  form fieldset.buttons li.cancel a,
+  form fieldset.actions li.cancel a,
+  a.button,
+  a:link.button,
+  a:visited.button,
+  input[type="submit"],
+  input[type="button"] {
+    @include am-btn;
+    @include am-btn-primary;
+  }
+
+  // Buttons outside forms (React islands style their own): a plain reset
+  button {
+    @include am-flat;
+    display: inline-block;
+    padding: 0.375rem 0.75rem;
+    border: 1px solid transparent;
+    border-radius: $radius;
+    background-color: transparent;
+    font-family: inherit;
+    font-size: 1rem;
+    font-weight: 400;
+    line-height: 1.5;
+    color: $ink;
+    text-align: center;
+    vertical-align: middle;
+    cursor: pointer;
+  }
+
+  // Secondary: everything in the title bar after the first action, Cancel, Clear
+  #title_bar .action_items span.action_item:not(:first-child) > a,
+  #title_bar .action_items span.action_item:not(:first-child) > .dropdown_menu > a,
+  form.filter_form a.clear_filters_btn,
+  form fieldset.buttons li.cancel a,
+  form fieldset.actions li.cancel a {
+    @include am-btn-outline;
+  }
+
+  #title_bar .action_items span.action_item > a[data-method="delete"],
+  #title_bar .action_items span.action_item.am-danger-item > a {
+    @include am-btn-danger-outline;
+  }
+
+  a.member_link {
+    margin-right: 10px;
+    font-weight: 500;
+
+    &.delete_link,
+    &[data-method="delete"] {
+      color: $danger;
+    }
+  }
+
+  // The one loud destructive button (page actions that really do delete)
+  a.action-danger {
+    @include am-btn;
+    @include am-btn-colors(#fff, $danger, $danger, darken($danger, 7%));
+  }
+
+  a.action-disabled {
+    @include am-btn;
+    @include am-btn-colors($ink-soft, transparent, $line, $wheat);
+  }
+
+  // The pickers keep their own look (see _week_picker.scss, _user_picker.scss)
+  .active_admin form .week-picker button,
+  .active_admin form .user-picker button {
+    min-height: 0;
+    font-family: $font-family;
+    letter-spacing: normal;
+    text-transform: none;
+    white-space: normal;
+  }
+
+  // ─── Status tags: small Oswald stamps ───
+  .status_tag {
+    display: inline-block;
+    padding: 2px 7px 1px;
+    border: 1px solid transparent;
+    border-radius: 2px;
+    background: $wheat;
+    color: $purple;
+    font-family: $accent-font;
+    font-size: 11px;
+    font-weight: 400;
+    line-height: 16px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    vertical-align: baseline;
+
+    &.yes,
+    &.ok {
+      background: $wheat;
+      color: $purple;
+    }
+
+    &.no {
+      background: transparent;
+      border-color: $line;
+      color: $ink-soft;
+    }
+
+    &.warning,
+    &[color="orange"] {
+      background: $crust;
+      color: #fff;
+    }
+
+    &.error,
+    &.red,
+    &[color="red"] {
+      background: $danger;
+      color: #fff;
+    }
+
+    &.holiday-tag {
+      margin-left: 6px;
+      vertical-align: middle;
+    }
+  }
+
+  // ─── Cards: panels, sections, sidebar ───
+  .section,
+  .panel,
+  .sidebar_section {
+    margin-bottom: 16px;
+    border: 1px solid $line;
+    border-radius: $radius-card;
+    background: $card;
+    box-shadow: none;
+
+    > h3 {
+      @include am-flat;
+      @include am-label;
+      margin: 0;
+      padding: 12px 16px 10px;
+      border: 0;
+      border-bottom: 1px solid $line;
+      background: none;
+      color: $purple;
+    }
+
+    > div {
+      padding: 12px 16px 16px;
+    }
+
+    hr {
+      border-bottom-color: $line;
+    }
+  }
+
+  .panel.danger-zone {
+    border-color: rgba($danger, 0.45);
+
+    > h3 {
+      color: $danger;
+    }
+  }
+
+  // ─── Tables ───
+  table.index_table,
+  .panel_contents table {
+    th {
+      @include am-flat;
+      @include am-label;
+      padding: 10px 12px;
+      border: 0;
+      border-bottom: 1px solid $line;
+      background: $card;
+      color: $ink-soft;
+
+      a,
+      a:link,
+      a:visited {
+        color: $ink-soft;
+      }
+
+      &.sorted-asc,
+      &.sorted-desc {
+        background: $card;
+
+        a {
+          color: $purple;
+        }
+      }
+
+      &:last-child {
+        border-right: 0;
+      }
+    }
+
+    td {
+      padding: 9px 12px;
+      border-bottom: 1px solid $line;
+    }
+
+    tr.odd td,
+    tr.even td {
+      background: $card;
+    }
+
+    tbody tr:hover td {
+      background: mix($wheat, #fff, 40%);
+    }
+
+    tbody tr:last-child td {
+      border-bottom: 0;
+    }
+  }
+
+  // A wide index scrolls inside its own box; the page (header, filters)
+  // stays put. #wrapper is display:table on index pages, which would grow
+  // the whole page instead.
+  #wrapper,
+  .index #wrapper {
+    display: block;
+  }
+
+  .index_as_table {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  table.index_table th a,
+  table.index_table th a:link,
+  table.index_table th a:visited {
+    white-space: normal;
+  }
+
+  table.index_table {
+    border: 1px solid $line;
+    border-radius: $radius-card;
+    border-collapse: separate;
+    background: $card;
+    overflow: hidden;
+
+    th {
+      padding-top: 12px;
+    }
+
+    tr.selected td {
+      background: $wheat;
+    }
+
+    td.col-id,
+    td.col-id a {
+      color: $ink-soft;
+    }
+  }
+
+  .panel_contents table {
+    margin-top: 0;
+    margin-bottom: 0;
+  }
+
+  .attributes_table table {
+    margin-bottom: 0;
+
+    th,
+    td {
+      padding: 10px 12px;
+      border-bottom: 1px solid $line;
+    }
+
+    th {
+      @include am-label;
+      width: 170px;
+      padding-left: 0;
+      color: $ink-soft;
+    }
+
+    tr:last-child th,
+    tr:last-child td {
+      border-bottom: 0;
+    }
+
+    tbody tr:hover td {
+      background: none;
+    }
+
+    td .empty {
+      color: $ink-soft;
+    }
+  }
+
+  // ─── Scopes and table tools: a segmented control ───
+  .table_tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    margin-bottom: 12px;
+
+    &::before,
+    &::after {
+      display: none;
+    }
+  }
+
+  a.table_tools_button,
+  .table_tools .dropdown_menu_button,
+  .ui-tabs-nav li a,
+  .tabs > .nav-tabs li a {
+    @include am-flat;
+    display: block;
+    min-height: 28px;
+    margin: 0;
+    padding: 4px 10px;
+    border: 1px solid $line;
+    border-radius: 0;
+    background: $card;
+    font-family: $font-family;
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 18px;
+    color: $ink;
+    text-decoration: none;
+    white-space: nowrap;
+
+    &:not(.disabled):hover,
+    &:not(.disabled):active {
+      @include am-flat;
+      background: $wheat;
+      border-color: $line;
+    }
+  }
+
+  .table_tools .dropdown_menu_button {
+    border-radius: $radius;
+  }
+
+  .table_tools_segmented_control,
+  .ui-tabs-nav,
+  .tabs > .nav-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+
+    li {
+      float: none;
+      margin: 0;
+    }
+
+    li + li a {
+      margin-left: -1px;
+    }
+
+    li:first-child a {
+      margin-left: 0;
+      border-radius: $radius 0 0 $radius !important;
+    }
+
+    li:last-child a {
+      border-radius: 0 $radius $radius 0 !important;
+    }
+
+    li:only-child a {
+      border-radius: $radius !important;
+    }
+
+    li.selected a,
+    li.selected a:hover,
+    li.ui-tabs-active a,
+    li.ui-tabs-active a:hover {
+      @include am-flat;
+      position: relative;
+      background: $purple;
+      border-color: $purple;
+      color: #fff;
+      cursor: default;
+    }
+  }
+
+  .scopes li .count,
+  .indexes li .count {
+    font-size: 0.9em;
+    font-weight: 400;
+    line-height: inherit;
+    color: inherit;
+    opacity: 0.75;
+  }
+
+  // ─── Tabs (pickup day: Orders / By Item) ───
+  .ui-tabs-nav,
+  .tabs > .nav-tabs {
+    margin: 0 0 12px;
+    overflow: visible;
+  }
+
+  .tab-content {
+    padding: 16px;
+    border: 1px solid $line;
+    border-radius: $radius-card;
+    background: $card;
+  }
+
+  // ─── Dropdown menus (batch actions, action dropdowns) ───
+  .dropdown_menu .dropdown_menu_list_wrapper {
+    padding: 4px 0;
+    border: 1px solid $line;
+    border-radius: $radius-card;
+    background: $card;
+    background-image: none;
+    box-shadow: 0 4px 12px rgba($ink, 0.14);
+
+    .dropdown_menu_nipple {
+      display: none;
+    }
+
+    .dropdown_menu_list {
+      border: 0;
+      border-radius: 0;
+      box-shadow: none;
+
+      li {
+        border-bottom: 0;
+
+        a,
+        a:link,
+        a:visited {
+          padding: 8px 14px;
+          font-size: 14px;
+          font-weight: 500;
+          color: $purple;
+          text-align: left;
+          border-radius: 0;
+        }
+
+        a:hover,
+        a:active {
+          @include am-flat;
+          background: $wheat;
+          color: $purple;
+        }
+      }
+    }
+  }
+
+  // ─── Forms ───
+  form fieldset.inputs {
+    padding: 0 0 8px;
+    margin-bottom: 16px;
+    border: 1px solid $line;
+    border-radius: $radius-card;
+    background: $card;
+    box-shadow: none;
+  }
+
+  // A legend normally straddles the fieldset's border; floated, it sits
+  // inside the card like a panel title.
+  form fieldset.inputs > legend {
+    float: left;
+    width: 100%;
+
+    + * {
+      clear: both;
+    }
+  }
+
+  form fieldset ol > li label abbr {
+    border: 0;
+    text-decoration: none;
+  }
+
+  form fieldset legend span {
+    @include am-flat;
+    @include am-label;
+    margin-bottom: 4px;
+    padding: 12px 16px 10px;
+    border: 0;
+    border-bottom: 1px solid $line;
+    background: none;
+    color: $purple;
+  }
+
+  form fieldset ol > li {
+    padding: 10px 16px;
+
+    label {
+      font-weight: 600;
+      color: $ink;
+    }
+
+    p.inline-hints {
+      font-size: 13px;
+      font-style: normal;
+      color: $ink-soft;
+    }
+
+    p.inline-errors {
+      font-weight: 600;
+      color: $danger;
+    }
+  }
+
+  form input[type="text"],
+  form input[type="password"],
+  form input[type="email"],
+  form input[type="number"],
+  form input[type="url"],
+  form input[type="tel"],
+  form input[type="date"],
+  form input[type="time"],
+  form input[type="search"],
+  form textarea,
+  form select {
+    padding: 5px 8px;
+    border: 1px solid darken($line, 9%);
+    border-radius: $radius;
+    background-color: #fff;
+    box-shadow: none;
+    font-family: $font-family;
+    font-size: 14px;
+    color: $ink;
+
+    &:focus {
+      border-color: $purple;
+      box-shadow: 0 0 0 2px rgba($purple, 0.22);
+      outline: none;
+    }
+  }
+
+  form select {
+    min-height: 30px;
+    padding: 4px 8px;
+  }
+
+  // An empty note box doesn't need half the screen
+  form textarea {
+    min-height: 6rem;
+    max-height: 14rem;
+  }
+
+  form ul.errors {
+    background: mix($danger, #fff, 12%);
+    color: darken($danger, 12%);
+  }
+
+  form fieldset.actions,
+  form fieldset.buttons {
+    padding: 4px 0 0;
+
+    > ol {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    li {
+      float: none;
+      padding: 0;
+    }
+
+    input[type="submit"],
+    input[type="button"],
+    button {
+      margin-right: 0;
+    }
+  }
+
+  // ─── Filters sidebar: labels above full-width inputs ───
+  .sidebar_section {
+    label {
+      @include am-label;
+      margin-bottom: 4px;
+      color: $ink;
+    }
+
+    select,
+    input[type="text"],
+    input[type="password"],
+    input[type="email"],
+    input[type="url"],
+    input[type="tel"],
+    textarea {
+      width: 100%;
+    }
+  }
+
+  form.filter_form {
+    .filter_form_field {
+      margin-bottom: 12px;
+
+      &.select_and_search {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0 6px;
+
+        label {
+          flex: 0 0 100%;
+        }
+
+        select {
+          flex: 0 0 42%;
+          width: auto;
+          min-width: 0;
+        }
+
+        input[type="text"] {
+          flex: 1 1 0;
+          width: auto;
+          min-width: 0;
+          margin-left: 0;
+        }
+      }
+
+      &.filter_date_range input[type="text"] {
+        width: calc(50% - 4px);
+
+        + input {
+          margin-left: 4px;
+        }
+      }
+
+      &.filter_check_boxes .check_boxes_wrapper label {
+        font-weight: 400;
+        letter-spacing: normal;
+      }
+    }
+
+    .buttons {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 14px;
+
+      input[type="submit"] {
+        margin-right: 0;
+      }
+    }
+  }
+
+  // ─── Flash messages ───
+  body.logged_in .flash {
+    @include am-flat;
+    padding: 12px 30px;
+    border-bottom: 1px solid $line;
+    background: $wheat;
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 1.4;
+    color: $ink;
+
+    &.flash_notice {
+      background: $wheat;
+      border-bottom-color: $line;
+      color: $ink;
+    }
+
+    &.flash_error,
+    &.flash_alert {
+      background: mix($danger, #fff, 12%);
+      border-bottom-color: mix($danger, #fff, 30%);
+      color: darken($danger, 14%);
+    }
+  }
+
+  #main_content .flash {
+    border: 1px solid $line;
+    border-radius: $radius-card;
+    padding: 10px 16px;
+  }
+
+  // ─── Pagination, footers, comments ───
+  #index_footer {
+    padding-top: 10px;
+    font-size: 13px;
+    color: $ink-soft;
+  }
+
+  .pagination {
+    font-size: 13px;
+
+    a,
+    span.page.current {
+      @include am-flat;
+      display: inline-block;
+      min-width: 30px;
+      margin-right: 4px;
+      padding: 5px 9px;
+      border: 1px solid $line;
+      border-radius: $radius;
+      background: $card;
+      font-weight: 500;
+      line-height: 18px;
+      color: $purple;
+      text-align: center;
+      text-decoration: none;
+    }
+
+    a:not(.disabled):hover {
+      @include am-flat;
+      background: $wheat;
+    }
+
+    span.page.current {
+      background: $purple;
+      border-color: $purple;
+      color: #fff;
+    }
+  }
+
+  .pagination_information {
+    color: $ink-soft;
+
+    b {
+      color: $ink;
+    }
+  }
+
+  .pagination_per_page select {
+    @include am-flat;
+    padding: 4px 6px;
+    border: 1px solid $line;
+    border-radius: $radius;
+    background: $card;
+    color: $ink;
+  }
+
+  .blank_slate_container .blank_slate {
+    border-radius: $radius-card;
+    background: $card;
+    font-weight: 500;
+  }
+
+  #footer {
+    padding: 20px 30px;
+    font-size: 12px;
+    color: $ink-soft;
+  }
+
+  .comments {
+    .active_admin_comment .active_admin_comment_meta {
+      color: $ink-soft;
+
+      .active_admin_comment_author {
+        color: $purple;
+      }
+    }
+
+    form.active_admin_comment fieldset.inputs {
+      border: 0;
+    }
+  }
+}
+
+// ─── Touch screens wider than a phone (an iPad): 44px targets ───
+// With a mouse the controls above stay compact. Phones get the same 44px
+// from _mobile.scss, so together the rule is (max-width: 768px), (pointer: coarse).
+@media screen and (min-width: #{$phone + 1px}) and (pointer: coarse) {
+  form input[type="submit"],
+  form input[type="button"],
+  form button,
+  #title_bar .action_items span.action_item > a,
+  #title_bar .action_items span.action_item > .dropdown_menu > a,
+  form.filter_form a.clear_filters_btn,
+  form fieldset.buttons li.cancel a,
+  form fieldset.actions li.cancel a,
+  a.button,
+  a:link.button,
+  a:visited.button,
+  a.action-danger,
+  a.action-disabled,
+  input[type="submit"],
+  input[type="button"] {
+    min-height: $tap;
+    padding: 12px 16px;
+    font-size: 15px;
+  }
+
+  form input[type="text"],
+  form input[type="password"],
+  form input[type="email"],
+  form input[type="number"],
+  form input[type="url"],
+  form input[type="tel"],
+  form input[type="date"],
+  form input[type="time"],
+  form input[type="search"],
+  form select {
+    box-sizing: border-box;
+    min-height: $tap;
+    font-size: 16px;
+  }
+
+  a.table_tools_button,
+  .table_tools .dropdown_menu_button,
+  .ui-tabs-nav li a,
+  .tabs > .nav-tabs li a {
+    min-height: $tap;
+    padding: 12px 14px;
+  }
+
+  #header ul.tabs > li > a,
+  #header #utility_nav li > a {
+    padding-top: 12px;
+    padding-bottom: 12px;
+  }
+
+  // the pickers keep their own look
+  .active_admin form .week-picker button,
+  .active_admin form .user-picker button {
+    min-height: 0;
+  }
+}

@@ -1,0 +1,49 @@
+// Email archive search (app/admin/email_archive.rb): one row of small fields.
+.email-archive-search {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin: 12px 0 20px;
+
+  input[type="text"] {
+    width: 14em !important;
+  }
+
+  input[size="6"] {
+    width: 6em !important;
+  }
+}
+
+// The week picker (_week_picker.scss) keeps its own look: the form button
+// rules above (including their !important hover) would paint its summary and
+// month arrows as primary buttons.
+.active_admin form .week-picker {
+  display: inline-block;
+  vertical-align: top;
+
+  .week-picker-summary,
+  .week-picker-summary:hover {
+    color: #2e2927 !important;
+    background-color: #fff !important;
+    border: 1px solid #c9bfb2 !important;
+    border-radius: 4px;
+    padding: 8px 10px;
+    font-size: 16px;
+    text-align: left;
+  }
+  .week-picker-nav,
+  .week-picker-nav:hover {
+    color: #352c63 !important;
+    background-color: transparent !important;
+    border-color: transparent !important;
+    padding: 0;
+    font-size: 24px;
+  }
+  .week-picker-nav:hover:not(:disabled) {
+    background-color: #f7e4c6 !important;
+  }
+  .week-picker-nav:disabled {
+    color: #e9dcc6 !important;
+  }
+}

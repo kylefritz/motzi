@@ -1,0 +1,347 @@
+// ─── Dashboard ───
+// Tiles and charts share the Activity Feed's look (glance-* text, tone-*
+// colors), in design-system tokens (admin/_tokens.scss).
+$dash-ink-soft: $ink-soft;
+$dash-line: $line;
+$dash-crust: $crust;
+$dash-red: #d5482c;
+
+// Same fix as the Activity Feed: #wrapper is display:table, which stops charts shrinking
+body.admin_dashboard #wrapper {
+  display: block;
+}
+
+// Five columns in the narrow left column: tighter cells so Total and Diff
+// aren't clipped; anything still too wide scrolls inside its panel.
+body.admin_dashboard .panel_contents {
+  overflow-x: auto;
+}
+
+@media screen and (min-width: 769px) {
+  body.admin_dashboard table.subscribers,
+  body.admin_dashboard table.sales {
+    th,
+    td {
+      padding: 6px 4px;
+      font-size: 13px;
+    }
+
+    th {
+      padding: 6px 3px;
+      font-size: 10px;
+      letter-spacing: 0;
+    }
+  }
+}
+
+.dash-note {
+  color: $dash-ink-soft;
+  font-size: 0.85em;
+  margin: 0 0 8px;
+}
+
+.dash-tiles {
+  display: grid;
+  // 130px: two tiles side by side on a phone
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 8px;
+}
+
+.dash-tile {
+  display: block;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 1px solid $dash-line;
+  border-left: 3px solid $dash-line;
+  border-radius: 3px;
+  background: #fffdfa;
+  color: inherit;
+
+  &,
+  &:hover,
+  &:visited {
+    color: inherit;
+    text-decoration: none !important;
+  }
+  &[href]:hover {
+    border-color: $primary;
+  }
+
+  .glance-label,
+  .glance-detail {
+    color: $dash-ink-soft;
+  }
+  .glance-num {
+    font-size: 1.5em;
+    color: $primary;
+  }
+  .glance-delta {
+    font-weight: 500;
+  }
+
+  // Red is for the one thing that needs doing
+  &.tone-danger {
+    border-left-color: $dash-red;
+    .glance-num,
+    .glance-delta {
+      color: $dash-red;
+    }
+  }
+  &.tone-warning {
+    border-left-color: #a8802e;
+  }
+  &.tone-ok {
+    border-left-color: #2c7a4b;
+  }
+  &.tone-holiday {
+    border-left-color: $dash-crust;
+    .glance-num,
+    .glance-delta {
+      color: $dash-crust;
+    }
+  }
+}
+
+.dash-row {
+  display: grid;
+  gap: 16px;
+  align-items: start;
+  margin-bottom: 20px;
+
+  > .panel {
+    margin-bottom: 0;
+    min-width: 0;
+  }
+
+  &.dash-row-wide-narrow {
+    grid-template-columns: 2fr 1fr;
+  }
+  &.dash-row-halves {
+    grid-template-columns: 1fr 1fr;
+  }
+  &.dash-row-thirds {
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  }
+}
+
+.what-to-bake-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--bake-cols, 3), minmax(0, 1fr));
+  gap: 12px;
+  align-items: start;
+
+  > .what-to-bake-card,
+  > .what-to-bake-pizza {
+    float: none !important;
+    width: auto !important;
+    margin-right: 0 !important;
+    min-width: 0;
+    border: 1px solid $dash-line;
+    border-top: 3px solid $primary;
+    border-radius: 3px;
+    background: #fffdfa;
+    overflow: hidden;
+
+    &.what-to-bake-holiday,
+    &.what-to-bake-pizza {
+      border-top-color: $dash-crust;
+    }
+  }
+
+  .what-to-bake-card-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 10px;
+    border-bottom: 1px solid $dash-line;
+    background: #faf5ec;
+  }
+
+  .what-to-bake-card-title {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    min-width: 0;
+
+    .holiday-tag,
+    .pizza-tag {
+      margin-left: 0;
+    }
+
+    .status_tag.pizza-tag {
+      background: $dash-crust;
+      color: #fff;
+    }
+  }
+
+  .what-to-bake-date {
+    font-size: 1.05em;
+    font-weight: 600;
+    color: $primary;
+    white-space: nowrap;
+  }
+
+  .what-to-bake-holiday .what-to-bake-date,
+  .what-to-bake-pizza .what-to-bake-date {
+    color: $dash-crust;
+  }
+
+  .what-to-bake-pickup-link {
+    font-size: 0.85em;
+    white-space: nowrap;
+  }
+
+  // pizza night: its toppings under the pies
+  table.pizza-toppings {
+    margin-bottom: 0;
+    border-top: 1px solid $dash-line;
+
+    th,
+    td {
+      padding: 4px 10px;
+      font-size: 0.92em;
+    }
+
+    td:last-child,
+    th:last-child {
+      white-space: nowrap;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+  }
+
+  table.breads {
+    margin-bottom: 0;
+
+    th,
+    td {
+      padding: 5px 10px;
+    }
+
+    td:last-child,
+    th:last-child {
+      white-space: nowrap;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+
+    tbody tr:last-child td {
+      border-top: 1px solid $dash-line;
+      background: #faf5ec;
+    }
+  }
+}
+
+// Pizza nights: their own section under the bread, marked in Crust
+// (guest-chef / pre-order color).
+.panel.what-to-make-pizza-panel > h3 {
+  color: $dash-crust;
+  border-left: 3px solid $dash-crust;
+}
+
+.dash-chart {
+  position: relative;
+  width: 100%;
+  height: 220px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+// Website traffic (DashboardTraffic): tiles, a daily chart, then top lists
+// with a Wheat share bar behind each label.
+.traffic-heading {
+  margin: 16px 0 6px;
+  font-size: 0.8em;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: $dash-ink-soft;
+}
+
+.traffic-tops {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 4px 24px;
+}
+
+.traffic-top {
+  min-width: 0;
+}
+
+table.traffic-table {
+  width: 100%;
+  margin-bottom: 0;
+  table-layout: fixed;
+
+  td {
+    padding: 4px 0;
+    border-bottom: 1px solid $dash-line;
+    font-size: 0.92em;
+    background: none;
+  }
+
+  .traffic-label {
+    position: relative;
+    overflow: hidden;
+  }
+
+  .traffic-bar {
+    position: absolute;
+    top: 3px;
+    bottom: 3px;
+    left: 0;
+    background: $wheat;
+    border-radius: 2px;
+  }
+
+  .traffic-text {
+    position: relative;
+    display: block;
+    padding-left: 6px;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .traffic-count,
+  .traffic-share {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .traffic-count {
+    width: 56px;
+    color: $primary;
+  }
+  .traffic-share {
+    width: 44px;
+    color: $dash-ink-soft;
+  }
+}
+
+@media (max-width: 1100px) {
+  .what-to-bake-grid {
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  }
+}
+
+@media (max-width: 800px) {
+  .what-to-bake-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .dash-row.dash-row-wide-narrow,
+  .dash-row.dash-row-halves {
+    grid-template-columns: 1fr;
+  }
+
+  // ActiveAdmin lays columns out with inline widths; stack them on a phone
+  body.admin_dashboard .columns > .column {
+    float: none;
+    width: 100% !important;
+    margin-right: 0 !important;
+  }
+}
+

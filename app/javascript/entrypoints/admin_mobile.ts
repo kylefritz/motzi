@@ -1,0 +1,71 @@
+// Responsive shell for /admin: plain DOM, no dependencies. Loaded on every
+// ActiveAdmin page by config/initializers/active_admin_mobile.rb. Everything
+// here only adds classes, labels and buttons (and wraps the header's tabs in
+// a <nav>); the look (and the 768px breakpoint) is in
+// app/assets/stylesheets/admin/_mobile.scss.
+import { filtersActive, isDeleteLink, stampTables } from "../lib/adminMobile";
+import { setupNavDrawer, setupNestedMenus } from "../lib/adminNavDrawer";
+
+function button(label: string, className: string): HTMLButtonElement {
+  const el = document.createElement("button");
+  el.type = "button";
+  el.className = className;
+  el.textContent = label;
+  el.setAttribute("aria-expanded", "false");
+  return el;
+}
+
+// The phone top bar: site title, section name and a "Menu" button that opens
+// the tabs as a drawer (lib/adminNavDrawer.ts).
+function addNavDrawer() {
+  const header = document.getElementById("header");
+  if (!header) return;
+  setupNavDrawer(header);
+  setupNestedMenus(header);
+}
+
+// Sidebar sections (Filters) collapse behind a button on a phone.
+function addSidebarToggles() {
+  const on = filtersActive(window.location.search);
+  document
+    .querySelectorAll<HTMLElement>("#sidebar .sidebar_section")
+    .forEach((section) => {
+      if (section.querySelector(":scope > .am-sidebar-toggle")) return;
+      const title = (
+        section.querySelector(":scope > h3")?.textContent || "More"
+      ).trim();
+      const isFilters = section.id === "filters_sidebar_section";
+      const toggle = button(
+        isFilters && on ? `${title} · on` : title,
+        "am-sidebar-toggle"
+      );
+      toggle.addEventListener("click", () => {
+        const open = section.classList.toggle("am-open");
+        toggle.setAttribute("aria-expanded", String(open));
+      });
+      section.prepend(toggle);
+    });
+}
+
+// Delete is never the loud button: mark it so CSS can quiet it and move it
+// away from Edit.
+function markDeleteActions() {
+  document
+    .querySelectorAll<HTMLElement>("#title_bar .action_item")
+    .forEach((item) => {
+      const link = item.querySelector("a");
+      if (link && isDeleteLink(link)) item.classList.add("am-danger-item");
+    });
+}
+
+function init() {
+  addNavDrawer();
+  addSidebarToggles();
+  markDeleteActions();
+  stampTables(document);
+  document.body.classList.add("am-js");
+}
+
+if (document.readyState === "loading")
+  document.addEventListener("DOMContentLoaded", init);
+else init();

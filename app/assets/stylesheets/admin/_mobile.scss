@@ -1,0 +1,1177 @@
+// ─── The phone shell (768px and under) ───
+// ActiveAdmin's layout is tables and floats sized for a desktop. This turns
+// it into one column: a slim sticky bar whose "Menu" button opens the tabs as
+// a drawer, filters behind a toggle above the content, index tables as cards,
+// 16px text and 44px controls. The buttons, data-labels and am-* classes come from
+// app/javascript/entrypoints/admin_mobile.ts; rules that hide something are
+// keyed on body.am-js so a page without the script stays usable.
+//
+// Screen only: the pickup list is printed, and print keeps the desktop table.
+
+@mixin am-phone-button {
+  display: inline-block;
+  box-sizing: border-box;
+  min-height: $tap;
+  padding: 12px 16px;
+  border: 1px solid $purple;
+  border-radius: $radius;
+  background: $card;
+  font-family: $accent-font;
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 18px;
+  letter-spacing: 0.05rem;
+  text-transform: uppercase;
+  text-decoration: none;
+  text-align: center;
+  color: $purple;
+}
+
+// Collapsed without display:none, so that an animation can undo it: when
+// admin_mobile.ts hasn't marked the page (body.am-js) after a few seconds,
+// the tabs and filters open by themselves instead of staying out of reach.
+@mixin am-collapsed {
+  max-height: 0;
+  padding-top: 0;
+  padding-bottom: 0;
+  overflow: hidden;
+  visibility: hidden;
+
+  body:not(.am-js) & {
+    animation: am-reveal 0s linear 4s forwards;
+  }
+}
+
+@keyframes am-reveal {
+  to {
+    max-height: none;
+    overflow: visible;
+    visibility: visible;
+  }
+}
+
+@media screen and (max-width: $phone) {
+  body {
+    font-size: 16px;
+  }
+
+  #wrapper,
+  .index #wrapper,
+  body.admin_dashboard #wrapper {
+    display: block;
+  }
+
+  // dev only: keep the rack-mini-profiler badge off the site title
+  .profiler-results {
+    top: auto !important;
+    bottom: 0;
+  }
+
+  // ─── Header: one slim bar (site title, section, Menu); tabs in a drawer ───
+  #header {
+    position: sticky;
+    top: 0;
+    z-index: 1000;
+    gap: 0;
+    padding: 0 12px;
+
+    h1 {
+      flex: 0 0 auto;
+      margin: 0;
+
+      a {
+        display: block;
+      }
+    }
+
+    // the section the page belongs to ("Users"), beside the site title
+    .am-section {
+      display: block;
+      flex: 1 1 0;
+      min-width: 0;
+      margin-left: 12px;
+      padding-left: 12px;
+      border-left: 1px solid rgba(#fff, 0.32);
+      overflow: hidden;
+      font-size: 15px;
+      font-weight: 500;
+      line-height: 20px;
+      color: rgba(#fff, 0.86);
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .am-nav-toggle {
+      display: inline-block;
+      flex: 0 0 auto;
+      min-width: 76px;
+      min-height: $tap;
+      margin: 4px 0 4px auto;
+      padding: 0 14px;
+      border: 1px solid rgba(#fff, 0.6);
+      border-radius: $radius;
+      background: transparent;
+      font-family: $accent-font;
+      font-size: 15px;
+      line-height: 1;
+      letter-spacing: 0.05rem;
+      text-transform: uppercase;
+      color: #fff;
+
+      &:focus-visible {
+        outline-color: $cream;
+      }
+    }
+
+    &.am-nav-open .am-nav-toggle {
+      border-color: #fff;
+      background: #fff;
+      color: $purple;
+    }
+
+    // The drawer hangs under the bar, full width, and scrolls by itself.
+    .am-drawer {
+      display: block;
+      position: absolute;
+      top: 100%;
+      left: 0;
+      right: 0;
+      z-index: 1;
+      box-sizing: border-box;
+      max-height: calc(100vh - 53px);
+      max-height: calc(100dvh - 53px);
+      padding-bottom: env(safe-area-inset-bottom);
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      -webkit-overflow-scrolling: touch;
+      border-top: 1px solid rgba(#fff, 0.16);
+      background: $purple;
+      box-shadow: 0 10px 24px rgba($ink, 0.28);
+    }
+
+    // What shows of the page under a short drawer: a tap there closes it.
+    .am-backdrop {
+      display: block;
+      position: absolute;
+      top: 100%;
+      left: 0;
+      right: 0;
+      height: 100vh;
+      background: rgba($ink, 0.5);
+    }
+
+    &:not(.am-nav-open) {
+      .am-drawer,
+      .am-backdrop {
+        display: none;
+      }
+    }
+
+    ul.tabs,
+    #tabs,
+    #utility_nav {
+      display: block;
+      flex: 0 0 100%;
+      width: 100%;
+    }
+
+    // Every link is a full-width row, 44px or taller.
+    ul.tabs > li {
+      display: block;
+
+      + li {
+        border-top: 1px solid rgba(#fff, 0.1);
+      }
+
+      > a,
+      > ul li a,
+      > ul li a:link,
+      > ul li a:visited {
+        display: flex;
+        align-items: center;
+        box-sizing: border-box;
+        min-height: $tap;
+        padding: 10px 12px;
+        background: none;
+        font-size: 16px;
+        font-weight: 500;
+        line-height: 24px;
+        color: rgba(#fff, 0.92);
+        white-space: normal;
+        outline-offset: -3px;
+      }
+
+      &:hover > a,
+      &.open > a,
+      &.current > a {
+        box-shadow: none;
+        color: rgba(#fff, 0.92);
+      }
+
+      // The page you're on: a Wheat bar, a lighter row and bold Wheat text
+      &.current:not(.has_nested) > a,
+      > ul li.current a {
+        background: rgba(#fff, 0.1);
+        box-shadow: inset 4px 0 0 $wheat;
+        font-weight: 700;
+        color: $wheat;
+      }
+
+      // Credits / Advanced: a row that shows or hides its pages
+      &.has_nested > a,
+      &.has_nested.current > a,
+      &.has_nested:hover > a {
+        justify-content: space-between;
+        gap: 12px;
+        padding: 10px 12px;
+        background: none;
+      }
+
+      > ul {
+        display: block;
+        position: static;
+        float: none;
+        width: auto;
+        min-width: 0;
+        max-width: none;
+        margin: 0;
+        padding: 0 0 6px;
+        border: 0;
+        border-radius: 0;
+        background: transparent;
+        box-shadow: none;
+
+        li a,
+        li a:link,
+        li a:visited {
+          padding-left: 28px;
+        }
+
+        li a:hover {
+          background: none;
+        }
+      }
+    }
+
+    // Account and the way out sit apart at the bottom of the drawer
+    #utility_nav {
+      padding: 0;
+      border-top: 1px solid rgba(#fff, 0.16);
+      background: rgba(#000, 0.22);
+      font-size: 16px;
+      text-align: left;
+
+      li > a,
+      li > a:link,
+      li > a:visited {
+        padding: 10px 12px;
+        color: rgba(#fff, 0.92);
+      }
+
+      #current_user > a::before {
+        content: "Signed in as";
+        margin-right: 6px;
+        font-weight: 400;
+        color: rgba(#fff, 0.7);
+      }
+    }
+  }
+
+  // With the script: "Show" / "Hide" on each group, folded groups hidden.
+  body.am-js #header ul.tabs > li.has_nested {
+    > a::after {
+      content: "Show";
+      flex: 0 0 auto;
+      font-size: 12px;
+      font-weight: 600;
+      line-height: 16px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: rgba(#fff, 0.7);
+    }
+
+    &.am-expanded > a::after {
+      content: "Hide";
+    }
+
+    &:not(.am-expanded) > ul {
+      display: none;
+    }
+  }
+
+  // The page behind an open drawer stays put.
+  html.am-nav-locked,
+  html.am-nav-locked body {
+    overflow: hidden;
+  }
+
+  // Until the script has built the drawer the tabs are closed (no flash of
+  // the whole list). If it never arrives, am-reveal opens them inside the
+  // header, which then scrolls by itself.
+  body:not(.am-js) #header {
+    max-height: 100vh;
+    max-height: 100dvh;
+    overflow-y: auto;
+
+    > #tabs,
+    > #utility_nav {
+      max-height: 0;
+      padding-top: 0;
+      padding-bottom: 0;
+      overflow: hidden;
+      visibility: hidden;
+      animation: am-reveal 0s linear 4s forwards;
+    }
+  }
+
+  // ─── Title bar: breadcrumb, title, then the actions on their own row ───
+  #title_bar {
+    display: block;
+    padding: 14px 12px 2px;
+
+    h2 {
+      font-size: 1.4rem;
+      overflow-wrap: anywhere;
+    }
+
+    .breadcrumb {
+      display: block;
+      margin-bottom: 0;
+      line-height: 1.4;
+
+      a {
+        display: inline-block;
+        min-width: 32px;
+        padding: 8px 0;
+      }
+
+      // no slash left dangling after the last crumb
+      .breadcrumb_sep:last-child {
+        display: none;
+      }
+
+      // "Admin" alone says nothing the bar above doesn't
+      &:not(:has(a ~ a)) {
+        display: none;
+      }
+    }
+
+    #titlebar_right {
+      margin-top: 10px;
+      text-align: left;
+    }
+
+    .action_items {
+      justify-content: flex-start;
+
+      span.action_item > a,
+      span.action_item > .dropdown_menu > a {
+        min-height: $tap;
+        padding: 12px 16px;
+        font-size: 15px;
+      }
+
+      // three or more: the buttons share each row edge to edge
+      &:has(> .action_item:nth-child(3)) > span.action_item {
+        flex: 1 1 auto;
+
+        > a {
+          display: block;
+          text-align: center;
+        }
+      }
+    }
+
+    .action_item.am-danger-item {
+      margin-left: 0;
+    }
+  }
+
+  body.logged_in .flash {
+    padding: 12px;
+  }
+
+  // ─── Content: one column, sidebar (filters) above it ───
+  #active_admin_content {
+    display: flex;
+    flex-direction: column;
+    padding: 12px;
+
+    #main_content_wrapper {
+      float: none;
+      width: auto;
+      min-width: 0;
+
+      #main_content {
+        margin: 0;
+      }
+    }
+
+    #sidebar {
+      order: -1;
+      float: none;
+      width: auto;
+      margin: 0 0 4px;
+    }
+  }
+
+  .section,
+  .panel,
+  .sidebar_section {
+    margin-bottom: 12px;
+
+    > h3 {
+      padding: 12px 12px 10px;
+    }
+
+    > div {
+      padding: 10px 12px 12px;
+    }
+  }
+
+  // Anything still too wide scrolls inside its card, not the page
+  .panel_contents,
+  .tab-content > div,
+  .index_as_table {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  #sidebar .sidebar_section {
+    margin-bottom: 8px;
+
+    // collapsed from the first paint, like the header tabs
+    &:not(.am-open) > .panel_contents {
+      @include am-collapsed;
+    }
+
+    > .am-sidebar-toggle {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      min-height: $tap;
+      padding: 0 12px;
+      border: 0;
+      border-radius: $radius-card;
+      background: transparent;
+      font-family: $font-family;
+      font-size: 13px;
+      font-weight: 600;
+      line-height: 16px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      text-align: left;
+      color: $purple;
+
+      &::after {
+        content: "Show";
+        font-weight: 500;
+        letter-spacing: 0.04em;
+        color: $ink-soft;
+      }
+
+      &[aria-expanded="true"]::after {
+        content: "Hide";
+      }
+    }
+
+    &.am-open > .am-sidebar-toggle {
+      border-bottom: 1px solid $line;
+      border-radius: $radius-card $radius-card 0 0;
+    }
+  }
+
+  // the toggle carries the section's title
+  body.am-js #sidebar .sidebar_section > h3 {
+    display: none;
+  }
+
+  body:not(.am-js) #sidebar .sidebar_section > h3 {
+    min-height: $tap;
+    padding-top: 14px;
+    border-bottom: 0;
+  }
+
+  // ─── Columns stack ───
+  .columns {
+    display: flex;
+    flex-direction: column;
+
+    > .column {
+      float: none !important;
+      width: 100% !important;
+      max-width: none !important;
+      min-width: 0;
+      margin: 0 0 12px !important;
+      flex: 0 0 auto !important;
+    }
+
+    > .column:last-of-type {
+      margin-bottom: 0 !important;
+    }
+
+    > div[style*="clear"] {
+      display: none;
+    }
+  }
+
+  // The bake list is what the phone is opened for: it goes first.
+  // (Without :has() the columns simply keep their order.)
+  body.admin_dashboard .columns > .column:has(#what-to-bake) {
+    order: -1;
+    margin-bottom: 12px !important;
+  }
+
+  // ─── Tables as cards (table.am-cards, stamped by admin_mobile.ts) ───
+  table.am-cards {
+    display: block;
+    width: 100%;
+    margin-bottom: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    overflow: visible;
+
+    > thead {
+      display: none;
+    }
+
+    > tbody {
+      display: block;
+    }
+
+    > tbody > tr {
+      display: block;
+      margin: 0 0 10px;
+      padding: 12px;
+      border: 1px solid $line;
+      border-radius: $radius-card;
+      background: $card;
+    }
+
+    // label on the left, value on the right; long values wrap under it
+    > tbody > tr > td {
+      display: flow-root;
+      max-width: none;
+      padding: 5px 0;
+      border: 0;
+      background: none !important;
+      text-align: right;
+      overflow-wrap: anywhere;
+
+      &::before {
+        content: attr(data-label);
+        float: left;
+        max-width: 46%;
+        margin-right: 12px;
+        padding-top: 4px;
+        font-size: 11px;
+        font-weight: 600;
+        line-height: 16px;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        text-align: left;
+        color: $ink-soft;
+      }
+
+      p,
+      ul,
+      ol {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+
+      // (some lists set their bullets inline)
+      li {
+        display: block;
+      }
+
+      // a table inside a value keeps its shape, under the label
+      table {
+        clear: both;
+        width: 100%;
+        margin: 4px 0 0;
+        text-align: left;
+      }
+
+      a {
+        display: inline-block;
+        min-width: 32px;
+        padding: 6px 0;
+      }
+
+      &.am-empty {
+        display: none;
+      }
+
+      // the first real cell is the card's title
+      &.am-title {
+        padding-bottom: 6px;
+        font-size: 17px;
+        font-weight: 600;
+        text-align: left;
+
+        &::before {
+          display: none;
+        }
+
+        > * {
+          margin-top: 0;
+          margin-bottom: 0;
+        }
+
+        > br {
+          display: none;
+        }
+
+        .status_tag {
+          margin: 4px 4px 0 0 !important;
+        }
+      }
+
+      &.col-selectable,
+      &.col-id {
+        display: inline-block;
+        margin-right: 10px;
+        padding: 0;
+        font-size: 12px;
+        text-align: left;
+        vertical-align: middle;
+        color: $ink-soft;
+
+        &::before {
+          display: none;
+        }
+      }
+
+      &.col-id a {
+        padding: 10px 0;
+      }
+
+      &.col-id a::before {
+        content: "#";
+      }
+
+      &.col-actions {
+        padding-top: 10px;
+        text-align: left;
+
+        &::before {
+          display: none;
+        }
+
+        .table_actions {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 8px;
+        }
+
+        a.member_link {
+          @include am-phone-button;
+          flex: 1 1 auto;
+          margin: 0;
+
+          &.delete_link,
+          &[data-method="delete"] {
+            flex: 0 0 auto;
+            border-color: rgba($danger, 0.45);
+            background: transparent;
+            color: $danger;
+          }
+        }
+      }
+    }
+  }
+
+  // Inside a panel the panel is the card: rows are split by hairlines
+  .panel_contents table.am-cards > tbody > tr,
+  .tab-content table.am-cards > tbody > tr {
+    margin: 0;
+    padding: 10px 0;
+    border: 0;
+    border-bottom: 1px solid $line;
+    border-radius: 0;
+
+    &:last-child {
+      border-bottom: 0;
+    }
+  }
+
+  // Short tables (three columns or fewer) stay tables
+  table.am-plain {
+    width: 100%;
+
+    th,
+    td {
+      padding-left: 8px;
+      padding-right: 8px;
+      overflow-wrap: anywhere;
+    }
+
+    td a {
+      display: inline-block;
+      min-width: 32px;
+      padding: 6px 0;
+    }
+  }
+
+  // Show pages: label above value, the value gets the full width.
+  // Child selectors only: a table inside a value keeps its own layout.
+  .attributes_table {
+    overflow: visible;
+
+    > table,
+    > table > tbody,
+    > table > tbody > tr,
+    > table > tbody > tr > th,
+    > table > tbody > tr > td {
+      display: block;
+      width: auto;
+    }
+
+    > table > tbody > tr {
+      border-bottom: 1px solid $line;
+
+      &:last-child {
+        border-bottom: 0;
+      }
+    }
+
+    > table > tbody > tr > th {
+      padding: 10px 0 0;
+      border: 0;
+    }
+
+    > table > tbody > tr > td {
+      padding: 2px 0 10px;
+      border: 0;
+      overflow-wrap: anywhere;
+    }
+  }
+
+  // ─── Scopes: one scrolling strip of 44px segments ───
+  .table_tools {
+    display: block;
+
+    > * + * {
+      margin-top: 8px;
+    }
+  }
+
+  .scopes {
+    margin: 0 -12px;
+    padding: 0 12px 2px;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+
+    &::-webkit-scrollbar {
+      display: none;
+    }
+  }
+
+  .table_tools_segmented_control {
+    flex-wrap: nowrap;
+    width: max-content;
+  }
+
+  a.table_tools_button,
+  .table_tools .dropdown_menu_button,
+  .ui-tabs-nav li a,
+  .tabs > .nav-tabs li a {
+    min-height: $tap;
+    padding: 12px 14px;
+    font-size: 15px;
+  }
+
+  .table_tools .dropdown_menu {
+    float: none;
+    display: block;
+  }
+
+  .table_tools .dropdown_menu_button {
+    display: inline-block;
+    padding-right: 28px !important;
+  }
+
+  .ui-tabs-nav,
+  .tabs > .nav-tabs {
+    flex-wrap: nowrap;
+
+    li {
+      flex: 1 1 0;
+    }
+
+    li a {
+      text-align: center;
+    }
+  }
+
+  .tab-content {
+    padding: 4px 12px 12px;
+  }
+
+  // ─── Forms: label above a full-width 44px input ───
+  form fieldset ol > li {
+    padding: 10px 12px;
+
+    label {
+      float: none;
+      width: 100%;
+      margin-bottom: 6px;
+    }
+
+    p.inline-hints,
+    p.inline-errors,
+    ul.errors {
+      margin-left: 0;
+    }
+
+    &.boolean label {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-height: $tap;
+      margin-bottom: 0;
+      padding-left: 0;
+      padding-right: 0;
+    }
+
+    fieldset:not(.inputs) ol {
+      float: none;
+      width: 100%;
+      padding: 0;
+    }
+
+    &.check_boxes fieldset ol li label,
+    &.radio fieldset ol li label {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-height: $tap;
+      margin-bottom: 0;
+    }
+  }
+
+  form fieldset legend span {
+    padding: 12px 12px 10px;
+  }
+
+  // 16px stops iOS zooming the page when a field gets focus
+  form input[type="text"],
+  form input[type="password"],
+  form input[type="email"],
+  form input[type="number"],
+  form input[type="url"],
+  form input[type="tel"],
+  form input[type="date"],
+  form input[type="time"],
+  form input[type="search"],
+  form textarea,
+  form select {
+    width: 100%;
+    min-height: $tap;
+    font-size: 16px;
+  }
+
+  form fieldset > ol > li.date_select fieldset ol li select,
+  form fieldset > ol > li.time_select fieldset ol li select,
+  form fieldset > ol > li.datetime_select fieldset ol li select {
+    width: auto;
+  }
+
+  form input[type="checkbox"],
+  form input[type="radio"],
+  table input[type="checkbox"] {
+    flex: 0 0 22px;
+    width: 22px;
+    height: 22px;
+    margin: 0;
+  }
+
+  form fieldset.actions,
+  form fieldset.buttons {
+    padding: 8px 0 12px;
+
+    > ol {
+      flex-direction: column;
+      align-items: stretch;
+    }
+
+    li,
+    li.cancel a,
+    input[type="submit"],
+    input[type="button"],
+    button {
+      width: 100%;
+    }
+  }
+
+  form input[type="submit"],
+  form input[type="button"],
+  form fieldset.buttons li.cancel a,
+  form fieldset.actions li.cancel a,
+  form.filter_form a.clear_filters_btn,
+  a.button,
+  a.action-danger,
+  a.action-disabled {
+    min-height: $tap;
+    padding: 12px 16px;
+    font-size: 15px;
+  }
+
+  form.filter_form .buttons {
+    input[type="submit"],
+    a.clear_filters_btn {
+      flex: 1 1 0;
+    }
+  }
+
+  // ─── Tap targets: plain text links get some height ───
+  #main_content :is(p, li, h3, h4, div, span, small, .flash) > a:not([class]) {
+    display: inline-block;
+    min-width: 32px;
+    padding: 6px 0;
+  }
+
+  #react-builder a:not([class]) {
+    display: inline;
+    padding: 0;
+  }
+
+  // ─── Pagination and footer links ───
+  #index_footer {
+    text-align: left;
+    font-size: 14px;
+  }
+
+  .pagination,
+  .pagination_information,
+  .pagination_per_page,
+  .download_links {
+    float: none;
+    margin: 0 0 8px;
+  }
+
+  .pagination {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+
+    a,
+    span.page.current {
+      min-width: $tap;
+      min-height: $tap;
+      margin: 0;
+      padding: 12px 10px;
+      font-size: 15px;
+    }
+  }
+
+  .download_links a {
+    display: inline-block;
+    min-width: 32px;
+    padding: 8px 6px;
+  }
+
+  #footer {
+    padding: 16px 12px;
+  }
+
+  .comments {
+    .active_admin_comment .active_admin_comment_meta {
+      float: none;
+      width: auto;
+    }
+
+    .active_admin_comment .active_admin_comment_body,
+    form.active_admin_comment {
+      margin-left: 0;
+    }
+  }
+
+  // ─── Dashboard ───
+  .dash-tiles {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .dash-tile {
+    min-width: 0;
+  }
+
+  .what-to-bake-grid {
+    grid-template-columns: 1fr;
+
+    .what-to-bake-card-header {
+      flex-wrap: wrap;
+      padding: 10px 12px 12px;
+    }
+
+    .what-to-bake-date {
+      font-size: 18px;
+    }
+
+    .what-to-bake-pickup-link,
+    .what-to-bake-pickup-link:link,
+    .what-to-bake-pickup-link:visited {
+      @include am-phone-button;
+      flex: 0 0 100%;
+    }
+
+    table.breads,
+    table.pizza-toppings {
+      th,
+      td {
+        padding: 9px 12px;
+        font-size: 16px;
+      }
+
+      th {
+        font-size: 12px;
+      }
+
+      // how many to bake: the number you read across the kitchen
+      td:last-child {
+        font-family: $accent-font;
+        font-size: 19px;
+        line-height: 23px;
+        color: $purple;
+      }
+    }
+  }
+
+  .dash-row.dash-row-thirds {
+    grid-template-columns: 1fr;
+  }
+
+  // ─── Pickup day: a list you can read in the kitchen ───
+  body.admin_pickup_days.show {
+    #pickup-list.am-cards > tbody > tr {
+      padding: 12px 0;
+    }
+
+    #pickup-list.am-cards > tbody > tr > td {
+      &.col-last_name,
+      &.col-first_name {
+        display: inline;
+        padding: 0;
+        font-size: 17px;
+        font-weight: 600;
+        line-height: 1.3;
+
+        &::before {
+          display: none;
+        }
+      }
+
+      // "Last, First" on one line
+      &.col-last_name:not(.am-empty)::after {
+        content: ", ";
+      }
+
+      &.col-first_name.am-empty,
+      &.col-last_name.am-empty {
+        display: none;
+      }
+
+      &.col-items {
+        display: block;
+        padding: 4px 0 0;
+        font-size: 16px;
+        text-align: left;
+
+        &::before {
+          display: none;
+        }
+      }
+
+      // the signature box is for the printed sheet
+      &.col-sign {
+        display: none;
+      }
+    }
+
+    #by-item .columns .column {
+      padding: 0;
+
+      h3 {
+        font-size: 18px;
+        font-weight: 600;
+      }
+
+      ol {
+        margin-bottom: 4px;
+      }
+
+      li {
+        min-height: 28px;
+      }
+    }
+  }
+
+  // ─── Activity feed: opened rarely on a phone; it only has to hold together ───
+  body.admin_activity_feed {
+    font-size: 14px;
+
+    .activity-feed-header,
+    .activity-controls {
+      flex-wrap: wrap;
+    }
+
+    .activity-toolbar {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 10px;
+    }
+
+    .activity-feed-nav {
+      flex: 0 0 auto;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .activity-feed-nav a,
+    .activity-feed-nav span {
+      flex: 0 0 auto;
+      padding: 12px;
+    }
+
+    .activity-controls {
+      flex: 0 1 auto;
+      gap: 8px 12px;
+      min-width: 0;
+
+      .export-links a {
+        display: inline-block;
+        padding: 12px 0;
+      }
+
+      .model-pills .model-pill {
+        padding: 12px;
+        font-size: 14px;
+      }
+    }
+
+    // the model picker, then the button on its own row
+    .analyze-area {
+      flex: 0 0 100%;
+      flex-wrap: wrap;
+      gap: 8px;
+
+      form,
+      button {
+        width: 100%;
+      }
+    }
+
+    .daily-stats-row {
+      grid-template-columns: 1fr;
+
+      > .panel {
+        min-width: 0;
+      }
+    }
+  }
+}
