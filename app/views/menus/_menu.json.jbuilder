@@ -2,6 +2,8 @@ json.extract! menu, :id, :name, :menu_note, :subscriber_note
 json.is_current menu.current?
 json.ordering_deadline_text ordering_deadline_text(menu)
 json.enable_pay_what_you_can Setting.shop.pay_what_you_can
+# the note above the price, editable in Admin → Marketing Site (MarketingCopy)
+json.pay_what_you_can_html MarketingCopy.html(:pay_what_you_can)
 
 json.pickup_days menu.pickup_days do |pickup_day|
   json.extract! pickup_day, :id, :pickup_at, :order_deadline_at
