@@ -556,18 +556,135 @@ details.ap-item > summary {
   .ap-search-form {
     flex: none;
   }
-  // Member search on a phone: who they are and their balance; the rest is
-  // one tap away on the member's page
+  // Member search on a phone: compact cards with no "LABEL value" rows.
+  //   Name  admin                  CREDITS
+  //   email (small, soft)               14
+  //   Ordered 3 days ago     ORDER FOR  EDIT
+  // Phone, email switches and the checkbox are on the member's page.
   body.admin_users.index table.index_table {
     .col-selectable,
     .col-phone,
-    .col-emails,
-    .col-last_order,
-    .col-actions {
+    .col-emails {
       display: none;
     }
     .col-email {
       overflow-wrap: anywhere;
+    }
+  }
+  body.admin_users.index table.index_table.am-cards > tbody > tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "name credits"
+      "email credits"
+      "last actions";
+    column-gap: 12px;
+    margin-bottom: 8px;
+    padding: 10px 12px 0;
+
+    > td {
+      padding: 0;
+      text-align: left;
+
+      &::before {
+        display: none;
+      }
+    }
+    > td.col-name {
+      grid-area: name;
+      padding: 0;
+      font-size: 17px;
+      line-height: 22px;
+
+      a.ap-name {
+        padding: 2px 0;
+      }
+      .status_tag {
+        margin: 0 0 0 6px !important;
+        vertical-align: 2px;
+      }
+    }
+    > td.col-email {
+      grid-area: email;
+      font-size: 13px;
+      line-height: 18px;
+      color: $soft;
+
+      a {
+        padding: 0;
+        color: $soft;
+        text-decoration: none;
+      }
+      small {
+        display: block;
+      }
+    }
+    // The balance, like the facts on the member's page: a small label over
+    // the number (a bare "0" would say nothing)
+    > td.col-credits {
+      grid-area: credits;
+      align-self: start;
+      @include stamp(22px);
+      line-height: 1.1;
+      text-align: right;
+      color: $purple;
+
+      &::before {
+        display: block;
+        float: none;
+        max-width: none;
+        margin: 0;
+        padding: 0;
+        font-family: inherit;
+        font-size: 10px;
+        line-height: 14px;
+        letter-spacing: 0.06em;
+        text-align: right;
+        color: $soft;
+      }
+      // most members have none: keep the zero quiet
+      .ap-zero {
+        color: $soft;
+      }
+    }
+    > td.col-last_order {
+      grid-area: last;
+      align-self: center;
+      font-size: 13px;
+      color: $soft;
+
+      &::before {
+        content: "Ordered ";
+        display: inline;
+        float: none;
+        margin: 0;
+        padding: 0;
+        font-size: inherit;
+        font-weight: inherit;
+        letter-spacing: 0;
+        text-transform: none;
+      }
+    }
+    > td.col-actions {
+      grid-area: actions;
+      padding: 0;
+
+      .table_actions {
+        flex-wrap: nowrap;
+        gap: 18px;
+        justify-content: flex-end;
+      }
+      // Quiet links with a full-height tap area, not two big buttons
+      a.member_link {
+        flex: 0 0 auto;
+        min-height: 40px;
+        padding: 11px 0 9px;
+        border: 0;
+        background: none;
+        @include stamp(14px);
+        line-height: 20px;
+        color: $purple;
+      }
     }
   }
   .ap-quick-links {

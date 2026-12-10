@@ -42,6 +42,21 @@ entries:
     landed_by: [ kylefritz ]
 
   - date: 2026-12-10
+    title: Member list on a phone
+    body: >-
+      Users on a phone is now a tight list of cards: the name, the email under it, the credit
+      balance on the right, and when they last ordered, with Order for and Edit on the same line.
+      About twice as many members fit on the screen.
+    audience: admins
+    href: /admin/users
+    highlight: member-cards
+    prs: [ 563 ]
+    landed_by: [ kylefritz ]
+    screenshots:
+      - file: phone.webp
+        alt: "Users on a phone: each member is a small card with name, email, credits and last order"
+
+  - date: 2026-12-10
     title: "Pizza tab: your name off the copy, and card only for now"
     body: >-
       The oven box on the Pizza tab now says "We bake two pies every ten minutes..." and the order
@@ -133,7 +148,7 @@ entries:
     landed_by: [ kylefritz ]
     screenshots:
       - file: closed-days.webp
-        alt: "The menu on a phone: Thurs crossed out in the Pickup filter and on each item's buttons, Fri and Sat open"
+        alt: "The menu on a phone: Thu crossed out in the Pickup filter and on each item's buttons, Fri and Sat open"
 
   - date: 2026-12-10
     title: Edit the pay what you can note at checkout
@@ -183,7 +198,7 @@ entries:
     body: >-
       When a menu's pickup days fall in two different weeks, like the holiday menu, every day shows
       its date: Thu 12/17, Wed 12/23. The day filter, the item buttons and the cart all show it. A
-      usual Thursday to Saturday week is unchanged.
+      usual Thuday to Saturday week is unchanged.
     audience: admins
     href: /menu
     highlight: pickup-day-filter
@@ -223,7 +238,7 @@ entries:
     landed_by: [ kylefritz ]
     screenshots:
       - file: items-editor.webp
-        alt: "An order's Items list on a phone: Herby Focaccia moved to Thursday and marked changed, with Save changes below"
+        alt: "An order's Items list on a phone: Herby Focaccia moved to Thuday and marked changed, with Save changes below"
 
   - date: 2026-12-10
     title: Edit the words on the marketing site
@@ -263,7 +278,7 @@ entries:
     landed_by: [ kylefritz ]
     screenshots:
       - file: day-filter.webp
-        alt: "The menu's Pickup filter with Thurs crossed out and Fri and Sat open"
+        alt: "The menu's Pickup filter with Thu crossed out and Fri and Sat open"
 
   - date: 2026-12-10
     title: Move a pizza order to any pickup time
@@ -297,7 +312,7 @@ entries:
     title: Filter the menu to one pickup day
     body: >-
       When a menu's items span more than one pickup day, a Pickup row sits above them: All days,
-      Thurs, Fri, Sat. Pick a day to see only what's available then, with just that day's button
+      Thu, Fri, Sat. Pick a day to see only what's available then, with just that day's button
       on each item.
     audience: members
     href: /menu

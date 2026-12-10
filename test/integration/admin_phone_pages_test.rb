@@ -138,6 +138,20 @@ class AdminPhonePagesTest < ActionDispatch::IntegrationTest
     assert_select "#index_table_users a", text: "Delete", count: 0
   end
 
+  # The phone card (admin_pages.scss) shows a zero balance quietly.
+  test "users index marks a zero credit balance" do
+    get "/admin/users"
+    assert_response :success
+
+    rows = css_select("#index_table_users tbody tr")
+    balances = rows.map { |tr| tr.at_css("td.col-credits span") }
+    assert balances.all?, "every credits cell wraps its number in a span"
+    zero, nonzero = balances.partition { |span| span.text.strip.to_i.zero? }
+    assert zero.any? && nonzero.any?, "fixtures have both"
+    assert zero.all? { |span| span["class"].to_s.include?("ap-zero") }
+    assert nonzero.none? { |span| span["class"].to_s.include?("ap-zero") }
+  end
+
   test "search finds several members by an email fragment and says how many" do
     get "/admin/users", params: { search: "example.com" }
     assert_response :success
