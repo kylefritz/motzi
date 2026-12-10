@@ -7,8 +7,17 @@ import {
   valuesForNewDay,
   valuesFromDay,
 } from "builder/lib/shopTime";
-import { reorderChanges, sortMenuItems } from "builder/lib/summary";
-import type { AdminMenuItem } from "../../../app/javascript/types/api";
+import {
+  hasLimit,
+  itemSummary,
+  limitStamps,
+  reorderChanges,
+  sortMenuItems,
+} from "builder/lib/summary";
+import type {
+  AdminMenuItem,
+  AdminPickupDay,
+} from "../../../app/javascript/types/api";
 
 // The server sends shop (Eastern) times with their offset and reads the
 // zone-less times the builder sends back as Eastern. The form must show and
@@ -142,4 +151,64 @@ test("moving an item swaps two numbers, or numbers a menu that isn't numbered", 
   expect(reorderChanges(repeated, 1, -1)).toEqual([
     { menuItemId: 1, sortOrder: 2 },
   ]);
+});
+
+const THU_FRI_SAT = [
+  { id: 1, pickupAt: "2026-12-10T12:00:00.000-05:00" },
+  { id: 2, pickupAt: "2026-12-11T12:00:00.000-05:00" },
+  { id: 3, pickupAt: "2026-12-12T09:00:00.000-05:00" },
+] as AdminPickupDay[];
+
+// an item on the given days, each with its limit (null: none)
+function offered(
+  limits: Record<number, number | null>,
+  more: Partial<AdminMenuItem> = {}
+): AdminMenuItem {
+  return {
+    subscriber: true,
+    marketplace: true,
+    payWhatYouCan: true,
+    limitType: "day",
+    weeklyLimit: null,
+    pickupDays: Object.entries(limits).map(([pickupDayId, limit]) => ({
+      id: 500 + Number(pickupDayId),
+      pickupDayId: Number(pickupDayId),
+      limit,
+    })),
+    ...more,
+  } as AdminMenuItem;
+}
+
+test("most items have no limit, and so no stamp", () => {
+  const plain = offered({ 1: null, 2: null, 3: null });
+  expect(hasLimit(plain)).toBeFalse();
+  expect(limitStamps(plain, THU_FRI_SAT)).toEqual([]);
+  expect(itemSummary(plain, THU_FRI_SAT)).toBe("Thu, Fri, Sat · Everyone");
+});
+
+test("a limit is stamped in the fewest words that say it", () => {
+  const stamps = (item: AdminMenuItem) => limitStamps(item, THU_FRI_SAT);
+  // on one day only: the day is already plain from the row
+  expect(stamps(offered({ 3: 12 }))).toEqual(["Limit 12"]);
+  // the same on every day it's on
+  expect(stamps(offered({ 1: 12, 3: 12 }))).toEqual(["Limit 12 a day"]);
+  // different, or only some days: each day that has one
+  expect(stamps(offered({ 1: 6, 2: null, 3: 12 }))).toEqual([
+    "Thu limit 6",
+    "Sat limit 12",
+  ]);
+  // 0 is sold out
+  expect(stamps(offered({ 1: 0, 3: 0 }))).toEqual(["Sold out"]);
+  expect(stamps(offered({ 1: 0, 3: null }))).toEqual(["Thu sold out"]);
+  // per week: the per-day limits are kept but don't apply
+  const weekly = offered({ 1: 5 }, { limitType: "week", weeklyLimit: 20 });
+  expect(stamps(weekly)).toEqual(["Limit 20 a week"]);
+  expect(hasLimit(offered({ 1: 5 }, { limitType: "week" }))).toBeFalse();
+
+  expect(
+    itemSummary(
+      offered({ 3: 12 }, { subscriber: false, payWhatYouCan: false }),
+      THU_FRI_SAT
+    )
+  ).toBe("Sat only · Marketplace only · fixed price · Limit 12");
 });

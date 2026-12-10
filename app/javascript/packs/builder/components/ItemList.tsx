@@ -5,7 +5,7 @@ import { useApi } from "../Context";
 import type { AdminMenuItem, AdminPickupDay } from "../../../types/api";
 import { dayLabels } from "../lib/shopTime";
 import { itemDayFor, reorderChanges } from "../lib/summary";
-import { theme } from "../theme";
+import { phone, theme } from "../theme";
 import ItemRow from "./ItemRow";
 import { Hint, Toggle } from "./ui";
 
@@ -123,6 +123,20 @@ const FilterLine = styled.div`
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
+  /* on a phone: one line that scrolls sideways, not two rows of chips */
+  ${phone} {
+    flex-wrap: nowrap;
+    margin: 0 -12px;
+    padding: 2px 12px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    &::-webkit-scrollbar {
+      display: none;
+    }
+    & > * {
+      flex: 0 0 auto;
+    }
+  }
 `;
 
 const Rows = styled.div`

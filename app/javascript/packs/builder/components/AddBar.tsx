@@ -6,7 +6,7 @@ import { useApi } from "../Context";
 import type { AdminItem, AdminPickupDay } from "../../../types/api";
 import { dayLabels } from "../lib/shopTime";
 import { priceAndCredits } from "../lib/summary";
-import { phone, theme } from "../theme";
+import { phone, theme, touch } from "../theme";
 import CreateItemForm from "./CreateItemForm";
 import { Button, Card, Hint, Input, SectionLabel, Toggle } from "./ui";
 
@@ -417,6 +417,16 @@ const Result = styled.li<{ $active: boolean }>`
     color: ${theme.ink};
     list-style: none;
     cursor: pointer;
+  }
+  ${touch} {
+    && {
+      min-height: ${theme.tap};
+    }
+  }
+  ${phone} {
+    && {
+      min-height: ${theme.tap};
+    }
   }
 `;
 

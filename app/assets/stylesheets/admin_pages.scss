@@ -122,6 +122,54 @@ body.active_admin .action_items a.ap-action-primary {
   color: #fff;
   text-shadow: none;
 }
+// Hover and press, for each kind. These buttons used to borrow the admin
+// theme's generic "form button" hover, so an outlined one turned solid purple
+// under the mouse and the plain links had no hover at all. Hover is only for a
+// pointer that hovers: a tap would leave it stuck on.
+body.active_admin .ap-btn,
+body.active_admin .ap-tools form.button_to [type="submit"],
+body.active_admin .ap-add-credit input[type="submit"],
+body.active_admin .action_items a.ap-action-primary {
+  transition:
+    background-color 0.12s ease,
+    border-color 0.12s ease,
+    color 0.12s ease;
+
+  &:hover,
+  &:active {
+    background-image: none;
+    box-shadow: none;
+    text-decoration: none;
+    text-shadow: none;
+  }
+}
+@mixin ap-pressable($hover-background, $active-background, $color) {
+  @media (hover: hover) {
+    &:hover {
+      background-color: $hover-background;
+      color: $color;
+    }
+  }
+  // after :hover, so a press wins over it
+  &:active {
+    background-color: $active-background;
+    color: $color;
+  }
+}
+body.active_admin .ap-btn,
+body.active_admin .ap-tools form.button_to [type="submit"] {
+  @include ap-pressable($wheat, #f2d9b2, $purple);
+}
+body.active_admin .ap-btn.ap-btn-primary,
+body.active_admin .action_items a.ap-action-primary {
+  @include ap-pressable(#463a83, #2a2350, #fff);
+}
+body.active_admin .ap-btn.ap-btn-danger {
+  @include ap-pressable(#fbe3dc, #f6cfc4, $red);
+}
+body.active_admin .ap-add-credit input[type="submit"] {
+  @include ap-pressable(#c23f25, #a8361f, #fff);
+}
 body.active_admin .ap-input {
   flex: 1 1 auto;
   box-sizing: border-box;
@@ -353,6 +401,12 @@ details.ap-fold {
       content: "Show";
       color: $soft;
       font-size: 13px;
+    }
+    // it opens: say so under the mouse
+    @media (hover: hover) {
+      &:hover {
+        background-color: #fcf3e3;
+      }
     }
   }
   &[open] > summary {

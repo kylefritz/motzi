@@ -167,8 +167,13 @@ function stubMediaQueryList(media: string): MediaQueryList {
   };
 }
 
-if (!window.matchMedia) {
-  window.matchMedia = stubMediaQueryList;
+// The builder asks one media question, "is this a phone?" (usePhone). A test
+// answers yes with onPhone(); beforeEach puts it back to no.
+function onPhone() {
+  window.matchMedia = (media: string) => ({
+    ...stubMediaQueryList(media),
+    matches: media === "(max-width: 680px)",
+  });
 }
 
 window.history.pushState({}, "", "/admin/menus/42");
@@ -189,6 +194,7 @@ beforeEach(() => {
   alertSpy.mockClear();
   window.confirm = confirmSpy;
   window.alert = alertSpy;
+  window.matchMedia = stubMediaQueryList;
 });
 
 async function renderBuilder() {
@@ -213,7 +219,7 @@ function pickupDayCard(label: string) {
   return within(card);
 }
 
-// An item's row, with its More panel open (pricing, limit type, remove).
+// An item's row, with its More panel open (limit, pricing, remove).
 async function openItem(itemId: number) {
   const row = await screen.findByTestId(`menu-item-card-${itemId}`);
   const card = within(row);
@@ -255,30 +261,100 @@ test("shows the menu's facts, and rows instead of cards", async () => {
   expect(screen.getByText("Wed 1/10 · orders close Tue 10a")).toBeTruthy();
   expect(screen.getByText("Members see: Order by Tuesday")).toBeTruthy();
 
-  // each row edits its days, limits and audience in place, no panel to open
+  // each row edits its days and audience in place, no panel to open
   const sourdough = within(screen.getByTestId("menu-item-card-100"));
   expect(sourdough.getByText("$5.00 · 1 credit")).toBeTruthy();
   expect(isChecked(sourdough, "Subscribers")).toBe(true);
   expect(isChecked(sourdough, "Marketplace")).toBe(true);
   expect(isChecked(sourdough, "Wed")).toBe(true);
   expect(isChecked(sourdough, "Fri")).toBe(false);
-  expect(
-    (sourdough.getByLabelText("Wed limit") as HTMLInputElement).value
-  ).toBe("10");
   const baguette = within(screen.getByTestId("menu-item-card-101"));
   expect(isChecked(baguette, "Subscribers")).toBe(false);
   expect(isChecked(baguette, "Marketplace")).toBe(true);
-  expect(
-    (baguette.getByLabelText("limit per week") as HTMLInputElement).value
-  ).toBe("20");
-  expect(baguette.queryByLabelText("Wed limit")).toBeNull();
   expect(baguette.getByText("12 ordered")).toBeTruthy();
   expect(sourdough.queryByText(/ordered/)).toBeNull();
+
+  // a limit is the exception: a stamp says so when there is one, and no row
+  // carries a limit box
+  expect(sourdough.getByText("Limit 10")).toBeTruthy();
+  expect(baguette.getByText("Limit 20 a week")).toBeTruthy();
+  expect(screen.queryByLabelText(/limit/)).toBeNull();
 
   // the rare settings wait under More
   expect(
     sourdough.queryByRole("checkbox", { name: "Pay what you can" })
   ).toBeNull();
+});
+
+test("an item with no limit and a suggested price has nothing extra on its row", async () => {
+  currentMenu = menuWith((menu) => {
+    menu.menuItems[0].pickupDays[0].limit = null;
+    menu.menuItems[1].payWhatYouCan = false;
+    menu.menuItems[1].weeklyLimit = 0;
+  });
+  await renderBuilder();
+
+  const sourdough = within(screen.getByTestId("menu-item-card-100"));
+  expect(sourdough.queryByText(/limit/i)).toBeNull();
+  expect(sourdough.queryByText("Fixed price")).toBeNull();
+
+  const baguette = within(screen.getByTestId("menu-item-card-101"));
+  expect(baguette.getByText("Sold out")).toBeTruthy();
+  expect(baguette.getByText("Fixed price")).toBeTruthy();
+});
+
+test("Add a limit shows the limit boxes; Remove the limit clears them", async () => {
+  const user = userEvent.setup();
+  currentMenu = menuWith((menu) => {
+    menu.menuItems[0].pickupDays[0].limit = null;
+  });
+  await renderBuilder();
+  const card = await openItem(100);
+
+  // no limit: one line and a way to add one, no boxes
+  expect(card.getByText("No limit")).toBeTruthy();
+  expect(card.queryByLabelText("Wed limit")).toBeNull();
+
+  await user.click(card.getByRole("button", { name: "Add a limit" }));
+  // one box per day the item is on (not Fri), ready to type in
+  const limitInput = card.getByLabelText("Wed limit") as HTMLInputElement;
+  expect(card.queryByLabelText("Fri limit")).toBeNull();
+  expect(document.activeElement).toBe(limitInput);
+  expect(patchMock).not.toHaveBeenCalled();
+
+  await user.type(limitInput, "8{Enter}");
+  await waitFor(() =>
+    expect(patchMock).toHaveBeenCalledWith(
+      "/admin/menu_item_pickup_days/501.json",
+      { limit: 8 }
+    )
+  );
+  expect(card.getByText("Limit 8")).toBeTruthy();
+
+  await user.click(card.getByRole("button", { name: "Remove the limit" }));
+  await waitFor(() =>
+    expect(patchMock).toHaveBeenCalledWith(
+      "/admin/menu_item_pickup_days/501.json",
+      { limit: null }
+    )
+  );
+  expect(card.getByText("No limit")).toBeTruthy();
+  expect(card.queryByText("Limit 8")).toBeNull();
+  expect(card.queryByLabelText("Wed limit")).toBeNull();
+});
+
+test("changing your mind about a limit saves nothing", async () => {
+  const user = userEvent.setup();
+  currentMenu = menuWith((menu) => {
+    menu.menuItems[0].pickupDays[0].limit = null;
+  });
+  await renderBuilder();
+  const card = await openItem(100);
+
+  await user.click(card.getByRole("button", { name: "Add a limit" }));
+  await user.click(card.getByRole("button", { name: "No limit after all" }));
+  expect(card.getByText("No limit")).toBeTruthy();
+  expect(patchMock).not.toHaveBeenCalled();
 });
 
 test("edits menu items", async () => {
@@ -432,18 +508,25 @@ test("switches an item's limit from per day to per week", async () => {
   await renderBuilder();
   const card = await openItem(100);
 
-  expect(
-    (card.getByRole("radio", { name: "Per day" }) as HTMLInputElement).checked
-  ).toBeTrue();
+  expect(card.getByLabelText("Wed limit")).toBeTruthy();
   expect(card.queryByLabelText("limit per week")).toBeNull();
 
-  await user.click(card.getByRole("radio", { name: "Per week" }));
+  await user.click(
+    card.getByRole("button", { name: "One limit for the whole week" })
+  );
   expect(patchMock).toHaveBeenCalledWith("/admin/menu_items/10.json", {
     limitType: "week",
   });
-  // shown at once: the weekly field replaces the per-day ones
+  // shown at once: the weekly field replaces the per-day ones, and stays
+  // open though the week has no limit yet
   expect(card.getByLabelText("limit per week")).toBeTruthy();
   expect(card.queryByLabelText("Wed limit")).toBeNull();
+
+  await user.click(card.getByRole("button", { name: "A limit for each day" }));
+  expect(patchMock).toHaveBeenCalledWith("/admin/menu_items/10.json", {
+    limitType: "day",
+  });
+  expect(card.getByLabelText("Wed limit")).toBeTruthy();
 });
 
 test("a per-week item edits one weekly limit and hides the per-day ones", async () => {
@@ -451,9 +534,6 @@ test("a per-week item edits one weekly limit and hides the per-day ones", async 
   await renderBuilder();
   const card = await openItem(101);
 
-  expect(
-    (card.getByRole("radio", { name: "Per week" }) as HTMLInputElement).checked
-  ).toBeTrue();
   expect(card.queryByLabelText("Wed limit")).toBeNull();
 
   const weekly = card.getByLabelText("limit per week") as HTMLInputElement;
@@ -623,6 +703,84 @@ test("Move up and Move down save the new order", async () => {
   expect(patchMock).toHaveBeenCalledWith("/admin/menu_items/10.json", {
     sortOrder: 1,
   });
+});
+
+test("on a phone a row is a summary to read, and a tap opens its switches", async () => {
+  const user = userEvent.setup();
+  onPhone();
+  await renderBuilder();
+  const row = screen.getByTestId("menu-item-card-101");
+  const card = within(row);
+
+  // nothing to change by accident while scrolling: no switches, no arrows
+  screen
+    .getAllByTestId(/menu-item-card-/)
+    .forEach((el) =>
+      expect(within(el).queryAllByRole("checkbox")).toHaveLength(0)
+    );
+  expect(screen.queryByRole("button", { name: /^Move / })).toBeNull();
+  // the row says it all in words: days, audience, exceptions, orders
+  const summary = card.getByRole("button", { expanded: false });
+  expect(summary.textContent).toContain("Baguette");
+  expect(summary.textContent).toContain("Wed only.");
+  expect(summary.textContent).toContain("Marketplace only");
+  expect(summary.textContent).toContain("Limit 20 a week");
+  expect(summary.textContent).toContain("12 ordered");
+  expect(summary.textContent).toContain("Edit");
+
+  await user.click(summary);
+  expect(card.getByRole("button", { expanded: true })).toBeTruthy();
+  expect(isChecked(card, "Wed")).toBe(true);
+  expect(isChecked(card, "Fri")).toBe(false);
+  expect(isChecked(card, "Subscribers")).toBe(false);
+
+  await user.click(card.getByRole("checkbox", { name: "Fri" }));
+  expect(postMock).toHaveBeenCalledWith("/admin/menu_item_pickup_days.json", {
+    menuItemId: 11,
+    pickupDayId: 2,
+  });
+  await user.click(card.getByRole("checkbox", { name: "Subscribers" }));
+  expect(patchMock).toHaveBeenCalledWith("/admin/menu_items/11.json", {
+    subscriber: true,
+  });
+  await waitFor(() => expect(summary.textContent).toContain("Everyone"));
+
+  // reordering is in the panel, in words
+  const up = card.getByRole("button", { name: "Move Baguette up" });
+  expect(up.textContent).toBe("Move up");
+  expect(
+    (
+      card.getByRole("button", {
+        name: "Move Baguette down",
+      }) as HTMLButtonElement
+    ).disabled
+  ).toBeTrue();
+  patchMock.mockClear();
+  await user.click(up);
+  await waitFor(() => expect(patchMock).toHaveBeenCalledTimes(2));
+  // it moved, and is still open
+  expect(
+    screen.getAllByTestId(/menu-item-card-/).map((el) => el.dataset.testid)
+  ).toEqual(["menu-item-card-101", "menu-item-card-100"]);
+  expect(card.getByRole("button", { expanded: true })).toBeTruthy();
+});
+
+test("on a phone an item on no pickup day, or hidden from everyone, says so", async () => {
+  onPhone();
+  currentMenu = menuWith((menu) => {
+    menu.menuItems[0].pickupDays = [];
+    menu.menuItems[1].marketplace = false;
+  });
+  await renderBuilder();
+
+  expect(
+    within(screen.getByTestId("menu-item-card-100")).getByText("No pickup days")
+  ).toBeTruthy();
+  expect(
+    within(screen.getByTestId("menu-item-card-101")).getByText(
+      "Hidden from everyone"
+    )
+  ).toBeTruthy();
 });
 
 test("one line of filters narrows the single list", async () => {
@@ -1307,4 +1465,21 @@ test("an empty menu offers last week's menu to copy, right there", async () => {
   ).toHaveLength(1);
   // nothing to clear, nothing to filter
   expect(screen.queryByRole("button", { name: /Clear all/i })).toBeNull();
+});
+
+test("a brand-new menu (no days, no items) offers the copy before anything else", async () => {
+  currentMenu = menuWith((menu) => {
+    menu.menuItems = [];
+    menu.pickupDays = [];
+  });
+  await renderBuilder();
+
+  const copy = screen.getByText("Copy from a past menu");
+  const days = screen.getByRole("heading", { name: "Pickup days" });
+  // the copy brings its pickup days along, so it comes first
+  expect(
+    copy.compareDocumentPosition(days) & Node.DOCUMENT_POSITION_FOLLOWING
+  ).toBeTruthy();
+  expect(screen.getAllByText("Copy from a past menu")).toHaveLength(1);
+  expect(screen.getByText(/Add a pickup day first/)).toBeTruthy();
 });

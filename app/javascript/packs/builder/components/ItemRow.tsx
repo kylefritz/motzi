@@ -5,8 +5,16 @@ import { formatMoney } from "accounting";
 import { readdPayload, useApi } from "../Context";
 import type { AdminMenuItem, AdminPickupDay } from "../../../types/api";
 import { dayLabels } from "../lib/shopTime";
-import { itemDayFor, priceAndCredits } from "../lib/summary";
-import { phone, theme } from "../theme";
+import {
+  audiencePart,
+  daysPart,
+  hasLimit,
+  itemDayFor,
+  limitStamps,
+  priceAndCredits,
+} from "../lib/summary";
+import { usePhone } from "../lib/usePhone";
+import { hoverable, phone, theme } from "../theme";
 import { Thumb } from "./AddBar";
 import NumberField from "./NumberField";
 import {
@@ -14,11 +22,13 @@ import {
   Card,
   Confirm,
   Hint,
+  LinkButton,
   SectionLabel,
   Stamp,
   TextLink,
   Toggle,
   focusRing,
+  visuallyHidden,
 } from "./ui";
 
 type ItemRowProps = {
@@ -33,9 +43,19 @@ type ItemRowProps = {
   isLast: boolean;
 };
 
-// One compact line per item: photo, name, price, and the settings that change
-// week to week (who can order, which days, each day's limit) edited right in
-// the row. The rare ones (pricing, per-day vs per-week, remove) sit under More.
+type Move = Pick<ItemRowProps, "onMove" | "isFirst" | "isLast">;
+
+// What a year of weekly menus looks like (prod, 2026): 24 items copied from
+// last week and barely touched. Which days an item is on and who can order it
+// vary all the time (two thirds are on some days only, half are for one
+// audience), so those always show. A limit is on 1 item in 500 and a fixed
+// price on 1 in 80, so those show only when set, as a stamp, and are edited
+// in the row's panel.
+//
+// With a mouse the days and audience are switches right in the row. On a
+// phone the row is a summary to read, and a tap opens the switches at thumb
+// size: 120 live switches in a list you scroll with the same thumb would be
+// changed by accident.
 export default function ItemRow({
   item,
   pickupDays,
@@ -47,6 +67,8 @@ export default function ItemRow({
   isLast,
 }: ItemRowProps) {
   const rowRef = useRef<HTMLElement | null>(null);
+  const isPhone = usePhone();
+  const move = { onMove, isFirst, isLast };
 
   // just added: bring it into view (the Wheat fade is CSS)
   useEffect(() => {
@@ -58,75 +80,192 @@ export default function ItemRow({
     }
   }, [highlighted]);
 
-  const reorderHint = onMove ? undefined : "Show all items to change the order";
-
   return (
     <RowCard
       as="article"
       ref={rowRef}
       data-testid={`menu-item-card-${item.itemId}`}
       $highlighted={highlighted}
+      $open={open}
     >
-      <Line>
-        <Main type="button" aria-expanded={open} onClick={onToggle}>
-          <Thumb item={item} size={32} />
-          <MainText>
-            <Name>{item.name}</Name>
-            <Price>{priceAndCredits(item, formatMoney)}</Price>
-          </MainText>
-        </Main>
-        <InlineControls item={item} pickupDays={pickupDays} />
-        <Side>
-          <StampSlot>
-            {item.orderedCount > 0 && (
-              <Stamp>{item.orderedCount} ordered</Stamp>
-            )}
-          </StampSlot>
-          <Button
-            variant="quiet"
-            aria-label={`Move ${item.name} up`}
-            title={reorderHint ?? "Move up"}
-            disabled={!onMove || isFirst}
-            onClick={() => onMove?.(-1)}
-          >
-            ↑
-          </Button>
-          <Button
-            variant="quiet"
-            aria-label={`Move ${item.name} down`}
-            title={reorderHint ?? "Move down"}
-            disabled={!onMove || isLast}
-            onClick={() => onMove?.(1)}
-          >
-            ↓
-          </Button>
-          <Button
-            variant="quiet"
-            aria-expanded={open}
-            aria-label={open ? `Close ${item.name}` : `More for ${item.name}`}
-            onClick={onToggle}
-          >
-            {open ? "Close" : "More"}
-          </Button>
-        </Side>
-      </Line>
-      {open && <Editor item={item} />}
+      {isPhone ? (
+        <PhoneSummary
+          item={item}
+          pickupDays={pickupDays}
+          open={open}
+          onToggle={onToggle}
+        />
+      ) : (
+        <Line>
+          <Main type="button" aria-expanded={open} onClick={onToggle}>
+            <Thumb item={item} size={32} />
+            <MainText>
+              <Name>{item.name}</Name>
+              <Price>{priceAndCredits(item, formatMoney)}</Price>
+            </MainText>
+            <Exceptions item={item} pickupDays={pickupDays} />
+          </Main>
+          <Controls>
+            <AudienceSwitches item={item} />
+            <DaySwitches item={item} pickupDays={pickupDays} />
+          </Controls>
+          <Side>
+            <StampSlot>
+              {item.orderedCount > 0 && (
+                <Stamp>{item.orderedCount} ordered</Stamp>
+              )}
+            </StampSlot>
+            <MoveButtons item={item} {...move} />
+            <MoreButton
+              variant="quiet"
+              aria-expanded={open}
+              aria-label={open ? `Close ${item.name}` : `More for ${item.name}`}
+              onClick={onToggle}
+            >
+              {open ? "Close" : "More"}
+            </MoreButton>
+          </Side>
+        </Line>
+      )}
+      {open && (
+        <Editor
+          item={item}
+          pickupDays={pickupDays}
+          isPhone={isPhone}
+          {...move}
+        />
+      )}
     </RowCard>
   );
 }
 
-// Who can order, and each pickup day with its limit beside it: the edits made
-// most weeks, one click each, no panel to open.
-function InlineControls({
+type RowParts = { item: AdminMenuItem; pickupDays: AdminPickupDay[] };
+
+// The phone row: everything about the item at a glance, nothing to hit by
+// accident. The whole card is one button.
+function PhoneSummary({
   item,
   pickupDays,
+  open,
+  onToggle,
+}: RowParts & { open: boolean; onToggle: () => void }) {
+  const labels = dayLabels(pickupDays);
+  const noDays = item.pickupDays.length === 0;
+  const hidden = !item.subscriber && !item.marketplace;
+  const everyone = item.subscriber && item.marketplace;
+
+  return (
+    <Summary type="button" aria-expanded={open} onClick={onToggle}>
+      <Thumb item={item} size={44} />
+      <SummaryText>
+        <Split>
+          <Name>{item.name}</Name>
+          <EditWord>{open ? "Close" : "Edit"}</EditWord>
+        </Split>
+        <Split>
+          <Price>{priceAndCredits(item, formatMoney)}</Price>
+          {item.orderedCount > 0 && <Stamp>{item.orderedCount} ordered</Stamp>}
+        </Split>
+        <Meta>
+          {/* read out as words; the pips are the same thing to look at */}
+          <SrOnly>{daysPart(item, pickupDays)}.</SrOnly>
+          <Pips aria-hidden="true">
+            {pickupDays.map((day) => (
+              <Pip key={day.id} $on={Boolean(itemDayFor(item, day))}>
+                {labels.get(day.id)}
+              </Pip>
+            ))}
+          </Pips>
+          {noDays && pickupDays.length > 0 ? (
+            <Warn aria-hidden="true">No pickup days</Warn>
+          ) : (
+            <Audience $quiet={everyone} $warn={hidden}>
+              {audiencePart(item)}
+            </Audience>
+          )}
+          {noDays && pickupDays.length > 0 && (
+            <SrOnly>{audiencePart(item)}</SrOnly>
+          )}
+        </Meta>
+        <Exceptions item={item} pickupDays={pickupDays} />
+      </SummaryText>
+    </Summary>
+  );
+}
+
+// The exceptions, stamped: a limit, a fixed price. Most rows have none.
+function Exceptions({ item, pickupDays }: RowParts) {
+  const stamps = [
+    ...limitStamps(item, pickupDays),
+    ...(item.payWhatYouCan ? [] : ["Fixed price"]),
+  ];
+  if (stamps.length === 0) return null;
+  return (
+    <Stamps>
+      {stamps.map((text) => (
+        <Stamp key={text} $fill>
+          {text}
+        </Stamp>
+      ))}
+    </Stamps>
+  );
+}
+
+function AudienceSwitches({
+  item,
+  big = false,
 }: {
   item: AdminMenuItem;
-  pickupDays: AdminPickupDay[];
+  big?: boolean;
 }) {
   const api = useApi();
   const { menuItemId } = item;
+  const size = big ? { check: true, block: true } : { small: true };
+  return (
+    <Cluster
+      $big={big}
+      $columns={2}
+      role="group"
+      aria-label={`Who can order ${item.name}`}
+    >
+      <Toggle
+        {...size}
+        ariaLabel="Subscribers"
+        title="Subscribers can order it"
+        checked={item.subscriber}
+        onChange={(subscriber) =>
+          api.menuItem.update(menuItemId, { subscriber })
+        }
+      >
+        {big ? "Subscribers" : "Subs"}
+      </Toggle>
+      <Toggle
+        {...size}
+        ariaLabel="Marketplace"
+        title="Marketplace customers can order it"
+        checked={item.marketplace}
+        onChange={(marketplace) =>
+          api.menuItem.update(menuItemId, { marketplace })
+        }
+      >
+        {big ? "Marketplace" : "Mkt"}
+      </Toggle>
+      {!item.subscriber && !item.marketplace && (
+        <Warn $wide>Hidden from everyone</Warn>
+      )}
+    </Cluster>
+  );
+}
+
+function DaySwitches({
+  item,
+  pickupDays,
+  big = false,
+}: RowParts & { big?: boolean }) {
+  const api = useApi();
+  const { menuItemId } = item;
   const labels = dayLabels(pickupDays);
+  const size = big ? { check: true, block: true } : { small: true };
 
   function handleDay(pickupDayId: number, isAdd: boolean) {
     console.log("menuItemId", menuItemId, "pickupDayId", pickupDayId, "isAdd", isAdd); // prettier-ignore
@@ -137,86 +276,168 @@ function InlineControls({
   }
 
   return (
-    <Controls>
-      <Cluster role="group" aria-label={`Who can order ${item.name}`}>
+    <Cluster
+      $big={big}
+      $columns={Math.min(pickupDays.length, 4)}
+      role="group"
+      aria-label={`Pickup days for ${item.name}`}
+    >
+      {pickupDays.map((pickupDay) => (
         <Toggle
-          small
-          ariaLabel="Subscribers"
-          title="Subscribers can order it"
-          checked={item.subscriber}
-          onChange={(subscriber) =>
-            api.menuItem.update(menuItemId, { subscriber })
-          }
+          key={pickupDay.id}
+          {...size}
+          checked={Boolean(itemDayFor(item, pickupDay))}
+          onChange={(on) => handleDay(pickupDay.id, on)}
         >
-          Subs
+          {labels.get(pickupDay.id) || ""}
         </Toggle>
-        <Toggle
-          small
-          ariaLabel="Marketplace"
-          title="Marketplace customers can order it"
-          checked={item.marketplace}
-          onChange={(marketplace) =>
-            api.menuItem.update(menuItemId, { marketplace })
-          }
-        >
-          Mkt
-        </Toggle>
-        {!item.subscriber && !item.marketplace && (
-          <Hidden>Hidden from everyone</Hidden>
-        )}
-      </Cluster>
-      <Cluster role="group" aria-label={`Pickup days for ${item.name}`}>
-        {pickupDays.map((pickupDay) => {
-          const itemDay = itemDayFor(item, pickupDay);
-          const label = labels.get(pickupDay.id) || "";
-          return (
-            <DayPair key={pickupDay.id}>
-              <Toggle
-                small
-                checked={Boolean(itemDay)}
-                onChange={(on) => handleDay(pickupDay.id, on)}
-              >
-                {label}
-              </Toggle>
-              {itemDay && item.limitType === "day" && (
-                <NumberField
-                  compact
-                  label={`${label} limit`}
-                  placeholder="∞"
-                  value={itemDay.limit}
-                  // id 0: just switched on, its row isn't back from the server
-                  disabled={itemDay.id === 0}
-                  onSave={(limit) =>
-                    api.menuItemPickupDay.updateLimit({ id: itemDay.id, limit })
-                  }
-                />
-              )}
-              {!(itemDay && item.limitType === "day") && (
-                <LimitSpacer aria-hidden="true" />
-              )}
-            </DayPair>
-          );
-        })}
-        {item.limitType === "week" && (
-          <DayPair>
-            <WeekWord>week</WeekWord>
+      ))}
+    </Cluster>
+  );
+}
+
+function MoveButtons({
+  item,
+  onMove,
+  isFirst,
+  isLast,
+  words = false,
+}: Move & { item: AdminMenuItem; words?: boolean }) {
+  const reorderHint = onMove ? undefined : "Show all items to change the order";
+  return (
+    <>
+      <Button
+        variant={words ? "outline" : "quiet"}
+        aria-label={`Move ${item.name} up`}
+        title={reorderHint ?? "Move up"}
+        disabled={!onMove || isFirst}
+        onClick={() => onMove?.(-1)}
+      >
+        {words ? "Move up" : "↑"}
+      </Button>
+      <Button
+        variant={words ? "outline" : "quiet"}
+        aria-label={`Move ${item.name} down`}
+        title={reorderHint ?? "Move down"}
+        disabled={!onMove || isLast}
+        onClick={() => onMove?.(1)}
+      >
+        {words ? "Move down" : "↓"}
+      </Button>
+    </>
+  );
+}
+
+// A limit is the exception, so it starts as one line ("No limit") with a way
+// to add one. Per day: each pickup day the item is on has its own. Per week:
+// one shared by every day (the per-day ones are kept and come back).
+function LimitEditor({ item, pickupDays }: RowParts) {
+  const api = useApi();
+  const { menuItemId } = item;
+  const limited = hasLimit(item);
+  const [editing, setEditing] = useState(limited);
+  const labels = dayLabels(pickupDays);
+  const offered = pickupDays.flatMap((day) => {
+    const itemDay = itemDayFor(item, day);
+    return itemDay ? [{ label: labels.get(day.id) || "", itemDay }] : [];
+  });
+
+  if (!limited && !editing) {
+    return (
+      <Group>
+        <SectionLabel>Limit</SectionLabel>
+        <Chips>
+          <Plain>No limit</Plain>
+          <Button onClick={() => setEditing(true)}>Add a limit</Button>
+        </Chips>
+      </Group>
+    );
+  }
+
+  function clear() {
+    if (item.limitType === "week") {
+      if (item.weeklyLimit !== null) {
+        api.menuItem.update(menuItemId, { weeklyLimit: null });
+      }
+    } else {
+      offered.forEach(({ itemDay }) => {
+        if (itemDay.limit !== null) {
+          api.menuItemPickupDay.updateLimit({ id: itemDay.id, limit: null });
+        }
+      });
+    }
+    setEditing(false);
+  }
+
+  return (
+    <Group>
+      <SectionLabel>Limit</SectionLabel>
+      <LimitFields>
+        {item.limitType === "week" ? (
+          <LimitField>
+            <span>All week</span>
             <NumberField
-              compact
               label="limit per week"
-              placeholder="∞"
+              // just asked for: ready to type
+              autoFocus={!limited}
               value={item.weeklyLimit}
               onSave={(weeklyLimit) =>
                 api.menuItem.update(menuItemId, { weeklyLimit })
               }
             />
-          </DayPair>
+          </LimitField>
+        ) : (
+          offered.map(({ label, itemDay }, index) => (
+            <LimitField key={itemDay.pickupDayId}>
+              <span>{label}</span>
+              <NumberField
+                label={`${label} limit`}
+                autoFocus={!limited && index === 0}
+                value={itemDay.limit}
+                // id 0: just switched on, its row isn't back from the server
+                disabled={itemDay.id === 0}
+                onSave={(limit) =>
+                  api.menuItemPickupDay.updateLimit({ id: itemDay.id, limit })
+                }
+              />
+            </LimitField>
+          ))
         )}
-      </Cluster>
-    </Controls>
+      </LimitFields>
+      {item.limitType === "day" && offered.length === 0 ? (
+        <Hint>Put it on a pickup day first: each day has its own limit.</Hint>
+      ) : (
+        <Hint>How many can be ordered. Blank is no limit; 0 is sold out.</Hint>
+      )}
+      <Links>
+        <LinkButton onClick={clear}>
+          {limited ? "Remove the limit" : "No limit after all"}
+        </LinkButton>
+        {/* never used on a weekly menu so far, so it's a link, not a switch */}
+        {(pickupDays.length > 1 || item.limitType === "week") && (
+          <LinkButton
+            onClick={() =>
+              api.menuItem.update(menuItemId, {
+                limitType: item.limitType === "day" ? "week" : "day",
+              })
+            }
+          >
+            {item.limitType === "day"
+              ? "One limit for the whole week"
+              : "A limit for each day"}
+          </LinkButton>
+        )}
+      </Links>
+    </Group>
   );
 }
 
-function Editor({ item }: { item: AdminMenuItem }) {
+function Editor({
+  item,
+  pickupDays,
+  isPhone,
+  ...move
+}: RowParts & Move & { isPhone: boolean }) {
   const api = useApi();
   const [confirmingRemove, setConfirmingRemove] = useState(false);
   const { menuItemId, name } = item;
@@ -246,10 +467,27 @@ function Editor({ item }: { item: AdminMenuItem }) {
 
   return (
     <EditorBox>
+      {/* with a mouse these two are switches in the row itself */}
+      {isPhone && (
+        <>
+          <Group>
+            <SectionLabel>Pickup days</SectionLabel>
+            <DaySwitches item={item} pickupDays={pickupDays} big />
+          </Group>
+          <Group>
+            <SectionLabel>Who can order</SectionLabel>
+            <AudienceSwitches item={item} big />
+          </Group>
+        </>
+      )}
+
+      <LimitEditor item={item} pickupDays={pickupDays} />
+
       <Group>
-        <SectionLabel>Pricing</SectionLabel>
+        <SectionLabel>Price</SectionLabel>
         <Chips>
           <Toggle
+            check
             checked={item.payWhatYouCan}
             title="Off makes the price a fixed minimum at checkout"
             onChange={(payWhatYouCan) =>
@@ -266,33 +504,15 @@ function Editor({ item }: { item: AdminMenuItem }) {
         </Hint>
       </Group>
 
-      <Group>
-        <SectionLabel>Limits</SectionLabel>
-        {/* Per day: each pickup day has its own limit. Per week: one limit
-            shared by every pickup day (the per-day limits are kept, and come
-            back on switching). */}
-        <Chips role="radiogroup" aria-label="Limit">
-          <LimitWord>Limit</LimitWord>
-          {(["day", "week"] as const).map((type) => (
-            <Toggle
-              key={type}
-              type="radio"
-              name={`limit-type-${menuItemId}`}
-              showState={false}
-              checked={item.limitType === type}
-              onChange={() =>
-                api.menuItem.update(menuItemId, { limitType: type })
-              }
-            >
-              {type === "day" ? "Per day" : "Per week"}
-            </Toggle>
-          ))}
-        </Chips>
-        <Hint>
-          The boxes beside each day are its limit; per week shows one box for
-          the whole week. Blank (∞) is no limit. 0 means sold out.
-        </Hint>
-      </Group>
+      {isPhone && (
+        <Group>
+          <SectionLabel>Place on the menu</SectionLabel>
+          <Pair>
+            <MoveButtons item={item} {...move} words />
+          </Pair>
+          {!move.onMove && <Hint>Show all items to change the order.</Hint>}
+        </Group>
+      )}
 
       <Footer>
         {confirmingRemove ? (
@@ -331,7 +551,9 @@ const fade = keyframes`
   to { background-color: #fff; }
 `;
 
-const RowCard = styled(Card)<{ $highlighted: boolean }>`
+const RowCard = styled(Card)<{ $highlighted: boolean; $open: boolean }>`
+  /* the open row is the one being worked on */
+  border-color: ${({ $open }) => ($open ? theme.purple : theme.line)};
   ${({ $highlighted }) =>
     $highlighted &&
     css`
@@ -345,24 +567,16 @@ const RowCard = styled(Card)<{ $highlighted: boolean }>`
 
 const Line = styled.div`
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: 4px 12px;
   padding: 4px 6px;
 `;
 
-const Main = styled.button`
+// A row's name is a button with no button chrome: every state is set here.
+const plainButton = css`
   && {
-    display: flex;
-    flex: 1 1 150px;
-    align-items: center;
-    gap: 8px;
-    min-width: 0;
-    min-height: 36px;
     margin: 0;
-    padding: 2px;
     border: 0;
-    border-radius: ${theme.radius};
     background: none;
     box-shadow: none;
     text-shadow: none;
@@ -370,13 +584,58 @@ const Main = styled.button`
     font-family: ${theme.font};
     font-size: 14px;
     font-weight: 400;
+    line-height: 1.3;
     letter-spacing: 0;
     text-align: left;
     text-transform: none;
     cursor: pointer;
+    transition: background-color 120ms ease;
+  }
+  &&:hover,
+  &&:focus,
+  &&:active {
+    background-image: none;
+    box-shadow: none;
+    color: ${theme.ink};
+  }
+  &&:active {
+    background-color: ${theme.wheatSoft};
+  }
+  ${hoverable} {
+    &&:hover {
+      background-color: ${theme.wheatSoft};
+    }
   }
   &&:focus-visible {
     ${focusRing}
+  }
+`;
+
+const Main = styled.button`
+  ${plainButton}
+  && {
+    display: flex;
+    flex: 1 1 150px;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    min-height: 36px;
+    padding: 2px;
+    border-radius: ${theme.radius};
+  }
+`;
+
+const Summary = styled.button`
+  ${plainButton}
+  && {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    width: 100%;
+    min-height: 64px;
+    padding: 10px;
+    border-radius: ${theme.cardRadius};
+    -webkit-tap-highlight-color: transparent;
   }
 `;
 
@@ -386,10 +645,21 @@ const MainText = styled.span`
   min-width: 0;
 `;
 
+const SummaryText = styled.span`
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+`;
+
 const Name = styled.span`
   font-size: 14px;
   font-weight: 700;
   line-height: 1.25;
+  ${phone} {
+    font-size: 16px;
+  }
 `;
 
 const Price = styled.span`
@@ -399,6 +669,89 @@ const Price = styled.span`
   letter-spacing: 0.05rem;
   text-transform: uppercase;
   white-space: nowrap;
+  ${phone} {
+    font-size: 13px;
+  }
+`;
+
+const Meta = styled.span`
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin-top: 4px;
+`;
+
+const Pips = styled.span`
+  display: inline-flex;
+  gap: 3px;
+`;
+
+// A pickup day, on or off. Every row has the same pips in the same place, so
+// "what's on Saturday" is a glance down the column.
+const Pip = styled.span<{ $on: boolean }>`
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 36px;
+  height: 21px;
+  padding: 0 5px;
+  border-radius: ${theme.radius};
+  background: ${({ $on }) => ($on ? theme.wheat : "transparent")};
+  box-shadow: inset 0 0 0 1px
+    ${({ $on }) => ($on ? theme.wheatDeep : theme.line)};
+  color: ${({ $on }) => ($on ? theme.purple : theme.faint)};
+  font-family: ${theme.accent};
+  font-size: 12px;
+  letter-spacing: 0.05rem;
+  text-transform: uppercase;
+  text-decoration: ${({ $on }) => ($on ? "none" : "line-through")};
+  white-space: nowrap;
+`;
+
+const Audience = styled.span<{ $quiet: boolean; $warn: boolean }>`
+  color: ${({ $quiet, $warn }) =>
+    $warn ? theme.red : $quiet ? theme.inkSoft : theme.ink};
+  font-size: 14px;
+  font-weight: ${({ $quiet }) => ($quiet ? 400 : 600)};
+`;
+
+const Warn = styled.span<{ $wide?: boolean }>`
+  ${({ $wide }) => $wide && "grid-column: 1 / -1;"}
+  color: ${theme.red};
+  font-size: 14px;
+  font-weight: 600;
+`;
+
+const SrOnly = styled.span`
+  ${visuallyHidden}
+`;
+
+const Stamps = styled.span`
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  ${phone} {
+    margin-top: 5px;
+  }
+`;
+
+const Split = styled.span`
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+`;
+
+const EditWord = styled.span`
+  flex: 0 0 auto;
+  padding-top: 1px;
+  color: ${theme.purple};
+  font-family: ${theme.accent};
+  font-size: 13px;
+  letter-spacing: 0.05rem;
+  text-align: right;
+  text-transform: uppercase;
 `;
 
 const Side = styled.div`
@@ -410,72 +763,49 @@ const Side = styled.div`
 
 const Controls = styled.div`
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 6px 14px;
-  ${phone} {
-    order: 3;
-    flex-basis: 100%;
-  }
+  gap: 6px 16px;
 `;
 
-const Cluster = styled.div`
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 6px;
-  & > label {
-    min-width: 54px;
-  }
-`;
-
-const DayPair = styled.span`
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  & > label {
-    min-width: 54px;
-  }
-`;
-
-// holds the limit box's place on a day that's off, so columns line up
-const LimitSpacer = styled.span`
-  display: inline-block;
-  width: 40px;
-  ${phone} {
-    display: none;
-  }
+// In the row: a tight run of small switches. In the panel on a phone: equal
+// switches across the full width, one thumb-sized row.
+const Cluster = styled.div<{ $big: boolean; $columns: number }>`
+  ${({ $big, $columns }) =>
+    $big
+      ? css`
+          display: grid;
+          grid-template-columns: repeat(
+            ${Math.max($columns, 1)},
+            minmax(0, 1fr)
+          );
+          gap: 6px;
+        `
+      : css`
+          display: flex;
+          align-items: center;
+          gap: 4px;
+          & > label {
+            min-width: 54px;
+          }
+        `}
 `;
 
 const StampSlot = styled.span`
   display: inline-flex;
   justify-content: flex-end;
   min-width: 92px;
-  ${phone} {
-    min-width: 0;
-  }
-`;
-
-const Hidden = styled.span`
-  color: ${theme.red};
-  font-size: 13px;
-  font-weight: 600;
-`;
-
-const WeekWord = styled.span`
-  color: ${theme.inkSoft};
-  font-size: 13px;
-  font-weight: 600;
 `;
 
 const EditorBox = styled.div`
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px 24px;
-  padding: 10px 12px;
+  gap: 14px 24px;
+  padding: 12px;
   border-top: 1px solid ${theme.line};
   ${phone} {
     grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+    padding: 14px 10px 12px;
   }
 `;
 
@@ -484,6 +814,9 @@ const Group = styled.div`
   flex-direction: column;
   gap: 8px;
   min-width: 0;
+  && > h4 {
+    margin-bottom: 0;
+  }
 `;
 
 const Chips = styled.div`
@@ -493,10 +826,57 @@ const Chips = styled.div`
   gap: 8px;
 `;
 
-const LimitWord = styled.span`
+const Links = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 20px;
+  font-size: 15px;
+  ${phone} {
+    & > button {
+      min-height: 32px;
+    }
+  }
+`;
+
+const MoreButton = styled(Button)`
+  && {
+    min-width: 58px;
+  }
+`;
+
+const Pair = styled.div`
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+`;
+
+const Plain = styled.span`
+  margin-right: 4px;
   color: ${theme.ink};
   font-size: 15px;
-  font-weight: 600;
+`;
+
+const LimitFields = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+`;
+
+const LimitField = styled.label`
+  && {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    float: none;
+    width: auto;
+    margin: 0;
+    padding: 0;
+    color: ${theme.ink};
+    font-family: ${theme.font};
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.3;
+  }
 `;
 
 const Footer = styled.div`

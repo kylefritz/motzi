@@ -3,7 +3,7 @@
 // own button and input styles, whatever the admin theme is doing.
 import React from "react";
 import styled, { css, keyframes } from "styled-components";
-import { phone, theme, touch } from "../theme";
+import { hoverable, phone, theme, touch } from "../theme";
 
 export const focusRing = css`
   outline: 2px solid ${theme.purple};
@@ -50,78 +50,107 @@ const buttonBase = css`
   }
   &&:disabled {
     cursor: not-allowed;
-    opacity: 0.45;
+    opacity: 0.4;
   }
   ${touch} {
     && {
       min-height: ${theme.tap};
+      font-size: 14px;
     }
   }
   ${phone} {
     && {
       min-height: ${theme.tap};
+      font-size: 14px;
     }
   }
 `;
 
 type Variant = "primary" | "outline" | "danger" | "quiet";
 
-// ActiveAdmin restyles every button on hover, focus and press (a gradient,
-// white text), so each state is spelled out here.
+// Each variant spells out every state. Hover only exists with a mouse
+// (hoverable): on a phone a tap would otherwise leave the button looking
+// hovered until the next tap somewhere else.
 const variants: Record<Variant, ReturnType<typeof css>> = {
   // the main action of a form
   primary: css`
     &&,
-    &&:hover,
-    &&:focus,
-    &&:active {
+    &&:focus {
       background-color: ${theme.purple};
       border-color: ${theme.purple};
       color: ${theme.white};
     }
-    &&:hover:not(:disabled) {
-      background-color: #251f45;
+    ${hoverable} {
+      &&:hover:not(:disabled) {
+        background-color: ${theme.purpleLift};
+        border-color: ${theme.purpleLift};
+        color: ${theme.white};
+      }
+    }
+    &&:active:not(:disabled) {
+      background-color: ${theme.purpleDeep};
+      border-color: ${theme.purpleDeep};
+      color: ${theme.white};
     }
   `,
   outline: css`
     &&,
-    &&:hover,
-    &&:focus,
-    &&:active {
+    &&:focus {
       background-color: ${theme.white};
-      border-color: ${theme.line};
+      border-color: ${theme.lineStrong};
       color: ${theme.purple};
     }
-    &&:hover:not(:disabled) {
+    ${hoverable} {
+      &&:hover:not(:disabled) {
+        background-color: ${theme.wheatSoft};
+        border-color: ${theme.purple};
+        color: ${theme.purple};
+      }
+    }
+    &&:active:not(:disabled) {
       background-color: ${theme.wheat};
+      border-color: ${theme.purple};
+      color: ${theme.purple};
     }
   `,
   // red is rationed: the one destructive action
   danger: css`
     &&,
-    &&:hover,
-    &&:focus,
-    &&:active {
+    &&:focus {
       background-color: ${theme.white};
-      border-color: ${theme.line};
+      border-color: ${theme.lineStrong};
       color: ${theme.red};
     }
-    &&:hover:not(:disabled) {
+    ${hoverable} {
+      &&:hover:not(:disabled) {
+        background-color: ${theme.errorFill};
+        border-color: ${theme.red};
+        color: ${theme.redDeep};
+      }
+    }
+    &&:active:not(:disabled) {
+      background-color: ${theme.red};
       border-color: ${theme.red};
+      color: ${theme.white};
     }
   `,
   quiet: css`
     &&,
-    &&:hover,
-    &&:focus,
-    &&:active {
+    &&:focus {
       background-color: transparent;
       border-color: transparent;
       color: ${theme.purple};
       padding: 0 8px;
     }
-    &&:hover:not(:disabled) {
+    ${hoverable} {
+      &&:hover:not(:disabled) {
+        background-color: ${theme.wheatSoft};
+        color: ${theme.purple};
+      }
+    }
+    &&:active:not(:disabled) {
       background-color: ${theme.wheat};
+      color: ${theme.purple};
     }
   `,
 };
@@ -152,6 +181,12 @@ export const TextLink = styled.a`
     text-underline-offset: 2px;
     cursor: pointer;
   }
+  ${hoverable} {
+    &&:hover {
+      color: ${theme.purpleDeep};
+      text-decoration-thickness: 2px;
+    }
+  }
   &&:focus-visible {
     ${focusRing}
   }
@@ -171,6 +206,17 @@ export const LinkButton = styled.button.attrs({ type: "button" })`
     text-decoration: underline;
     text-underline-offset: 2px;
     cursor: pointer;
+  }
+  &&:hover,
+  &&:active {
+    background: none;
+    box-shadow: none;
+  }
+  ${hoverable} {
+    &&:hover {
+      color: ${theme.purpleDeep};
+      text-decoration-thickness: 2px;
+    }
   }
   &&:focus-visible {
     ${focusRing}
@@ -299,12 +345,13 @@ export const Chip = styled.span`
 `;
 
 /** SOLD OUT / N LEFT style stamp: "12 ORDERED" */
-export const Stamp = styled.span`
+export const Stamp = styled.span<{ $fill?: boolean }>`
   display: inline-flex;
   align-items: center;
-  padding: 2px 8px;
+  padding: 1px 7px;
   border: 1px solid ${theme.purple};
   border-radius: ${theme.radius};
+  background: ${({ $fill }) => ($fill ? theme.wheat : "transparent")};
   color: ${theme.purple};
   font-family: ${theme.accent};
   font-size: 12px;
@@ -314,7 +361,11 @@ export const Stamp = styled.span`
 `;
 
 /** A checkbox that reads as an on/off chip (audience, pickup days, filters) */
-const ToggleLabel = styled.label<{ $on: boolean; $small: boolean }>`
+const ToggleLabel = styled.label<{
+  $on: boolean;
+  $small: boolean;
+  $block: boolean;
+}>`
   && {
     position: relative;
     display: inline-flex;
@@ -337,7 +388,18 @@ const ToggleLabel = styled.label<{ $on: boolean; $small: boolean }>`
     cursor: pointer;
     user-select: none;
     float: none;
-    width: auto;
+    width: ${({ $block }) => ($block ? "100%" : "auto")};
+    transition:
+      background-color 120ms ease,
+      border-color 120ms ease,
+      color 120ms ease;
+  }
+  ${hoverable} {
+    &&:hover {
+      border-color: ${theme.purple};
+      background: ${({ $on }) => ($on ? theme.wheatDeep : theme.wheatSoft)};
+      color: ${theme.purple};
+    }
   }
   && input {
     position: absolute;
@@ -352,11 +414,13 @@ const ToggleLabel = styled.label<{ $on: boolean; $small: boolean }>`
   ${touch} {
     && {
       min-height: ${theme.tap};
+      font-size: 15px;
     }
   }
   ${phone} {
     && {
       min-height: ${theme.tap};
+      font-size: 15px;
     }
   }
 `;
@@ -382,6 +446,10 @@ type ToggleProps = {
   showState?: boolean;
   /** A small chip for a row of controls; a check mark stands in for On/Off */
   small?: boolean;
+  /** A check mark instead of On/Off, at full size */
+  check?: boolean;
+  /** Fill the width it's given (a row of equal switches on a phone) */
+  block?: boolean;
   /** The input's accessible name, when the visible text is abbreviated */
   ariaLabel?: string;
 };
@@ -395,10 +463,12 @@ export function Toggle({
   title,
   showState = true,
   small = false,
+  check = false,
+  block = false,
   ariaLabel,
 }: ToggleProps) {
   return (
-    <ToggleLabel $on={checked} $small={small} title={title}>
+    <ToggleLabel $on={checked} $small={small} $block={block} title={title}>
       <input
         type={type}
         name={name}
@@ -406,7 +476,7 @@ export function Toggle({
         aria-label={ariaLabel}
         onChange={(event) => onChange(event.target.checked)}
       />
-      {small ? (
+      {small || check ? (
         <CheckMark aria-hidden="true">{checked ? "✓" : ""}</CheckMark>
       ) : (
         showState && (
@@ -423,7 +493,7 @@ export function Toggle({
 const CheckMark = styled.span`
   display: inline-block;
   width: 0.9em;
-  margin-right: 2px;
+  margin-right: 3px;
   font-size: 12px;
 `;
 

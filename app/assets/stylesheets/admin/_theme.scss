@@ -103,16 +103,21 @@ body {
   background-color: $background;
   border-color: $border;
 
+  // No !important: these selectors are ActiveAdmin's own plus
+  // :not(.disabled):hover, so coming later is enough to beat its gradient.
+  // With !important, "form button" also repainted the buttons of React
+  // islands that sit in a form (the menu builder's Cancel turned solid purple
+  // on hover), whatever their own hover styles said.
   &:hover,
   &:active,
   &:not(.disabled):hover,
   &:not(.disabled):active {
-    color: $hover-color !important;
-    background-color: $hover-background !important;
-    border-color: $border !important;
-    background-image: none !important;
-    box-shadow: none !important;
-    text-shadow: none !important;
+    color: $hover-color;
+    background-color: $hover-background;
+    border-color: $border;
+    background-image: none;
+    box-shadow: none;
+    text-shadow: none;
   }
 }
 
@@ -434,6 +439,15 @@ body {
     text-align: center;
     vertical-align: middle;
     cursor: pointer;
+  }
+
+  // ...in every state: ActiveAdmin also paints each button on hover and press
+  // (a purple gradient under whatever the button's own text colour is). A
+  // button that wants a hover look sets one; nothing gets that one by default.
+  button:not(.disabled):hover,
+  button:not(.disabled):active {
+    @include am-flat;
+    background-color: transparent;
   }
 
   // Secondary: everything in the title bar after the first action, Cancel, Clear
