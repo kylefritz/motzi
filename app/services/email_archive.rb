@@ -61,8 +61,10 @@ class EmailArchive
 
   # S3 everywhere except the test environment, which sets
   # config.x.email_archive_store to a local folder so no test reaches S3.
+  # An unset config.x key is an empty OrderedOptions, not nil, hence .presence
+  # (error_events #4105, #4107, #4108).
   def self.default_store
-    Rails.application.config.x.email_archive_store || S3Store.new
+    Rails.application.config.x.email_archive_store.presence || S3Store.new
   end
 
   def initialize(store: self.class.default_store, cache_dir: Rails.root.join("tmp/email_archive"))
