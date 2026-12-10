@@ -1,0 +1,8 @@
+<%# A form's errors. locals: record (anything with ActiveModel errors) %>
+<% if record.errors.any? %>
+  <div class="pk-flash pk-flash-alert" role="alert">
+    <% record.errors.full_messages.each do |message| %>
+      <div><%= message %></div>
+    <% end %>
+  </div>
+<% end %>

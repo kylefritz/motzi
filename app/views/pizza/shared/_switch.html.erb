@@ -1,0 +1,7 @@
+<%# An on/off switch that posts a toggle (button_to carries the CSRF token).
+    locals: url, on, label, extra (hidden params, e.g. day_id) %>
+<%= button_to url, params: local_assigns.fetch(:extra, {}), form_class: "pk-switch-form", class: "pk-switch",
+              role: "switch", aria: { checked: on.to_s, label: label } do %>
+  <span class="pk-switch-track" aria-hidden="true"><span class="pk-switch-thumb"></span></span>
+  <span class="pk-switch-text" aria-hidden="true"><%= on ? "On" : "Off" %></span>
+<% end %>

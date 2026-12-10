@@ -40,7 +40,9 @@ def render_type(schema, indent = 0)
     item_type = render_type(items, indent)
     "Array<#{item_type}>"
   when "string"
-    "string"
+    # "enum": ["open", "closed"] -> "open" | "closed"
+    strings = Array(schema["enum"]).grep(String)
+    strings.any? ? strings.map(&:to_json).join(" | ") : "string"
   when "null"
     "null"
   when "integer", "number"

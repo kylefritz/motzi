@@ -150,23 +150,6 @@ a {
   letter-spacing: 0.05rem;
 }
 
-// pizza night on /menu (#449): Wheat fill, Crust edge (design system:
-// Crust is for guest-chef/pre-order sections only)
-.preorder-banner {
-  background: #f7e4c6;
-  border-left: 3px solid #b8793a;
-  border-radius: 4px;
-  padding: 12px 16px;
-}
-
-.preorder-banner-eyebrow {
-  font-family: "Oswald", sans-serif;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
-  font-size: 0.75rem;
-  color: #b8793a;
-}
-
 // for ErrorBoundary
 .stack-trace {
   white-space: pre;

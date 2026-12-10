@@ -1,0 +1,51 @@
+<% content_for :title, "Labels · #{@day.pickup_at.strftime('%a %-m/%-d')} · #{@sheet[:name]}" %>
+<%# Sheet geometry in inches, from PizzaKitchen::SHEETS %>
+<style>
+  .pk-sheet {
+    padding: <%= @sheet[:top] %>in 0 0 <%= @sheet[:left] %>in;
+    grid-template-columns: repeat(<%= @sheet[:cols] %>, <%= @sheet[:width] %>in);
+    grid-auto-rows: <%= @sheet[:height] %>in;
+    column-gap: <%= (@sheet[:h_pitch] - @sheet[:width]).round(5) %>in;
+    row-gap: <%= (@sheet[:v_pitch] - @sheet[:height]).round(5) %>in;
+  }
+</style>
+
+<div class="pk-label-controls">
+  <%= link_to "← Tonight", pizza_kitchen_tonight_path(day: @day.id), class: "pk-link" %>
+  <h1 class="pk-title"><%= pluralize(@labels.size, "label") %> for <%= @day.pickup_at.strftime("%A, %b %-d") %></h1>
+  <form method="get" action="<%= pizza_kitchen_labels_path %>" class="pk-sheet-picker">
+    <input type="hidden" name="day" value="<%= @day.id %>">
+    <label for="pk-sheet">Label sheet</label>
+    <select id="pk-sheet" name="sheet" class="pk-select" onchange="this.form.submit()">
+      <% PizzaKitchen::SHEETS.each do |id, sheet| %>
+        <option value="<%= id %>" <%= "selected" if id == @sheet_id %>><%= sheet[:name] %> (<%= sheet[:size] %>, <%= sheet[:per_sheet] %>/sheet)</option>
+      <% end %>
+    </select>
+    <noscript><button type="submit" class="pk-btn pk-btn-outline">Use it</button></noscript>
+  </form>
+  <p class="pk-small pk-soft">Using a different label sheet? Ask Kyle to add it.</p>
+  <p class="pk-small pk-soft"><%= pluralize(@pages.size, "sheet") %>. Print at 100% (Actual size), no scaling.</p>
+  <button type="button" class="pk-btn pk-btn-primary pk-btn-block" onclick="window.print()">Print</button>
+</div>
+
+<% if @labels.empty? %>
+  <p class="pk-label-controls pk-soft">No pies booked for this night yet.</p>
+<% end %>
+
+<% @pages.each do |page| %>
+  <div class="pk-sheet pk-sheet-<%= @sheet_id %>">
+    <% page.each do |label| %>
+      <div class="pk-label">
+        <div class="pk-label-top">
+          <span class="pk-label-time"><%= label.time %></span>
+          <span class="pk-label-day"><%= label.day %></span>
+        </div>
+        <span class="pk-label-name"><%= label.name %></span>
+        <span class="pk-label-pizza"><%= label.pizza %></span>
+        <span class="pk-label-toppings"><%= label.toppings %></span>
+        <% if label.note %><span class="pk-label-note">Note: <%= label.note %></span><% end %>
+        <span class="pk-label-count"><%= label.count %></span>
+      </div>
+    <% end %>
+  </div>
+<% end %>

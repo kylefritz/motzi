@@ -3,7 +3,11 @@ import { afterEach, expect, mock, test } from "bun:test";
 import { act, cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import MenuTabs, { hashOpensHoliday, menuSlug } from "menu/MenuTabs";
+import MenuTabs, {
+  hashOpensHoliday,
+  hashOpensPizza,
+  menuSlug,
+} from "menu/MenuTabs";
 import { SettingsContext } from "menu/Contexts";
 import mockMenuJson from "./mockMenuJson";
 
@@ -15,11 +19,28 @@ const emptyOrder = {
   stripeChargeAmount: null,
 };
 
+// the week's pizza menu (#489): Thursday & Saturday
+const pizzaData = {
+  menu: { name: "Pizza Mazone" },
+  pickupDays: [
+    { pickupAt: "2099-12-10T18:00:00-05:00" },
+    { pickupAt: "2099-12-12T17:00:00-05:00" },
+  ],
+} as any;
+
 function renderMenuTabs({
   holidayOrder = null,
   initialTab,
   regularMenu = true,
-}: { holidayOrder?: any; initialTab?: string; regularMenu?: boolean } = {}) {
+  holiday = true,
+  pizza = false,
+}: {
+  holidayOrder?: any;
+  initialTab?: string;
+  regularMenu?: boolean;
+  holiday?: boolean;
+  pizza?: boolean;
+} = {}) {
   const data = mockMenuJson({ order: false });
   const holidayData = mockMenuJson({ order: false });
   holidayData.menu.name = "Passover Pre-Order";
@@ -31,7 +52,7 @@ function renderMenuTabs({
       <MenuTabs
         handleCreateHolidayOrder={mock(() => Promise.resolve())}
         handleCreateRegularOrder={mock(() => Promise.resolve())}
-        holidayMenu={holidayData.menu}
+        holidayMenu={holiday ? holidayData.menu : null}
         holidayOrder={holidayOrder}
         isEditingOrder={false}
         regularMenu={regularMenu ? data.menu : null}
@@ -39,6 +60,9 @@ function renderMenuTabs({
         setIsEditingOrder={mock(() => {})}
         user={data.user}
         initialTab={initialTab}
+        pizza={
+          pizza ? { data: pizzaData, panel: <p>The pizza panel</p> } : null
+        }
       />
     </SettingsContext.Provider>
   );
@@ -144,4 +168,70 @@ test("without ?tab=email the menus show as before", () => {
   renderMenuTabs();
   expect(screen.getByRole("tablist")).toBeTruthy();
   expect(screen.queryByText("Email Settings")).toBeNull();
+});
+
+test("hashOpensPizza", () => {
+  expect(hashOpensPizza("#pizza")).toBe(true);
+  expect(hashOpensPizza("#Pizza")).toBe(true);
+  expect(hashOpensPizza("#pizza-mazone")).toBe(false);
+  expect(hashOpensPizza("")).toBe(false);
+});
+
+test("/menu#pizza opens the Pizza tab", () => {
+  window.history.replaceState({}, "", "/menu?uid=abc#pizza");
+  renderMenuTabs({ pizza: true });
+  expect(selected(/Pizza Mazone/)).toBe("true");
+  expect(screen.getByText("The pizza panel")).toBeTruthy();
+});
+
+test("without a pizza menu, #pizza leaves the regular menu open", () => {
+  window.history.replaceState({}, "", "/menu#pizza");
+  renderMenuTabs();
+  expect(screen.queryByRole("tab", { name: /Pizza/ })).toBeNull();
+  expect(screen.getAllByRole("tab")[0].getAttribute("aria-selected")).toBe(
+    "true"
+  );
+});
+
+test("three tabs: arrow keys move through them and the hash follows", async () => {
+  const user = userEvent.setup();
+  renderMenuTabs({ pizza: true });
+  const tabs = screen.getAllByRole("tab");
+  expect(tabs).toHaveLength(3);
+
+  tabs[0].focus();
+  await user.keyboard("{ArrowRight}");
+  expect(selected(/Passover/)).toBe("true");
+  await user.keyboard("{ArrowRight}");
+  expect(selected(/Pizza Mazone/)).toBe("true");
+  expect(location.hash).toBe("#pizza");
+  expect(document.activeElement).toBe(
+    screen.getByRole("tab", { name: /Pizza Mazone/ })
+  );
+  await user.keyboard("{ArrowRight}");
+  expect(tabs[0].getAttribute("aria-selected")).toBe("true");
+  expect(location.hash).toBe("");
+  await user.keyboard("{ArrowLeft}");
+  expect(selected(/Pizza Mazone/)).toBe("true");
+});
+
+test("the Bread tab's card opens the Pizza tab", async () => {
+  const user = userEvent.setup();
+  renderMenuTabs({ pizza: true, holiday: false });
+  const card = screen.getByTestId("pizza-card");
+  expect(card.textContent).toContain("Pizza Mazone is here Thu & Sat");
+  expect(card.textContent).toContain("See this week's pies →");
+
+  await user.click(card);
+  expect(selected(/Pizza Mazone/)).toBe("true");
+  expect(location.hash).toBe("#pizza");
+});
+
+test("a hash change to #pizza switches to the Pizza tab", () => {
+  renderMenuTabs({ pizza: true });
+  act(() => {
+    window.location.hash = "#pizza";
+    window.dispatchEvent(new window.Event("hashchange"));
+  });
+  expect(selected(/Pizza Mazone/)).toBe("true");
 });

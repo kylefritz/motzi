@@ -1,0 +1,124 @@
+<% content_for :tab, "tonight" %>
+<% content_for :title, "Tonight" %>
+
+<% if @days.size > 1 %>
+  <nav class="pk-chips" aria-label="Night">
+    <% @days.each do |day| %>
+      <%= link_to day.pickup_at.strftime("%a %-m/%-d"), pizza_kitchen_tonight_path(day: day.id), class: "pk-chip",
+                  aria: { current: (day == @day ? "page" : nil) } %>
+    <% end %>
+  </nav>
+<% end %>
+
+<div class="pk-card">
+  <h1 class="pk-display"><%= @day.pickup_at.strftime("%A, %b %-d") %></h1>
+  <div class="pk-stats">
+    <div class="pk-stat">
+      <span class="pk-count"><%= @booked %></span>
+      <span class="pk-caption-soft">pies booked<%= " of #{@room}" if @room %></span>
+    </div>
+    <div class="pk-stat">
+      <span class="pk-count"><%= @picked_up %></span>
+      <span class="pk-caption-soft">picked up</span>
+    </div>
+    <div class="pk-stat">
+      <span class="pk-count"><%= PizzaKitchen.short_time(@day.order_deadline_at).sub(":00", "") %></span>
+      <span class="pk-caption-soft">online orders close<%= " #{@day.order_deadline_at.strftime('%a')}" if @day.order_deadline_at.to_date != @day.pickup_at.to_date %></span>
+    </div>
+  </div>
+  <%= link_to "Print labels (#{pluralize(@booked, 'pie')})", pizza_kitchen_labels_path(day: @day.id),
+              class: "pk-btn pk-btn-primary pk-btn-block" %>
+</div>
+
+<section class="pk-card" id="stock">
+  <h2 class="pk-title">86 something</h2>
+  <p class="pk-small pk-soft">Off means customers see it as out right away. Topping counts are what's left after pre-orders.</p>
+  <% @menu_items.each do |menu_item| %>
+    <% booked = @booked_by_item.fetch(menu_item.item_id, 0) %>
+    <div class="pk-stock-row">
+      <div class="pk-stack">
+        <span class="pk-heading <%= "pk-strike" unless menu_item.available %>"><%= menu_item.item.name %></span>
+        <% if menu_item.available %>
+          <span class="pk-small pk-soft"><%= booked.zero? ? "None booked yet" : "#{booked} booked tonight" %></span>
+        <% else %>
+          <span class="pk-small pk-danger">86’d · shows as out</span>
+        <% end %>
+      </div>
+      <%= render "pizza/shared/switch", url: toggle_pizza_kitchen_week_pizza_path(@menu, menu_item), extra: { day_id: @day.id },
+                 on: menu_item.available, label: "#{menu_item.item.name} available" %>
+    </div>
+  <% end %>
+  <% @modifiers.each do |modifier| %>
+    <div class="pk-stock-row">
+      <div class="pk-stack">
+        <span class="pk-heading <%= "pk-strike" unless modifier.available %>"><%= modifier.name %></span>
+        <% if !modifier.available %>
+          <span class="pk-small pk-danger">86’d · shows as out</span>
+        <% elsif modifier.limited? %>
+          <% left = modifier.remaining(@ordered_by_day, @day.id) %>
+          <span class="pk-small <%= left <= 2 ? "pk-warn" : "pk-soft" %>">
+            <%= "Sold out online · " if left.zero? %><%= left %> of <%= modifier.limit %> left<%= modifier.limit_period == "week" ? " this week" : " tonight" %>
+          </span>
+        <% else %>
+          <span class="pk-small pk-soft">No limit</span>
+        <% end %>
+      </div>
+      <%= render "pizza/shared/switch", url: toggle_pizza_kitchen_week_topping_path(@menu, modifier), extra: { day_id: @day.id },
+                 on: modifier.available, label: "#{modifier.name} available" %>
+    </div>
+  <% end %>
+</section>
+
+<section class="pk-card" id="pickups">
+  <h2 class="pk-title">Pickups</h2>
+  <% if @slots.empty? %>
+    <p class="pk-soft">No pickup times set for this night.</p>
+  <% end %>
+  <% @slots.each do |slot| %>
+    <div class="pk-slot">
+      <div class="pk-slot-time">
+        <span class="pk-slot-clock"><%= slot.at ? PizzaKitchen.short_time(slot.at) : "Other" %></span>
+        <% if slot.capacity %>
+          <%# one circle per spot: filled booked, empty open (#489) %>
+          <span class="pk-slot-dots" aria-hidden="true">
+            <svg width="<%= slot.capacity * 14 - 4 %>" height="10" viewBox="0 0 <%= slot.capacity * 14 - 4 %> 10">
+              <% slot.capacity.times do |i| %>
+                <circle cx="<%= i * 14 + 5 %>" cy="5" r="4" stroke="#B8793A" stroke-width="1.5" fill="<%= i < slot.pies ? "#B8793A" : "none" %>" data-booked="<%= i < slot.pies %>"></circle>
+              <% end %>
+            </svg>
+          </span>
+          <span class="pk-visually-hidden"><%= slot.pies %> of <%= slot.capacity %> booked</span>
+        <% end %>
+      </div>
+      <div class="pk-slot-orders">
+        <% if slot.orders.empty? %>
+          <span class="pk-small pk-soft">Open: walk-ins can take it</span>
+        <% end %>
+        <% slot.orders.each do |order| %>
+          <% user = order.user %>
+          <div class="pk-order <%= "pk-picked" if order.picked_up_at %>" id="order-<%= order.id %>">
+            <div class="pk-stack">
+              <span class="pk-heading"><%= user.name %></span>
+              <% PizzaKitchen.pies_for(order, @day).each do |order_item| %>
+                <span class="pk-small"><%= "#{order_item.quantity}× " if order_item.quantity > 1 %><%= order_item.display_name %></span>
+              <% end %>
+              <% if order.comments.present? %>
+                <span class="pk-small pk-warn">Note: <%= order.comments %></span>
+              <% end %>
+              <% if user.phone.present? %>
+                <a href="tel:<%= user.phone.gsub(/[^\d+]/, "") %>" class="pk-small pk-link"><%= number_to_phone(user.phone) %></a>
+              <% end %>
+              <span class="pk-caption-soft">
+                <%= order.stripe_charge_amount.nil? ? "Paid with #{pluralize(order.credits, 'credit')}" : "Paid by card #{number_to_currency(order.stripe_charge_amount)}" %>
+              </span>
+            </div>
+            <%= button_to pizza_kitchen_picked_up_path(order, day_id: @day.id), class: "pk-pickup #{'pk-pickup-on' if order.picked_up_at}",
+                          form_class: "pk-pickup-form", aria: { pressed: order.picked_up_at.present?.to_s, label: "#{user.name} picked up" } do %>
+              <%= order.picked_up_at ? "✓ Picked up" : "Picked up" %>
+            <% end %>
+          </div>
+        <% end %>
+      </div>
+    </div>
+  <% end %>
+</section>

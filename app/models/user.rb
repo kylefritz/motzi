@@ -76,6 +76,12 @@ class User < ApplicationRecord
     [ first_name, last_name ].compact.join(" ").presence || email
   end
 
+  # The pizza kitchen dashboard (/pizza/admin, #489) is for pizza chefs like
+  # Ezra and for admins. pizza_chef alone never opens ActiveAdmin.
+  def pizza_kitchen_access?
+    pizza_chef? || is_admin?
+  end
+
   def sort_key
     [ last_name, email ].compact.join(" ").downcase
   end

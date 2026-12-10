@@ -140,6 +140,13 @@ class ActiveSupport::TestCase
     end
   end
 
+  # The pizza_night fixture opens for orders once its week's regular menu has
+  # been emailed (#489). That menu isn't a fixture: many tests file menus
+  # under the current week, and pizza night's week is 26w50.
+  def email_pizza_week_menu!(emailed_at: Time.zone.parse("2026-12-07 10:00"))
+    Menu.create!(name: "week_26w50", week_id: "26w50", emailed_at: emailed_at)
+  end
+
   # Files a fixture menu under another week and moves its pickup days (and
   # deadlines) with it, so the label and the pickup days still agree.
   def refile_menu(menu, week_id)

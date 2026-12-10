@@ -28,6 +28,18 @@ class OrderPricing
 
   attr_reader :lines
 
+  # Credits one pre-order pie costs a member paying with credits (#489): the
+  # item's credits, plus its toppings' dollars at the item's credit value
+  # (price ÷ credits), rounded up. A $30, 4-credit pie is $7.50 a credit, so
+  # $4 + $2 of toppings is 1 more credit (5) and $4 + $4 is 2 more (6). nil
+  # when the item has no credit price.
+  def self.preorder_credits(item, modifiers)
+    return if item.credits.to_i <= 0 || item.price.to_d <= 0
+
+    topping_dollars = modifiers.sum(BigDecimal("0"), &:price)
+    item.credits + (topping_dollars.to_r * item.credits / item.price.to_r).ceil
+  end
+
   # cart_items are the attribute hashes OrdersController builds for order
   # items: { item_id:, quantity:, pickup_day_id:, modifier_ids: }. Every
   # line on a pre-order menu is fixed: that money is the guest chef's.

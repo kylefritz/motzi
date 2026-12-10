@@ -57,7 +57,8 @@ week_26w15:
   subscriber_note: |
     Regular bread this week!
 
-# pizza night (#449): Thursday 12/10/2026, opens Tue 12/8 at noon
+# pizza night (#449): Thursday 12/10/2026. It opens when its week's regular
+# menu is emailed (#489); tests create that menu with email_pizza_week_menu!
 pizza_night:
   name: Pizza Mazone
   week_id: 26w50

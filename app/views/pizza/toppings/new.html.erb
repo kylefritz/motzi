@@ -1,0 +1,8 @@
+<% content_for :tab, "week" %>
+<% content_for :title, "Add a topping" %>
+
+<div class="pk-card">
+  <%= link_to "← #{PizzaKitchen.week_label(@menu)}", pizza_kitchen_week_path(@menu, anchor: "toppings"), class: "pk-link pk-small" %>
+  <h1 class="pk-display">Add a topping</h1>
+  <%= render "form", modifier: @modifier, url: pizza_kitchen_week_toppings_path(@menu), method: :post %>
+</div>

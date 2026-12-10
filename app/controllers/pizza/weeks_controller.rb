@@ -1,0 +1,57 @@
+# This week (#489): the week card, Copy last week, nights, pizzas and
+# toppings. /pizza/admin shows the week Ezra is working on.
+class Pizza::WeeksController < Pizza::BaseController
+  before_action :load_menu, only: [ :show, :copy_last_week ]
+
+  def index
+    menu = PizzaKitchen.default_menu
+    return redirect_to new_pizza_kitchen_week_path unless menu
+
+    @menu = menu
+    render_week
+  end
+
+  def show
+    render_week
+  end
+
+  def new
+    newest = PizzaKitchen.menus_newest_first.first
+    @new_menu = Menu.new(menu_type: "preorder", week_id: PizzaKitchen.next_week_id,
+                         name: newest&.name.presence || "Pizza Mazone")
+  end
+
+  def create
+    @new_menu = Menu.new(menu_type: "preorder", name: params.dig(:week, :name).to_s.strip.presence || "Pizza Mazone",
+                         week_id: params.dig(:week, :week_id).to_s.strip.downcase)
+    if !@new_menu.week_id.match?(/\A\d{2}w\d{2}\z/)
+      @new_menu.errors.add(:week_id, "should look like 26w51")
+      render :new, status: :unprocessable_content
+    elsif @new_menu.save
+      redirect_to pizza_kitchen_week_path(@new_menu), notice: "#{PizzaKitchen.week_label(@new_menu)} is ready to fill in."
+    else
+      render :new, status: :unprocessable_content
+    end
+  end
+
+  def copy_last_week
+    previous = PizzaKitchen.copy_last_week!(@menu)
+    redirect_to pizza_kitchen_week_path(@menu), notice: "Copied #{PizzaKitchen.week_label(previous).sub('Week of ', 'the week of ')}. Check the nights and prices."
+  rescue PizzaKitchen::CopyError => e
+    redirect_to pizza_kitchen_week_path(@menu), alert: e.message
+  end
+
+  private
+
+  def render_week
+    @status = PizzaKitchen.status(@menu)
+    @previous = PizzaKitchen.previous_menu(@menu)
+    @weeks = PizzaKitchen.menus_newest_first.limit(20).to_a
+    @weeks.unshift(@menu) unless @weeks.include?(@menu)
+    @days = @menu.pickup_days.to_a
+    @menu_items = @menu.sorted_menu_items(includes: :item)
+    @modifiers = @menu.modifiers.includes(menu_items: :item).to_a
+    @ordered_by_day = Modifier.ordered_counts_by_day(@menu)
+    render :show
+  end
+end

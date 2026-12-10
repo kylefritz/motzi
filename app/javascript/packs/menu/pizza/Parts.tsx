@@ -1,0 +1,263 @@
+// The Pizza tab's read-only pieces (#489): the week's pies, the Bread tab's
+// card, the member's booked orders and the confirmation.
+import React from "react";
+import styled from "styled-components";
+import { formatMoney } from "accounting";
+
+import { parse } from "../../../lib/dates";
+import type { PlacedPreorder, PreorderResponse } from "../../../types/api";
+import { dollars, joinAnd, longDay, shortDay, slotTime } from "./logic";
+import * as S from "./styles";
+
+// One circle per spot at a pickup time: filled is booked, empty is open
+// (#489). Decorative; the time chip's aria-label says the same in words.
+export function SlotDots({
+  capacity,
+  booked,
+}: {
+  capacity: number;
+  booked: number;
+}) {
+  const size = 10;
+  const gap = 4;
+  return (
+    <svg
+      className="dots"
+      aria-hidden="true"
+      data-testid="slot-dots"
+      width={capacity * size + (capacity - 1) * gap}
+      height={size}
+      viewBox={`0 0 ${capacity * size + (capacity - 1) * gap} ${size}`}
+    >
+      {Array.from({ length: capacity }, (_, i) => (
+        <circle
+          key={i}
+          data-booked={i < booked}
+          cx={i * (size + gap) + size / 2}
+          cy={size / 2}
+          r={size / 2 - 1}
+          fill={i < booked ? S.CRUST : "none"}
+          stroke={S.CRUST}
+          strokeWidth={1.5}
+        />
+      ))}
+    </svg>
+  );
+}
+
+// The key under the times: ○ open  ● booked
+export function SlotKey() {
+  return (
+    <S.Small $soft data-testid="slot-key">
+      <KeyItem>
+        <SlotDots capacity={1} booked={0} /> open
+      </KeyItem>
+      <KeyItem>
+        <SlotDots capacity={1} booked={1} /> booked
+      </KeyItem>
+    </S.Small>
+  );
+}
+
+const KeyItem = styled.span`
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-right: 16px;
+`;
+
+// A drawn pie, since there's no photography yet
+function PieDrawing({ vegan }: { vegan: boolean }) {
+  return (
+    <svg viewBox="0 0 120 96" aria-hidden="true">
+      <circle cx="60" cy="48" r="46" fill={S.CRUST} />
+      <circle cx="60" cy="48" r="37" fill={S.RED} />
+      <circle cx="46" cy="36" r="7" fill={S.CREAM} />
+      <circle cx="72" cy="56" r="7" fill={S.CREAM} />
+      <circle cx="52" cy="64" r="5" fill={S.CREAM} />
+      {vegan && <circle cx="74" cy="34" r="4" fill={S.GREEN} />}
+    </svg>
+  );
+}
+
+export function Showcase({ data }: { data: PreorderResponse }) {
+  const { items, modifiers, member } = data;
+  const [first] = items;
+  const samePrice =
+    first &&
+    items.every((i) => i.price === first.price && i.credits === first.credits);
+  const priceLine = samePrice
+    ? [
+        dollars(first.price),
+        member?.canPayWithCredits && first.credits > 0
+          ? ` or ${first.credits} credits`
+          : "",
+        " a pie.",
+        modifiers.length ? " Toppings extra." : "",
+      ].join("")
+    : null;
+
+  return (
+    <S.Section aria-label="This week's pies" data-testid="pizza-showcase">
+      <S.Title>This week's pies</S.Title>
+      <S.Showcase>
+        {items.map((item) => (
+          <S.ShowcaseCard key={item.id}>
+            {item.image ? (
+              <img src={item.image} alt="" />
+            ) : (
+              <PieDrawing vegan={item.vegan} />
+            )}
+            <strong>{item.name}</strong>
+            {item.description && <small>{item.description}</small>}
+            {item.vegan && <S.Stamp $tone="vegan">Vegan</S.Stamp>}
+            {!item.available && <S.Stamp>Sold out</S.Stamp>}
+          </S.ShowcaseCard>
+        ))}
+      </S.Showcase>
+      {priceLine && <S.Small $soft>{priceLine}</S.Small>}
+    </S.Section>
+  );
+}
+
+// "Pizza Mazone is here Thu & Sat": the Bread tab's way to the Pizza tab
+export function BreadTabCard({
+  data,
+  onOpen,
+}: {
+  data: PreorderResponse;
+  onOpen: () => void;
+}) {
+  const days = joinAnd(data.pickupDays.map((d) => shortDay(d.pickupAt)));
+  return (
+    <CardLink
+      href="#pizza"
+      data-testid="pizza-card"
+      onClick={(e) => {
+        e.preventDefault();
+        onOpen();
+      }}
+    >
+      <svg width="56" height="56" viewBox="0 0 56 56" aria-hidden="true">
+        <circle cx="28" cy="28" r="26" fill={S.CRUST} />
+        <circle cx="28" cy="28" r="20" fill={S.RED} />
+        <circle cx="21" cy="22" r="4" fill={S.CREAM} />
+        <circle cx="34" cy="31" r="4" fill={S.CREAM} />
+        <circle cx="24" cy="36" r="3" fill={S.CREAM} />
+      </svg>
+      <span className="text">
+        <strong>
+          {data.menu?.name} is here{days ? ` ${days}` : ""}
+        </strong>
+        <span>See this week's pies →</span>
+      </span>
+    </CardLink>
+  );
+}
+
+const CardLink = styled.a`
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  text-decoration: none;
+  border: 1.5px solid ${S.CRUST};
+  border-radius: 6px;
+  padding: 14px;
+  margin-top: 24px;
+  background: ${S.WHEAT};
+  color: ${S.INK};
+  font-family: "Raleway", sans-serif;
+  &:hover {
+    text-decoration: none;
+    color: ${S.INK};
+  }
+  .text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  strong {
+    color: ${S.PURPLE};
+    font-size: 1.05rem;
+  }
+  .text > span {
+    color: ${S.INK_SOFT};
+    font-size: 0.9rem;
+  }
+`;
+
+// "Thu 6:30p"
+const pickupLabel = (iso: string | null) =>
+  iso ? `${shortDay(iso)} ${slotTime(iso)}` : "";
+
+// The member's pizza orders on this menu, one per pickup time
+export function BookedOrders({ data }: { data: PreorderResponse }) {
+  if (!data.myOrders.length) return null;
+  return (
+    <S.Booked data-testid="pizza-booked">
+      <S.Small>
+        <strong>You're booked</strong>
+      </S.Small>
+      <ul>
+        {data.myOrders.map((order) => (
+          <li key={order.id}>
+            {pickupLabel(order.pickupSlotAt)}:{" "}
+            {order.items
+              .map((l) =>
+                l.quantity > 1 ? `${l.quantity}x ${l.name}` : l.name
+              )
+              .join(", ")}
+            {order.paidWith === "credits"
+              ? ` · ${order.credits} credits`
+              : order.stripeChargeAmount !== null
+                ? ` · ${formatMoney(order.stripeChargeAmount)}`
+                : ""}
+          </li>
+        ))}
+      </ul>
+    </S.Booked>
+  );
+}
+
+export function Confirmation({
+  order,
+  onAnother,
+}: {
+  order: PlacedPreorder;
+  onAnother: () => void;
+}) {
+  return (
+    <S.Callout data-testid="pizza-confirmation" role="status">
+      <strong>We've got your order!</strong>
+      {order.pickupSlotAt && (
+        <p>
+          Pick up {longDay(order.pickupSlotAt)},{" "}
+          {parse(order.pickupSlotAt).toFormat("LLL d")} at{" "}
+          <strong>{slotTime(order.pickupSlotAt)}</strong>
+        </p>
+      )}
+      <ul>
+        {order.items.map((line, i) => (
+          <li key={i}>
+            {line.quantity > 1 && `${line.quantity}x `}
+            {line.name}
+          </li>
+        ))}
+      </ul>
+      {order.comments && <p>Your note: {order.comments}</p>}
+      <p>
+        {order.paidWith === "credits"
+          ? `Paid with ${order.credits} credits.`
+          : order.stripeChargeAmount !== null
+            ? `Paid ${formatMoney(order.stripeChargeAmount)} by card.`
+            : null}
+      </p>
+      <p>We emailed a confirmation to {order.email}.</p>
+      <div>
+        <S.SecondaryButton type="button" onClick={onAnother}>
+          Place another order
+        </S.SecondaryButton>
+      </div>
+    </S.Callout>
+  );
+}

@@ -1,0 +1,17 @@
+<% content_for :tab, "week" %>
+<% content_for :title, @day.long_name %>
+
+<div class="pk-card">
+  <%= link_to "← #{PizzaKitchen.week_label(@menu)}", pizza_kitchen_week_path(@menu, anchor: "days"), class: "pk-link pk-small" %>
+  <h1 class="pk-display"><%= @day.pickup_at.strftime("%A, %b %-d") %></h1>
+  <p class="pk-small pk-soft"><%= PizzaKitchen.day_math(@day) %></p>
+  <%= render "form", form: @form, url: pizza_kitchen_week_day_path(@menu, @day), method: :patch %>
+</div>
+
+<div class="pk-card">
+  <h2 class="pk-title">Remove this day</h2>
+  <p class="pk-small pk-soft">Only a day with no orders can be removed.</p>
+  <%= button_to "Remove #{@day.pickup_at.strftime('%A')}", pizza_kitchen_week_day_path(@menu, @day), method: :delete,
+                class: "pk-btn pk-btn-outline-danger pk-btn-block",
+                form: { onsubmit: "return confirm('Remove #{@day.long_name}?')" } %>
+</div>

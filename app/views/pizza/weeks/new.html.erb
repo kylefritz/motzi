@@ -1,0 +1,21 @@
+<% content_for :tab, "week" %>
+<% content_for :title, "New week" %>
+
+<div class="pk-card">
+  <h1 class="pk-display">New pizza week</h1>
+  <%= render "pizza/shared/errors", record: @new_menu %>
+  <%= form_with scope: :week, url: pizza_kitchen_weeks_path, class: "pk-form" do |f| %>
+    <label class="pk-field">
+      Week
+      <%= f.text_field :week_id, value: @new_menu.week_id, required: true, pattern: "\\d{2}w\\d{2}", class: "pk-input",
+                       inputmode: "text", autocapitalize: "off" %>
+      <span class="pk-small pk-soft">Motzi's week number, like <%= Time.zone.now.week_id %> for this week.</span>
+    </label>
+    <label class="pk-field">
+      Name
+      <%= f.text_field :name, value: @new_menu.name, class: "pk-input" %>
+    </label>
+    <%= f.submit "Create week", class: "pk-btn pk-btn-primary pk-btn-block" %>
+  <% end %>
+  <p class="pk-small pk-soft">Next, copy last week or add nights, pizzas and toppings.</p>
+</div>

@@ -9,6 +9,7 @@ class PizzaPreorderAdminTest < ActionDispatch::IntegrationTest
   def setup
     @menu = menus(:pizza_night)
     @day = pickup_days(:pizza_thu)
+    @weekly = email_pizza_week_menu!
     travel_to Time.zone.parse("2026-12-09 10:00")
     Setting.preorders_public = true # launched; the hidden gate is tested in pizza_preorder_gate_test.rb
   end
@@ -38,7 +39,8 @@ class PizzaPreorderAdminTest < ActionDispatch::IntegrationTest
 
     assert_select "#preorder-setup", /every 10 min, 2 per slot/
     assert_select "#preorder-setup", /Pepperoni/
-    assert_select "#preorder-setup", /2 of 3 left/
+    assert_select "#preorder-setup", /Thu 2 of 3/, "pepperoni's stock is per night"
+    assert_select "#preorder-setup", /when week_26w50 was emailed/
 
     assert_select "#preorder-pickup-list", /2 orders, 2 pizzas, \$60\.00 paid/
     rows = css_select("#preorder-pickup-table tbody tr").map(&:text)
@@ -62,13 +64,43 @@ class PizzaPreorderAdminTest < ActionDispatch::IntegrationTest
     assert_select "input[type=checkbox][name='modifier[menu_item_ids][]']", 2
 
     post "/admin/modifiers", params: { modifier: {
-      menu_id: @menu.id, name: "Hot honey", price: "2", limit: "8",
+      menu_id: @menu.id, name: "Hot honey", price: "2", limit_period: "week", limit: "8",
       menu_item_ids: [ menu_items(:pizza_plain_red).id ]
     } }
     assert_redirected_to "/admin/menus/#{@menu.id}#preorder-setup"
     honey = Modifier.find_by!(name: "Hot honey")
     assert_equal [ menu_items(:pizza_plain_red) ], honey.menu_items.to_a
-    assert_equal 8, honey.limit
+    assert_equal [ 8, "week" ], [ honey.limit, honey.limit_period ]
+    assert honey.available?
+
+    patch "/admin/modifiers/#{honey.id}", params: { modifier: { available: "0" } }
+    refute honey.reload.available?, "86'd"
+  end
+
+  test "a topping's limit needs a number unless it's No limit" do
+    topping = @menu.modifiers.new(name: "Anchovy", price: 2, limit_period: "night")
+    refute topping.valid?
+    assert_match "more than 0", topping.errors[:limit].join
+
+    topping.limit = 0
+    refute topping.valid?
+    topping.limit = 4
+    assert topping.valid?
+
+    topping.limit_period = "month"
+    refute topping.valid?
+
+    topping.limit_period = ""
+    assert topping.valid?
+    assert_nil topping.limit_period, "blank is No limit"
+    refute topping.limited?, "the limit is ignored with No limit"
+  end
+
+  test "pizza chefs and admins get the pizza kitchen" do
+    refute users(:jess).pizza_kitchen_access?
+    assert users(:kyle).pizza_kitchen_access?, "admin"
+    users(:jess).update!(pizza_chef: true)
+    assert users(:jess).pizza_kitchen_access?
   end
 
   test "admin sets a pickup day's time slots" do
@@ -98,12 +130,11 @@ class PizzaPreorderAdminTest < ActionDispatch::IntegrationTest
     get "/admin/menus/#{@menu.id}/edit"
     assert_response :success
     assert_select "option[value=preorder]"
-    assert_select "input[name='menu[opens_at]'][value='2026-12-08T12:00']"
+    assert_select "input[name='menu[opens_at]']", 0, "it opens when the week's menu is emailed (#489)"
+    assert_select "input[name='menu[max_per_order]']"
 
-    patch "/admin/menus/#{@menu.id}", params: { menu: { opens_at: "2026-12-08T13:00", max_per_order: "3" } }
-    @menu.reload
-    assert_equal Time.zone.parse("2026-12-08 13:00"), @menu.opens_at
-    assert_equal 3, @menu.max_per_order
+    patch "/admin/menus/#{@menu.id}", params: { menu: { max_per_order: "3" } }
+    assert_equal 3, @menu.reload.max_per_order
   end
 
   test "pre-order menus aren't emailed or made current by hand" do
@@ -127,14 +158,19 @@ class PizzaPreorderAdminTest < ActionDispatch::IntegrationTest
     refute_includes other_week.text_part.body.to_s, "Pizza Mazone"
   end
 
-  test "/menu links to the pre-order while it's open" do
+  test "/menu has a Pizza tab until pizza night is over" do
     menus(:week2).make_current!
     get "/menu"
-    assert_select "#preorder-banner a[href='/pizza']"
+    assert_select "#react-menu[data-pizza-menu-id='#{@menu.id}']"
 
     travel_to Time.zone.parse("2026-12-10 17:00") do
       get "/menu"
-      assert_select "#preorder-banner", 0, "closed: no banner"
+      assert_select "#react-menu[data-pizza-menu-id='#{@menu.id}']", 1, "closed: the tab says so"
+    end
+
+    travel_to Time.zone.parse("2026-12-11 09:00") do
+      get "/menu"
+      assert_select "#react-menu[data-pizza-menu-id]", 0, "over: no tab"
     end
   end
 

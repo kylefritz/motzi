@@ -50,8 +50,13 @@ class OrdersController < ApplicationController
     # validated up front so a bad cart never creates an order
     cart_items = order_item_attrs_for_cart(@menu, params.fetch(:cart))
     pickup_slot_at = pickup_slot_for_cart(@menu, cart_items) if @menu.preorder?
-    pricing = OrderPricing.new(menu: @menu, cart_items: cart_items)
-    enforce_minimum_price!(pricing)
+    if pay_with_credits?
+      # a member's credits instead of a card (#489): no charge, so no price
+      assign_preorder_credits!(@menu, cart_items)
+    else
+      pricing = OrderPricing.new(menu: @menu, cart_items: cart_items)
+      enforce_minimum_price!(pricing)
+    end
 
     @user, @order = Order.transaction do
       # Advisory lock prevents race condition where two simultaneous requests
@@ -61,20 +66,27 @@ class OrdersController < ApplicationController
         ActiveRecord::Base.sanitize_sql_array([ "SELECT pg_advisory_xact_lock(?)", lock_key ])
       )
 
-      if current_user&.order_for_menu(@menu).present?
+      # one order per member per menu, except pre-orders: one order is one
+      # pickup time, and a member may book several (#489)
+      if !@menu.preorder? && current_user&.order_for_menu(@menu).present?
         logger.warn "user=#{current_user.email} already placed an order for menu #{@menu.id}. returning current order"
         return render_current_order
       end
       if params.fetch(:cart).empty?
         raise OrderError.new("Add an item to your cart")
       end
-      enforce_item_limits!(@menu, cart_items)
-      enforce_preorder_limits!(@menu, cart_items, pickup_slot_at) if @menu.preorder?
+      if @menu.preorder?
+        # pizzas have no stock of their own: the slots and toppings cap them (#489)
+        enforce_preorder_limits!(@menu, cart_items, pickup_slot_at)
+      else
+        enforce_item_limits!(@menu, cart_items)
+      end
       user = current_user_or_create_user
       require_phone!(user) if @menu.preorder?
+      enforce_credit_balance!(user, cart_items) if pay_with_credits?
 
       # figure out if we need to charge this person or if we're using credits
-      if params[:price].present?
+      if !pay_with_credits? && params[:price].present?
         # pay what you can: the customer sets the price, which
         # enforce_minimum_price! has already checked covers fixed-price items
         price_cents = StripeCheckout.to_cents(price_param.clamp(0, pricing.maximum))
@@ -277,11 +289,17 @@ class OrdersController < ApplicationController
                                         .where(menu_items: { menu_id: menu.id })
                                         .pluck("menu_items.item_id", :modifier_id)
                                         .to_set
+    # pizzas switched off for the night (#489)
+    switched_off = menu.preorder? ? menu.menu_items.where(available: false).pluck(:item_id).to_set : Set.new
 
     cart.map do |cart_item_params|
       item_id = cart_item_params[:item_id].to_i
       pickup_day_id = (cart_item_params[:pickup_day_id] || pickup_days.first&.id).to_i
       modifier_ids = Array(cart_item_params[:modifier_ids]).map(&:to_i).uniq.sort
+
+      if switched_off.include?(item_id)
+        raise OrderError.new("#{Item.find(item_id).name} is off the menu tonight. Please remove it")
+      end
 
       modifier_ids.each do |modifier_id|
         next if allowed_modifiers.include?([ item_id, modifier_id ])
@@ -296,7 +314,8 @@ class OrdersController < ApplicationController
           raise OrderError.new("#{item_name.call} isn't on this menu. Please remove it from your cart")
         elsif !pickup_day_ids.include?(pickup_day_id)
           raise OrderError.new("#{item_name.call} has a pickup day that isn't part of this menu")
-        elsif item_id != Item::PAY_IT_FORWARD_ID && !offered.include?([ item_id, pickup_day_id ])
+        # every pizza on a pre-order menu is offered on each of its days (#489)
+        elsif item_id != Item::PAY_IT_FORWARD_ID && !menu.preorder? && !offered.include?([ item_id, pickup_day_id ])
           day = pickup_days.find { |pd| pd.id == pickup_day_id }.day_str
           raise OrderError.new("#{item_name.call} isn't available for #{day} pickup. Please remove it from your cart")
         end
@@ -318,6 +337,10 @@ class OrdersController < ApplicationController
     raise OrderError.new("Pick one pickup day for your order") if pickup_day_ids.size > 1
 
     pickup_day = menu.pickup_days.find_by(id: pickup_day_ids.first)
+    # each pickup day of a multi-day menu closes at its own deadline (#489)
+    if pickup_day && current_admin_user.blank? && Time.zone.now > pickup_day.order_deadline_at
+      raise OrderError.new("Ordering for #{pickup_day.long_name} is closed")
+    end
     return unless pickup_day&.slotted?
 
     requested = Time.zone.parse(params[:pickup_slot_at].to_s) if params[:pickup_slot_at].present?
@@ -356,15 +379,58 @@ class OrdersController < ApplicationController
     cart_items.each { |attrs| attrs[:modifier_ids].each { |id| wanted[id] += attrs[:quantity].to_i } }
     return if wanted.empty?
 
-    modifiers = menu.modifiers.unscope(:order).where(id: wanted.keys).where.not(limit: nil).order(:id).lock.to_a
-    return if modifiers.empty?
+    # Every chosen topping is locked, so an 86 can't slip past. Stock counts
+    # pizzas on this pickup day ("night") or the whole menu ("week") (#489).
+    modifiers = menu.modifiers.unscope(:order).where(id: wanted.keys).order(:id).lock.to_a
+    unavailable = modifiers.find { |modifier| !modifier.available? }
+    raise OrderError.new("#{unavailable.name} is out tonight. Please remove it") if unavailable
 
-    ordered = Modifier.ordered_counts(menu)
-    modifiers.each do |modifier|
-      left = modifier.remaining(ordered.fetch(modifier.id, 0))
+    limited = modifiers.select(&:limited?)
+    return if limited.empty?
+
+    pickup_day_id = cart_items.first[:pickup_day_id]
+    ordered = Modifier.ordered_counts_by_day(menu)
+    limited.each do |modifier|
+      left = modifier.remaining(ordered, pickup_day_id)
       next if wanted[modifier.id] <= left
       raise OrderError.new(left.zero? ? "#{modifier.name} is sold out. Please remove it" : "Only #{left} #{modifier.name} left. Please update your order")
     end
+  end
+
+  # A member paying for a pre-order with credits (#489) rather than a card.
+  # Card checkout stays the default.
+  def pay_with_credits?
+    @menu&.preorder? && params[:pay_with] == "credits"
+  end
+
+  # Prices each pie in credits (OrderPricing.preorder_credits) onto its order
+  # item, where the balance query and ledger read it. Only a signed-in member
+  # (or one using their menu-email link) has credits to spend.
+  def assign_preorder_credits!(menu, cart_items)
+    if params.include?(:email) || current_user.blank?
+      raise OrderError.new("Sign in to pay with credits")
+    end
+
+    items = Item.where(id: cart_items.map { |attrs| attrs[:item_id] }).index_by(&:id)
+    modifiers = menu.modifiers.where(id: cart_items.flat_map { |attrs| attrs[:modifier_ids] }).index_by(&:id)
+    cart_items.each do |attrs|
+      item = items.fetch(attrs[:item_id])
+      credits = OrderPricing.preorder_credits(item, attrs[:modifier_ids].filter_map { |id| modifiers[id] })
+      raise OrderError.new("#{item.name} can't be paid for with credits. Please pay by card") unless credits
+      attrs[:credits] = credits
+    end
+  end
+
+  # Checked inside the order transaction, after the advisory lock on this
+  # member and menu, so two pizza orders can't both spend the same credits.
+  def enforce_credit_balance!(user, cart_items)
+    needed = cart_items.sum { |attrs| attrs[:credits] * attrs[:quantity].to_i }
+    balance = user.credits
+    return if needed <= balance
+
+    raise OrderError.new(
+      "This order takes #{needed} credits and you have #{balance}. Pay by card instead, or buy more credits."
+    )
   end
 
   # Ezra calls if something's wrong with a pizza, so a pre-order needs a
@@ -376,7 +442,7 @@ class OrdersController < ApplicationController
   end
 
   def render_not_open_yet
-    render_validation_failed("pre-orders open #{@menu.opens_at.strftime('%A %-m/%-d at %-l:%M%P').sub(':00', '')}")
+    render_validation_failed("Orders open when this week's menu goes out")
   end
 
   # Rejects a cart that would push an item past its limit for a pickup day

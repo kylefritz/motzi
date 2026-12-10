@@ -1,0 +1,44 @@
+<%# A topping. locals: modifier, url, method %>
+<%= render "pizza/shared/errors", record: modifier %>
+<%= form_with model: modifier, scope: :topping, url: url, method: method, class: "pk-form" do |f| %>
+  <label class="pk-field">
+    Name
+    <%= f.text_field :name, required: true, class: "pk-input", placeholder: "Pepperoni" %>
+  </label>
+  <label class="pk-field">
+    Price ($)
+    <%= f.number_field :price, min: 0, step: "0.01", required: true, inputmode: "decimal", class: "pk-input",
+                       value: modifier.price && number_with_precision(modifier.price, precision: 2, strip_insignificant_zeros: true) %>
+    <span class="pk-small pk-soft">Added to the pizza's price. 0 for free.</span>
+  </label>
+
+  <fieldset class="pk-fieldset">
+    <legend>Pizzas that can have it</legend>
+    <% chosen = modifier.menu_items.map(&:id) %>
+    <% @menu.sorted_menu_items(includes: :item).each do |menu_item| %>
+      <label class="pk-check">
+        <%= check_box_tag "topping[menu_item_ids][]", menu_item.id, chosen.include?(menu_item.id), id: "topping_pizza_#{menu_item.id}" %>
+        <%= menu_item.item.name %>
+      </label>
+    <% end %>
+    <% if @menu.menu_items.none? %>
+      <p class="pk-small pk-soft">Add pizzas first, then pick which can have it.</p>
+    <% end %>
+    <%= hidden_field_tag "topping[menu_item_ids][]", "", id: nil %>
+  </fieldset>
+
+  <div class="pk-field-row pk-field-row-end">
+    <label class="pk-field">
+      Limit
+      <%= f.select :limit_period, [ [ "No limit", "" ], [ "Per night", "night" ], [ "Per week", "week" ] ], {},
+                   class: "pk-input", data: { limit_period: "topping-limit-count" } %>
+    </label>
+    <label class="pk-field" id="topping-limit-count">
+      How many
+      <%= f.number_field :limit, min: 1, step: 1, inputmode: "numeric", class: "pk-input pk-input-short" %>
+    </label>
+  </div>
+  <p class="pk-small pk-soft">How many pizzas can have it, across every pizza: each night, or all week.</p>
+
+  <%= f.submit "Save", class: "pk-btn pk-btn-primary pk-btn-block" %>
+<% end %>
