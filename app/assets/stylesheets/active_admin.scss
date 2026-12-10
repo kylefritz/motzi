@@ -1374,6 +1374,13 @@ body.admin_dashboard table.subscribers {
   }
 }
 
+// Pizza nights: their own section under the bread, marked in Crust
+// (guest-chef / pre-order color).
+.panel.what-to-make-pizza-panel > h3 {
+  color: $dash-crust;
+  border-left: 3px solid $dash-crust;
+}
+
 .dash-chart {
   position: relative;
   width: 100%;

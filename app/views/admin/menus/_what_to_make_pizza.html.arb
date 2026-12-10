@@ -1,0 +1,10 @@
+# The dashboard's pizza section: one card per pizza night of the week, kept
+# apart from the bread "What to bake" list (Russell bakes, Ezra makes pizza).
+# No 86 switches here; those live in the kitchen's What to make page.
+# locals: preps (PizzaKitchen.prep_for_days(...), in night order)
+# Three columns like the bread, so a single night is one card wide, not the whole row.
+div class: "what-to-bake-grid what-to-make-pizza-grid", style: "--bake-cols: 3" do
+  preps.each do |prep|
+    render "admin/menus/pizza_prep_card", prep: prep
+  end
+end

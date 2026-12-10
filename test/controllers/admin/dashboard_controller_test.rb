@@ -44,15 +44,16 @@ class Admin::DashboardControllerTest < ActionDispatch::IntegrationTest
     assert_el_count 1, "#what-to-bake-Sat"
     assert_el_count 1, "#what-to-bake-Fri .breads", "single combined table per date"
 
-    # Fri: almond cake (1) + classic (1 regular + 3 holiday = 4) + matzo toffee (1) + rye (1) + total (7) = 5 rows
+    # Fri: the weekly menu's items first (classic: 1 regular + 3 holiday = 4,
+    # rye 1), then the holiday menu's (almond cake 1, matzo toffee 1), then total
     rows = document_root_element.css("#what-to-bake-Fri .breads tbody tr").map do |tr|
       tr.css("td").map { |td| td.text.strip }
     end
     assert_equal [
-      [ "Almond Cake", "1" ],
       [ "Classic", "4" ],
-      [ "Matzo Toffee", "1" ],
       [ "Rye Five Ways", "1" ],
+      [ "Almond Cake", "1" ],
+      [ "Matzo Toffee", "1" ],
       [ "TOTAL", "7" ]
     ], rows
 
@@ -60,6 +61,27 @@ class Admin::DashboardControllerTest < ActionDispatch::IntegrationTest
     assert_select "#what-to-bake-Fri .holiday-tag", 1
     assert_select "#what-to-bake-Fri a.what-to-bake-pickup-link[href=?]", "/admin/pickup_lists/2026-09-25"
     assert_select "#what-to-bake-Sat .what-to-bake-date", text: "Sat 9/26"
+  end
+
+  test "what to bake lists items in the menu's order, not by name, with Pay It Forward last" do
+    menu = menus(:week1)
+    # Menu order: Rye, Pumpkin, Classic (reverse of alphabetical)
+    { rye: 0, pumpkin: 1, classic: 2 }.each do |item, position|
+      mi = menu.menu_items.find_or_create_by!(item: items(item))
+      mi.update!(sort_order: position)
+    end
+    thu = menu.pickup_days.min_by(&:pickup_at)
+    order = menu.orders.create!(user: users(:jess))
+    order.order_items.create!(item: items(:pay_it_forward), pickup_day: thu, quantity: 1)
+    order.order_items.create!(item: items(:pumpkin), pickup_day: thu, quantity: 2)
+    order.order_items.create!(item: items(:rye), pickup_day: thu, quantity: 1)
+
+    get "/admin/dashboard"
+    assert_response :success
+
+    names = document_root_element.css("#what-to-bake-Thu .breads tbody tr").map { |tr| tr.at_css("td").text.strip }
+    assert_equal [ "Rye Five Ways", "Pumpkin", "Classic" ], names & [ "Rye Five Ways", "Pumpkin", "Classic" ], "menu order"
+    assert_equal [ "Pay it forward", "TOTAL" ], names.last(2), "Pay It Forward after the breads, then the total"
   end
 
   test "dashboard wraps multi-week holiday what-to-bake in a grid with unique ids and dates" do
