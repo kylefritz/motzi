@@ -4,6 +4,7 @@ import { act, cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import MenuTabs, {
+  tabDates,
   hashOpensHoliday,
   hashOpensPizza,
   menuSlug,
@@ -93,19 +94,19 @@ test("hashOpensHoliday matches #holiday and words of the menu name", () => {
 
 test("the regular menu opens first without a hash", () => {
   renderMenuTabs();
-  expect(selected(/Passover/)).toBe("false");
+  expect(selected(/^Holiday/)).toBe("false");
 });
 
 test("/menu#passover deep-links to the holiday menu", () => {
   window.history.replaceState({}, "", "/menu?uid=abc#passover");
   renderMenuTabs();
-  expect(selected(/Passover/)).toBe("true");
+  expect(selected(/^Holiday/)).toBe("true");
 });
 
 test("an unrelated hash leaves the regular menu open", () => {
   window.history.replaceState({}, "", "/menu#thanksgiving");
   renderMenuTabs();
-  expect(selected(/Passover/)).toBe("false");
+  expect(selected(/^Holiday/)).toBe("false");
 });
 
 test("switching tabs keeps the hash (and the query) in step", async () => {
@@ -113,13 +114,13 @@ test("switching tabs keeps the hash (and the query) in step", async () => {
   window.history.replaceState({}, "", "/menu?uid=abc");
   renderMenuTabs();
 
-  await user.click(screen.getByRole("tab", { name: /Passover/ }));
-  expect(selected(/Passover/)).toBe("true");
+  await user.click(screen.getByRole("tab", { name: /^Holiday/ }));
+  expect(selected(/^Holiday/)).toBe("true");
   expect(location.hash).toBe("#passover-pre-order");
   expect(location.search).toBe("?uid=abc");
 
   await user.click(screen.getAllByRole("tab")[0]);
-  expect(selected(/Passover/)).toBe("false");
+  expect(selected(/^Holiday/)).toBe("false");
   expect(location.hash).toBe("");
   expect(location.search).toBe("?uid=abc");
 });
@@ -130,13 +131,13 @@ test("a hash change while the page is open switches tabs", () => {
     window.location.hash = "#holiday";
     window.dispatchEvent(new window.Event("hashchange"));
   });
-  expect(selected(/Passover/)).toBe("true");
+  expect(selected(/^Holiday/)).toBe("true");
 
   act(() => {
     window.history.replaceState({}, "", "/menu");
     window.dispatchEvent(new window.Event("hashchange"));
   });
-  expect(selected(/Passover/)).toBe("false");
+  expect(selected(/^Holiday/)).toBe("false");
 });
 
 test("holiday badge is visible before placing order", () => {
@@ -182,7 +183,7 @@ test("hashOpensPizza", () => {
 test("/menu#pizza opens the Pizza tab", () => {
   window.history.replaceState({}, "", "/menu?uid=abc#pizza");
   renderMenuTabs({ pizza: true });
-  expect(selected(/Pizza Mazone/)).toBe("true");
+  expect(selected(/^Pizza$/)).toBe("true");
   expect(screen.getByText("The pizza panel")).toBeTruthy();
 });
 
@@ -203,18 +204,18 @@ test("three tabs: arrow keys move through them and the hash follows", async () =
 
   tabs[0].focus();
   await user.keyboard("{ArrowRight}");
-  expect(selected(/Passover/)).toBe("true");
+  expect(selected(/^Holiday/)).toBe("true");
   await user.keyboard("{ArrowRight}");
-  expect(selected(/Pizza Mazone/)).toBe("true");
+  expect(selected(/^Pizza$/)).toBe("true");
   expect(location.hash).toBe("#pizza");
   expect(document.activeElement).toBe(
-    screen.getByRole("tab", { name: /Pizza Mazone/ })
+    screen.getByRole("tab", { name: /^Pizza$/ })
   );
   await user.keyboard("{ArrowRight}");
   expect(tabs[0].getAttribute("aria-selected")).toBe("true");
   expect(location.hash).toBe("");
   await user.keyboard("{ArrowLeft}");
-  expect(selected(/Pizza Mazone/)).toBe("true");
+  expect(selected(/^Pizza$/)).toBe("true");
 });
 
 test("the Bread tab's card opens the Pizza tab", async () => {
@@ -225,7 +226,7 @@ test("the Bread tab's card opens the Pizza tab", async () => {
   expect(card.textContent).toContain("See this week's pies →");
 
   await user.click(card);
-  expect(selected(/Pizza Mazone/)).toBe("true");
+  expect(selected(/^Pizza$/)).toBe("true");
   expect(location.hash).toBe("#pizza");
 });
 
@@ -235,7 +236,7 @@ test("a hash change to #pizza switches to the Pizza tab", () => {
     window.location.hash = "#pizza";
     window.dispatchEvent(new window.Event("hashchange"));
   });
-  expect(selected(/Pizza Mazone/)).toBe("true");
+  expect(selected(/^Pizza$/)).toBe("true");
 });
 
 // "all menus should show the subscriber and credits header": once, above
@@ -246,7 +247,7 @@ test("a member sees the subscriber and credits header once on every tab", async 
   const user = userEvent.setup();
   renderMenuTabs({ pizza: true });
 
-  for (const tab of [/week 5/, /Passover/, /Pizza Mazone/]) {
+  for (const tab of [/^Weekly bread$/, /^Holiday/, /^Pizza$/]) {
     const button = screen
       .getAllByRole("tab")
       .find((t) => tab.test(t.textContent || ""))!;
@@ -263,7 +264,7 @@ test("Email settings works from the Pizza tab", async () => {
   const user = userEvent.setup();
   window.history.replaceState({}, "", "/menu#pizza");
   renderMenuTabs({ pizza: true });
-  expect(selected(/Pizza Mazone/)).toBe("true");
+  expect(selected(/^Pizza$/)).toBe("true");
 
   await user.click(screen.getByText("Email settings"));
   expect(screen.getByText("Email Settings")).toBeTruthy();
@@ -278,4 +279,34 @@ test("a guest sees no subscriber header on any tab", async () => {
     await user.click(button);
     expect(headers()).toHaveLength(0);
   }
+});
+
+test("tabs say Weekly bread, Holiday with its dates, and Pizza", () => {
+  renderMenuTabs({ pizza: true });
+  const tabs = screen.getAllByRole("tab");
+  expect(tabs[0].textContent).toBe("Weekly bread");
+  expect(tabs[1].textContent).toMatch(/^Holiday\d/);
+  expect(tabs[2].textContent).toBe("Pizza");
+  // the full names are still there on hover
+  expect(tabs[1].getAttribute("title")).toBe("Passover Pre-Order");
+  expect(tabs[2].getAttribute("title")).toBe("Pizza Mazone");
+});
+
+test("tabDates lists every day, writing each month once", () => {
+  const at = (d: string) => ({ pickupAt: `${d}T10:00:00-05:00` });
+  // the real holiday menu: 4 pickups, out of order
+  expect(
+    tabDates([
+      at("2026-12-23"),
+      at("2026-12-17"),
+      at("2026-12-19"),
+      at("2026-12-18"),
+    ])
+  ).toBe("12/17, 18, 19, 23");
+  // two pickups on one day show once
+  expect(tabDates([at("2026-12-18"), at("2026-12-18")])).toBe("12/18");
+  // across New Year
+  expect(tabDates([at("2026-12-31"), at("2027-01-02"), at("2026-12-30")])).toBe(
+    "12/30, 31, 1/2"
+  );
 });
