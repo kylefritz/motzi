@@ -6,9 +6,15 @@ class EmailTestJob < ApplicationJob
     user = User.kyle
     raise "User.kyle not found — seed the database first" unless user
 
+    # The member emails cc a member's additional_email, and Kyle's is Meg's:
+    # test sends go to Kyle alone. In memory only; nothing is saved.
+    user.additional_email = nil
+
     menu = Menu.current
     order = user.orders.includes(order_items: :item).last
+    order&.user = user
     credit_item = user.credit_items.last
+    credit_item&.user = user
 
     # Weekly menu email
     MenuMailer.with(menu: menu, user: user).weekly_menu_email.deliver_now

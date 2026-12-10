@@ -15,6 +15,7 @@
         "isCurrent",
         "orderingDeadlineText",
         "enablePayWhatYouCan",
+        "payWhatYouCanHtml",
         "pickupDays",
         "items"
       ],
@@ -26,6 +27,7 @@
         "isCurrent": { "type": "boolean" },
         "orderingDeadlineText": { "type": "string" },
         "enablePayWhatYouCan": { "type": "boolean" },
+        "payWhatYouCanHtml": { "type": "string" },
         "pickupDays": {
           "type": "array",
           "items": {
@@ -195,6 +197,7 @@
         "isCurrent",
         "orderingDeadlineText",
         "enablePayWhatYouCan",
+        "payWhatYouCanHtml",
         "pickupDays",
         "items"
       ],
@@ -206,6 +209,7 @@
         "isCurrent": { "type": "boolean" },
         "orderingDeadlineText": { "type": "string" },
         "enablePayWhatYouCan": { "type": "boolean" },
+        "payWhatYouCanHtml": { "type": "string" },
         "pickupDays": {
           "type": "array",
           "items": {

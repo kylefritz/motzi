@@ -109,6 +109,8 @@ class User < ApplicationRecord
   # vanity users
   #
   KYLE_EMAIL = "kyle.p.fritz@gmail.com"
+  # Mail meant for Kyle alone (alerts, reports, feedback, test sends) goes to
+  # User.kyle.email, never email_list: his additional_email is Meg's.
   def self.kyle
     User.find_by(email: KYLE_EMAIL)
   end

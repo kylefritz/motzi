@@ -187,7 +187,7 @@ export default function App({ pizzaMenuId }: AppProps = {}) {
   const order = data?.order || null;
   const holidayMenu = data?.holidayMenu || null;
   const holidayOrder = data?.holidayOrder || null;
-  const { enablePayWhatYouCan } = menu || {};
+  const { enablePayWhatYouCan, payWhatYouCanHtml } = menu || {};
   // waits for the pizza menu too, so its tab doesn't appear late
   const loading = !data || pizza === undefined;
   const showTabs = !error && !loading && (!!holidayMenu || !!pizza);
@@ -196,6 +196,7 @@ export default function App({ pizzaMenuId }: AppProps = {}) {
     <SettingsContext.Provider
       value={{
         enablePayWhatYouCan,
+        payWhatYouCanHtml,
         bundles,
         onRefresh: refresh,
         showCredits: !_.isNil(user), // could push this setting into marketplace vs menu?

@@ -19,6 +19,12 @@ class OpsMailerTest < ActionMailer::TestCase
     refute_equal CUSTOMER_FROM, OPS_FROM
   end
 
+  test "a backup alert goes to Kyle alone, not his additional email (Meg's)" do
+    email = BackupAlertMailer.backup_failed("RuntimeError", "boom")
+    assert_equal [ users(:kyle).email ], email.to
+    assert_empty Array(email.cc)
+  end
+
   test "OPS_MAIL_FROM overrides the ops from-address" do
     with_env("OPS_MAIL_FROM", "Bakery Robot <robot@motzibread.com>") do
       assert_equal "Bakery Robot <robot@motzibread.com>", OpsMailer.from_address
