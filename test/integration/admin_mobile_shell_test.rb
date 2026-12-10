@@ -43,7 +43,7 @@ class AdminMobileShellTest < ActionDispatch::IntegrationTest
 
   # What the phone top bar and its drawer are built from
   # (app/javascript/lib/adminNavDrawer.ts reads this markup).
-  test "the header has a linked site title, the tabs with the current one marked (Pizza beside Menus), and the utility links" do
+  test "the header has a linked site title, the tabs with the current one marked (Pizza after Orders), and the utility links" do
     get "/admin/users"
 
     assert_select "#header > #site_title a[href='/admin']", 1
@@ -52,9 +52,9 @@ class AdminMobileShellTest < ActionDispatch::IntegrationTest
     assert_select "#header > ul#tabs > li.has_nested#advanced > ul > li > a", minimum: 5
     assert_equal %w[current_user logout],
                  css_select("#header > ul#utility_nav > li").map { |li| li["id"] }
-    # bread Menus, then the pizza kitchen, side by side in the tabs
+    # the pizza kitchen comes right after Orders
     tabs = css_select("#header > ul#tabs > li > a").map { |a| a.text.strip }
-    assert_equal [ "🍞 Menus", "🍕 Pizza" ], tabs[tabs.index("🍞 Menus"), 2]
+    assert_equal [ "Orders", "🍕 Pizza" ], tabs[tabs.index("Orders"), 2]
     assert_select "#tabs #pizza_kitchen a[href='/admin/pizza']", text: "🍕 Pizza"
   end
 
