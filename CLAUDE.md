@@ -199,7 +199,13 @@ bin/prod-logs --since 6h                  # 30m, 6h, 2d, or an ISO time
 bin/prod-logs --since 2d -q "status=5"    # filter (case-insensitive)
 ```
 
-`LogDrain.fetch(since:)` reads it from Ruby; `CaptureDynoMetricsJob` uses it. **Env vars on Heroku:** `LOG_DRAIN_URL` (`https://logs.thepuff.co/motzi`) and `LOG_DRAIN_READ_TOKEN`. The Heroku drain URL carries the write token (`DRAIN_TOKEN`) as basic auth. Both tokens are worker secrets; see the worker's README to rotate them.
+`LogDrain.fetch(since:)` reads it from Ruby; `CaptureDynoMetricsJob` uses it. Both tokens (`DRAIN_TOKEN` to write, `READ_TOKEN` to read) are worker secrets; see the worker's README to rotate them.
+
+How logs get there depends on the platform:
+- **Heroku:** Heroku's logplex drain POSTs to `/motzi/drain`; the drain URL carries `DRAIN_TOKEN` as basic auth. The app ships nothing itself.
+- **Railway** (no log drain feature): the app ships its own Rails log. `LogShipper` (`lib/log_shipper.rb`) tees the production logger's stdout lines into a bounded queue (10k lines; drops and counts when full) and a background thread POSTs batches (500 lines or every 2s) as JSON to `/motzi/ingest` with `Authorization: Bearer <DRAIN_TOKEN>`. Stdout is unchanged, so Railway's own log view still works. Lines read back as `app[web]: …` (Heroku's are `app[web.1]: …`). Only Rails logger output is shipped, not Puma's own stdout.
+
+**Env vars:** both platforms read with `LOG_DRAIN_URL` (`https://logs.thepuff.co/motzi`) and `LOG_DRAIN_READ_TOKEN`. Railway also needs `LOG_SHIP_URL` (same URL) and `LOG_SHIP_TOKEN` (the worker's `DRAIN_TOKEN`); optional `LOG_SHIP_PROCESS` (default `web`). The shipper never runs when `DYNO` is set (Heroku).
 
 ## Email log archive
 
