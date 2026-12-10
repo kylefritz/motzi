@@ -30,6 +30,11 @@ class Setting < RailsSettings::Base
   # change both on the kitchen's Accounting tab.
   field :pizza_motzi_cut_percent, default: 10, type: :float
 
+  # The guest chef's logo (an Active Storage blob id), uploaded in the pizza
+  # kitchen. While the Pizza tab is open on /menu it takes the Motzi logo's
+  # place. Blank: the Motzi logo stays. See PizzaKitchen.logo_path.
+  field :pizza_logo_blob_id, type: :integer, default: nil
+
   # Edits to the marketing site's words, { block key => text }; see
   # MarketingCopy (Admin → Marketing Site). Blocks not here show their original.
   field :marketing_copy, type: :hash, default: {}

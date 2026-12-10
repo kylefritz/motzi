@@ -42,6 +42,36 @@
   <% end %>
 </div>
 
+<section class="pk-card" id="note">
+  <h2 class="pk-title">Note for customers</h2>
+  <p class="pk-small pk-soft">Shows under the banner on the Pizza tab. Say what makes the pizza special. Copy last week brings it along.</p>
+  <%= form_with url: note_pizza_kitchen_week_path(@menu), method: :patch, class: "pk-form", id: "pizza-note-form" do %>
+    <%= text_area_tag :menu_note, @menu.menu_note, rows: 5, class: "pk-input", id: "menu_note",
+                      aria: { label: "Note for customers" },
+                      placeholder: "Naturally leavened dough, fermented for 3 days…" %>
+    <p class="pk-small pk-soft">Markdown works: **bold**, *italic*, links.</p>
+    <%= submit_tag "Save note", class: "pk-btn pk-btn-primary" %>
+  <% end %>
+</section>
+
+<section class="pk-card" id="logo">
+  <h2 class="pk-title">Logo</h2>
+  <p class="pk-small pk-soft">Takes the Motzi logo's place at the top of the page while the Pizza tab is open. The same logo every week.</p>
+  <div class="pk-photo-current">
+    <%= image_tag(PizzaKitchen.logo_path || "pizza-mazone-logo.png", alt: "Pizza logo", class: "pk-logo-preview", height: 120) %>
+    <% if PizzaKitchen.logo_blob %>
+      <%= button_to "Use the original logo", pizza_kitchen_logo_path(week: @menu.id), method: :delete,
+                    class: "pk-btn pk-btn-outline", form: { id: "pizza-logo-reset" } %>
+    <% end %>
+  </div>
+  <%= form_with url: pizza_kitchen_logo_path(week: @menu.id), method: :patch, multipart: true, class: "pk-form", id: "pizza-logo-form" do %>
+    <label for="logo_file" class="pk-small">New logo</label>
+    <%= file_field_tag :logo, id: "logo_file", accept: "image/*", class: "pk-file" %>
+    <p class="pk-small pk-soft">A PNG with a see-through background looks best. Up to 10 MB.</p>
+    <%= submit_tag "Upload logo", class: "pk-btn pk-btn-outline" %>
+  <% end %>
+</section>
+
 <section class="pk-card" id="days">
   <h2 class="pk-title">Days &amp; times</h2>
   <% if @days.empty? %>

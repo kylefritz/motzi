@@ -125,3 +125,7 @@ json.cancelled_order_id @cancelled_order_id
 
 # Where to write when something can't be done here (a card order to cancel)
 json.contact_email Setting.shop.email_reply_to
+
+# The guest chef's logo: the site header shows it while the Pizza tab is open.
+# One uploaded in the kitchen wins; else the Pizza Mazone logo we ship.
+json.logo PizzaKitchen.logo_path || asset_path("pizza-mazone-logo.png")

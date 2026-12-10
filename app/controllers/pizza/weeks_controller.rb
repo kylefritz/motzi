@@ -1,7 +1,7 @@
 # This week (#489): the week card, Copy last week, nights, pizzas and
 # toppings. /admin/pizza shows the week Ezra is working on.
 class Pizza::WeeksController < Pizza::BaseController
-  before_action :load_menu, only: [ :show, :copy_last_week, :send_menu ]
+  before_action :load_menu, only: [ :show, :copy_last_week, :send_menu, :update_note ]
   before_action :forbid_unless_admin!, only: :send_menu
 
   def index
@@ -43,6 +43,14 @@ class Pizza::WeeksController < Pizza::BaseController
     redirect_to pizza_kitchen_week_path(@menu), notice: "Copied #{PizzaKitchen.week_label(previous).sub('Week of ', 'the week of ')}. Check the nights and prices."
   rescue PizzaKitchen::CopyError => e
     redirect_to pizza_kitchen_week_path(@menu), alert: e.message
+  end
+
+  # The week's note for customers (menus.menu_note, Markdown), shown under the
+  # banner on the Pizza tab. Copy last week brings it along.
+  def update_note
+    @menu.update!(menu_note: params[:menu_note].to_s.strip.presence)
+    redirect_to pizza_kitchen_week_path(@menu, anchor: "note"), status: :see_other,
+                notice: @menu.menu_note ? "Saved the note. Customers see it on the Pizza tab." : "Note removed."
   end
 
   # In a week with no bread menu, an admin emails the pizza menu to

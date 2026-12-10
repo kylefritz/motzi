@@ -304,4 +304,5 @@ export type PreorderResponse = {
   } | null;
   cancelledOrderId: null | number;
   contactEmail: string;
+  logo: string;
 };
