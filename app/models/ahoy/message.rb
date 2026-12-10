@@ -5,4 +5,7 @@ class Ahoy::Message < ApplicationRecord
   belongs_to :menu, optional: true
   belongs_to :pickup_day, optional: true
   belongs_to :order, optional: true
+
+  # Which service sent it (db/migrate/20261210140000). NULL: unknown (dev/test).
+  enum :provider, { sendgrid: 1, cloudflare: 2 }, prefix: :sent_via, validate: { allow_nil: true }
 end
