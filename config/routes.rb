@@ -4,6 +4,9 @@ Rails.application.routes.draw do
 
   root to: "home#show"
 
+  # Liveness check for the host's healthcheck (Railway): 200 once Rails boots.
+  get "/up", to: "rails/health#show", as: :rails_health_check
+
   get  "/about",     to: "about#show"
   get  "/subscribe", to: "subscribe#show"
   get  "/contact",   to: "contact#show"

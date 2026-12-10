@@ -3,7 +3,9 @@ default: &default
   encoding: unicode
   # For details on connection pooling, see Rails configuration guide
   # https://guides.rubyonrails.org/configuring.html#database-pooling
-  pool: <%= ENV.fetch("RAILS_MAX_THREADS") { 5 } %>
+  # Puma threads, plus Solid Queue's threads when it runs inside Puma
+  # (3 workers + dispatcher + scheduler + supervisor heartbeat; see queue.yml).
+  pool: <%= ENV.fetch("RAILS_MAX_THREADS") { 5 }.to_i + (ENV["SOLID_QUEUE_IN_PUMA"].present? ? 6 : 0) %>
 
 development:
   <<: *default

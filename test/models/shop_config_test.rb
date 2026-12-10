@@ -38,6 +38,12 @@ class ShopConfigTest < ActiveSupport::TestCase
     assert_equal "motzibread.com", ShopConfig.app_domain(env)
   end
 
+  test "app_domain uses Railway's public domain until CANONICAL_HOST is set" do
+    env = { "RAILWAY_PUBLIC_DOMAIN" => "motzi-production.up.railway.app" }
+    assert_equal "motzi-production.up.railway.app", ShopConfig.app_domain(env)
+    assert_equal "motzibread.com", ShopConfig.app_domain(env.merge("CANONICAL_HOST" => "motzibread.com"))
+  end
+
   test "app_domain falls back to the heroku app name" do
     assert_equal "motzibread-pr-9.herokuapp.com", ShopConfig.app_domain("HEROKU_APP_NAME" => "motzibread-pr-9")
     assert_equal "motzibread-pr-9.herokuapp.com",

@@ -1,0 +1,14 @@
+/.git
+/.github
+/.claude
+/.env*
+/config/master.key
+/log/*
+/tmp/*
+/storage/*
+/node_modules
+/public/vite*
+/coverage
+/test/visual/screenshots
+/cloudflare/workers/*/node_modules
+.DS_Store

@@ -1,0 +1,12 @@
+# Railway service config (#487). Heroku uses Procfile + app.json instead.
+[build]
+builder = "DOCKERFILE"
+dockerfilePath = "Dockerfile"
+
+[deploy]
+# Replaces Heroku's release phase: migrations, Solid Queue tables, seeds.
+preDeployCommand = "/bin/sh -c \"PG_TRANSACTION_TIMEOUT=0 exec bin/rails release\""
+healthcheckPath = "/up"
+healthcheckTimeout = 120
+restartPolicyType = "ON_FAILURE"
+restartPolicyMaxRetries = 5

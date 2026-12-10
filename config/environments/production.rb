@@ -60,6 +60,8 @@ Rails.application.configure do
 
   # Force all access to the app over SSL, use Strict-Transport-Security, and use secure cookies.
   config.force_ssl = true
+  # The platform healthcheck calls /up over plain HTTP inside its network.
+  config.ssl_options = { redirect: { exclude: ->(request) { request.path == "/up" } } }
 
   # :debug logged every SQL query, which pushed everything else out of
   # Heroku's 1,500-line buffer within minutes. Logs now also go to the log
