@@ -135,7 +135,9 @@ ActiveAdmin.register_page "Dashboard" do
       end
       column span: 3 do
         bake_menus = [ menu, holiday_menu ].compact
-        render "admin/menus/what_to_bake", { menus: bake_menus }
+        panel "What to bake", id: "what-to-bake" do
+          render "admin/menus/what_to_bake", { menus: bake_menus }
+        end
       end
     end
 

@@ -1263,6 +1263,88 @@ body.admin_dashboard table.subscribers {
   }
 }
 
+.what-to-bake-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--bake-cols, 3), minmax(0, 1fr));
+  gap: 12px;
+  align-items: start;
+
+  > .what-to-bake-card {
+    float: none !important;
+    width: auto !important;
+    margin-right: 0 !important;
+    min-width: 0;
+    border: 1px solid $dash-line;
+    border-top: 3px solid $primary;
+    border-radius: 3px;
+    background: #fffdfa;
+    overflow: hidden;
+
+    &.what-to-bake-holiday {
+      border-top-color: $dash-crust;
+    }
+  }
+
+  .what-to-bake-card-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 10px;
+    border-bottom: 1px solid $dash-line;
+    background: #faf5ec;
+  }
+
+  .what-to-bake-card-title {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    min-width: 0;
+
+    .holiday-tag {
+      margin-left: 0;
+    }
+  }
+
+  .what-to-bake-date {
+    font-size: 1.05em;
+    font-weight: 600;
+    color: $primary;
+    white-space: nowrap;
+  }
+
+  .what-to-bake-holiday .what-to-bake-date {
+    color: $dash-crust;
+  }
+
+  .what-to-bake-pickup-link {
+    font-size: 0.85em;
+    white-space: nowrap;
+  }
+
+  table.breads {
+    margin-bottom: 0;
+
+    th,
+    td {
+      padding: 5px 10px;
+    }
+
+    td:last-child,
+    th:last-child {
+      white-space: nowrap;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+
+    tbody tr:last-child td {
+      border-top: 1px solid $dash-line;
+      background: #faf5ec;
+    }
+  }
+}
+
 .dash-chart {
   position: relative;
   width: 100%;
@@ -1271,7 +1353,17 @@ body.admin_dashboard table.subscribers {
   overflow: hidden;
 }
 
+@media (max-width: 1100px) {
+  .what-to-bake-grid {
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  }
+}
+
 @media (max-width: 800px) {
+  .what-to-bake-grid {
+    grid-template-columns: 1fr;
+  }
+
   .dash-row.dash-row-wide-narrow,
   .dash-row.dash-row-halves {
     grid-template-columns: 1fr;
