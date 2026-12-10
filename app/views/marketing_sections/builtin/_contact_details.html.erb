@@ -1,0 +1,4 @@
+<section class="contact-details" <%= sec %>>
+  <address <%= copy_attrs(:contact_address) %>><%= safe_join(MarketingCopy.lines(:contact_address), tag.br) %></address>
+  <p><%= copy(:contact_phone) %></p>
+</section>

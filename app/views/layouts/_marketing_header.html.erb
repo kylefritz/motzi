@@ -3,9 +3,10 @@
   <nav class="marketing-nav">
     <a href="/menu">Order</a>
     <%= holiday_menu_link %>
-    <a href="/about">Our Process</a>
-    <a href="/subscribe">How It Works</a>
-    <a href="/contact">Contact Us</a>
+    <%# the pages that aren't hidden, then pages an admin added to the nav (MarketingPage) %>
+    <% marketing_nav_pages(:nav).each do |nav_page| %>
+      <a href="<%= nav_page.path %>"><%= nav_page.title %></a>
+    <% end %>
     <a href="https://www.instagram.com/motzi.bread" target="_blank" rel="noopener"><img src="https://motzi.s3.us-east-1.amazonaws.com/public/marketing/40898a93cfff4578b1779073137eb1b4.png" alt="Follow Motzi on Instagram"></a>
     <% if user_signed_in? %>
       <a href="/menu">Account</a>
@@ -18,8 +19,18 @@
     <% end %>
   </nav>
 </header>
-<div class="marketing-announcement">
-  <%# words from Admin → Marketing Site (MarketingCopy) %>
-  <p class="marketing-announcement-cta"><%= copy(:banner_cta) %></p>
-  <p><%= copy(:banner_hours) %></p>
-</div>
+<%# Words from Admin → Marketing Site (MarketingCopy). An emptied line isn't
+    rendered, and with both empty there's no strip at all. Admins get the
+    empty pieces too (hidden until Edit page), so they can type words back in. %>
+<% cta_blank = MarketingCopy.text(:banner_cta).blank? %>
+<% hours_blank = MarketingCopy.text(:banner_hours).blank? %>
+<% if marketing_editor? || !(cta_blank && hours_blank) %>
+  <div class="marketing-announcement<%= " ms-blank" if cta_blank && hours_blank %>">
+    <% if marketing_editor? || !cta_blank %>
+      <p class="marketing-announcement-cta<%= " ms-blank" if cta_blank %>"><%= copy(:banner_cta) %></p>
+    <% end %>
+    <% if marketing_editor? || !hours_blank %>
+      <p class="<%= "ms-blank" if hours_blank %>"><%= copy(:banner_hours) %></p>
+    <% end %>
+  </div>
+<% end %>

@@ -1,0 +1,12 @@
+<header class="page-hero" <%= sec %>>
+  <div class="page-hero-text">
+    <h1><%= copy(:subscribe_title) %></h1>
+    <div class="lede"><%= copy(:subscribe_lede) %></div>
+  </div>
+</header>
+
+<% unless Setting.accepting_subscribers %>
+  <section>
+    <span class="badge-soldout">Currently Sold Out</span>
+  </section>
+<% end %>

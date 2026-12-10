@@ -16,16 +16,43 @@ class MarketingCopyTest < ActiveSupport::TestCase
     end
   end
 
-  test "an edit is stored; a blank box or the original text isn't" do
+  test "an edit is stored; the original text isn't; an emptied box shows nothing" do
     changed = MarketingCopy.update!("banner_hours" => "Closed for winter break starting December 24th.\r\n",
-                                    "home_title" => "Community Bakery", "about_title" => "  ")
+                                    "home_title" => "Community Bakery")
     assert_equal [ "banner_hours" ], changed
     assert_equal({ "banner_hours" => "Closed for winter break starting December 24th." }, Setting.marketing_copy)
     assert MarketingCopy.edited?(:banner_hours)
 
-    assert_equal [ "banner_hours" ], MarketingCopy.update!("banner_hours" => "")
-    assert_equal({}, Setting.marketing_copy)
+    # empty means blank (#544), not "back to the original"
+    assert_equal [ "banner_hours", "about_title" ], MarketingCopy.update!("banner_hours" => "", "about_title" => "  ")
+    assert_equal({ "banner_hours" => "", "about_title" => "" }, Setting.marketing_copy)
+    assert MarketingCopy.edited?(:banner_hours)
+    assert_equal "", MarketingCopy.text(:banner_hours)
+    assert_equal "", MarketingCopy.html(:banner_hours)
+    assert_equal "", MarketingCopy.html(:about_title)
     assert_equal [], MarketingCopy.update!("banner_hours" => "", "nope" => "x")
+  end
+
+  test "an emptied block of lines or paragraphs renders nothing" do
+    MarketingCopy.update!("home_taglines" => "", "home_find_us" => "")
+    assert_equal [], MarketingCopy.lines(:home_taglines)
+    assert_equal "", MarketingCopy.html(:home_find_us)
+  end
+
+  test "put back the original" do
+    MarketingCopy.update!("banner_hours" => "", "home_title" => "Neighborhood Bakery")
+    assert_equal [ "banner_hours" ], MarketingCopy.reset!(:banner_hours)
+    assert_equal MarketingCopy.block(:banner_hours).original, MarketingCopy.text(:banner_hours)
+    assert_not MarketingCopy.edited?(:banner_hours)
+    assert_equal "Neighborhood Bakery", MarketingCopy.text(:home_title)
+
+    # typing the original back does the same
+    assert_equal [ "home_title" ], MarketingCopy.update!("home_title" => "Community Bakery")
+    assert_equal({}, Setting.marketing_copy)
+    # a reset wins over the box sent with it
+    MarketingCopy.update!("home_title" => "Bread")
+    MarketingCopy.update!({ "home_title" => "Bread!" }, [ "home_title" ])
+    assert_equal({}, Setting.marketing_copy)
   end
 
   test "a line renders inline; links leaving the site open a new tab" do

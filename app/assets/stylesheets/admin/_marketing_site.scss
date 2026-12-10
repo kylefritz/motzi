@@ -83,3 +83,70 @@
   padding: 12px 0;
   background: linear-gradient(rgba(255, 255, 255, 0), #fff 30%);
 }
+
+// Pages and History panels (#544)
+table.ms-pages,
+table.ms-history {
+  width: 100%;
+
+  td {
+    vertical-align: top;
+  }
+
+  form {
+    display: inline-block;
+    margin: 0 4px 4px 0;
+  }
+
+  .ms-path {
+    color: $ink-soft;
+    font-size: 13px;
+  }
+}
+
+.ms-page-actions a.button {
+  margin: 0 4px 4px 0;
+}
+
+// Hide, Put in nav, Put back: secondary actions, white with a purple border
+body.active_admin input[type="submit"].ms-quiet,
+body.active_admin button.ms-reset {
+  @include am-btn;
+  @include am-btn-outline;
+}
+
+.ms-reset {
+  margin-top: 8px;
+}
+
+.ms-new-page {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid $line;
+
+  h4 {
+    margin: 0 0 8px;
+  }
+
+  label {
+    display: block;
+    font-weight: 600;
+    margin-bottom: 10px;
+  }
+
+  .ms-input {
+    display: block;
+    width: 100%;
+    max-width: 28em;
+    box-sizing: border-box;
+    margin-top: 4px;
+  }
+
+  .ms-check {
+    font-weight: 400;
+  }
+}
+
+.ms-boxes-title {
+  margin: 24px 0 6px;
+}

@@ -1,7 +1,71 @@
 module MarketingHelper
-  # A block of the marketing site's words (MarketingCopy), as HTML
+  # A block of the marketing site's words (MarketingCopy), as HTML. For an
+  # admin it's wrapped in an element the on-page editor (#544) can find and
+  # make editable; visitors get exactly the HTML they always got.
   def copy(key)
-    MarketingCopy.html(key)
+    html = MarketingCopy.html(key)
+    return html unless marketing_editor?
+
+    kind = MarketingCopy.block(key).kind
+    content_tag(kind == :line ? :span : :div, html, data: copy_data(key))
+  end
+
+  # What the editor needs to know about a block: its key and kind, and
+  # whether it's been edited (then it offers "Put back the original")
+  def copy_data(key)
+    { copy_key: key, copy_kind: MarketingCopy.block(key).kind, copy_edited: MarketingCopy.edited?(key) || nil }
+  end
+
+  # The editor's attributes for an element that already holds a block's words
+  # (an <address> of lines); nothing for visitors
+  def copy_attrs(key)
+    return "" unless marketing_editor?
+    tag.attributes(data: copy_data(key))
+  end
+
+  # Several elements that are one block (the home page's taglines): wrapped
+  # for the editor, bare for visitors
+  def copy_lines_wrapper(key, **attrs, &block)
+    inner = capture(&block)
+    return inner unless marketing_editor?
+    content_tag(:div, inner, **attrs, data: copy_data(key))
+  end
+
+  # An added section's editable field (heading, body, label)
+  def field_attrs(name, kind)
+    return "" unless marketing_editor?
+    tag.attributes(data: { field: name, copy_kind: kind })
+  end
+
+  # A page's sections, top to bottom
+  def marketing_sections(page)
+    safe_join(page.layout.map { |section| marketing_section(page, section) })
+  end
+
+  def marketing_section(page, section)
+    data = {}
+    if marketing_editor?
+      locked = MarketingPage::LOCKED_SECTIONS.include?(section["key"]) || nil
+      data = { section_id: section["id"], section_type: section["type"], section_key: section["key"], section_locked: locked }.compact
+    end
+    partial = section["type"] == "builtin" ? "marketing_sections/builtin/#{section['key']}" : "marketing_sections/#{section['type']}"
+    render partial, section: section, page: page, sec: tag.attributes(data: data), sec_data: data
+  end
+
+  # Where a photo section's picture is served from: a resized copy when it can
+  # be resized, else the file itself
+  def marketing_photo_path(blob)
+    if blob.variable?
+      rails_representation_path(blob.representation(MarketingPage::PHOTO_SIZE), only_path: true)
+    else
+      rails_blob_path(blob, only_path: true)
+    end
+  end
+
+  # Nav and footer links: the built-in pages that aren't hidden, then added
+  # pages that asked to be there
+  def marketing_nav_pages(where)
+    where == :footer ? MarketingPage.in_footer : MarketingPage.in_nav
   end
 
   NUMBERS_IN_WORDS = %w[one two three four five six seven eight nine ten eleven twelve].freeze

@@ -4,8 +4,6 @@ class SeoController < ApplicationController
   skip_before_action :authenticate_user!
   skip_before_action :push_gon
 
-  MARKETING_PATHS = %w[/ /about /subscribe /contact].freeze
-
   helper_method :marketing_url
 
   def robots
@@ -16,7 +14,8 @@ class SeoController < ApplicationController
   def sitemap
     return head :not_found unless Setting.marketing_live?
 
-    @paths = MARKETING_PATHS
+    # hidden pages are left out; pages an admin added are listed (#544)
+    @paths = MarketingPage.all_pages.reject(&:hidden?).map(&:path)
   end
 
   private

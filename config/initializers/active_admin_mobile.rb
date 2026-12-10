@@ -14,6 +14,8 @@ module AdminMobileHead
     within head do
       meta name: "viewport", content: "width=device-width, initial-scale=1"
       text_node helpers.vite_typescript_tag("admin_mobile")
+      # "Ask Kyle to change something" (#544), on every admin page
+      text_node helpers.render("shared/ask_kyle")
     end
   end
 end

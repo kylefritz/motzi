@@ -1,0 +1,5 @@
+<% url = section["url"].presence || "/" %>
+<% external = url.match?(%r{\Ahttps?://}i) %>
+<div class="cta-row ms-section ms-button" <%= sec %> <%= marketing_editor? ? tag.attributes(data: { url: url }) : "" %>>
+  <%= link_to url, class: "cta-primary", target: (external ? "_blank" : nil), rel: (external ? "noopener" : nil) do %><span <%= field_attrs("label", :line) %>><%= MarketingCopy.inline(section["label"].to_s) %></span><% end %>
+</div>

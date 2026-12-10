@@ -1,0 +1,6 @@
+<section class="ms-section ms-text" <%= sec %>>
+  <% if section["heading"].present? || marketing_editor? %>
+    <h2 <%= field_attrs("heading", :line) %>><%= MarketingCopy.inline(section["heading"].to_s) %></h2>
+  <% end %>
+  <div class="ms-body" <%= field_attrs("body", :markdown) %>><%= MarketingCopy.paragraphs(section["body"]) %></div>
+</section>

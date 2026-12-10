@@ -18,6 +18,36 @@
 
 entries:
   - date: 2026-12-10
+    title: Edit the marketing pages on the page
+    body: >-
+      On the marketing site, press Edit page (bottom left) and type right where the words are. Add,
+      move and remove sections, with photos and buttons. Marketing Site in admin adds new pages,
+      hides them, and has a History list where Put back undoes a save.
+    audience: admins
+    href: /admin/marketing_site
+    highlight: marketing-pages
+    prs: [ 545 ]
+    landed_by: [ kylefritz ]
+    screenshots:
+      - file: edit-page.webp
+        alt: "The home page in Edit page mode on a phone: the banner being typed in, with Bold, Link, Cancel and Save at the top"
+
+  - date: 2026-12-10
+    title: Ask Kyle to change something
+    body: >-
+      The Ask Kyle button is on every page you work in. Tap the things you mean or circle a spot,
+      write what should change, and Send. Kyle's answer shows up under your request on that page,
+      with a link to the change.
+    audience: chefs
+    href: /admin/pizza
+    highlight: ask-kyle
+    prs: [ 545 ]
+    landed_by: [ kylefritz ]
+    screenshots:
+      - file: ask-kyle.webp
+        alt: "The Ask Kyle panel on a phone: a numbered pin on a title, a circled paragraph, and a note saying what to change"
+
+  - date: 2026-12-10
     title: What's New
     body: >-
       This page lists what shipped, newest first. Show me takes you straight to the new thing and
