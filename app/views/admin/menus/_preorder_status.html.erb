@@ -1,9 +1,13 @@
-<%# Pre-order menus (#449) go live by themselves when the week's regular menu is emailed (#489). %>
+<%# Pre-order menus (#449) go live by themselves when the week's regular menu is emailed (#489).
+    In a week with no regular menu, an admin emails the pizza menu itself. %>
 <p>
   <% if menu.pickup_days.empty? %>
     Add a pickup day before it can take orders.
   <% elsif menu.ordering_closed? %>
     Online ordering closed <%= menu.latest_deadline.strftime("%a %-m/%-d at %-l:%M%P") %>.
+  <% elsif menu.not_open_yet? && menu.emails_on_its_own? %>
+    No bread menu this week. Shows at <%= link_to preorder_url, preorder_path %> as opening soon,
+    and goes live when it's emailed to subscribers.
   <% elsif menu.not_open_yet? %>
     Shows at <%= link_to preorder_url, preorder_path %> as opening when this week's menu goes out.
     Orders open when this week's regular menu is emailed.
@@ -12,6 +16,20 @@
     at <%= link_to preorder_url, preorder_path %>, until <%= menu.latest_deadline.strftime("%a %-m/%-d at %-l:%M%P") %>.
   <% end %>
 </p>
+<% if menu.emailed_at.present? %>
+  <p>Emailed to subscribers <strong title="<%= menu.emailed_at.to_fs(:long) %>"><%= time_ago_in_words(menu.emailed_at) %></strong> ago.</p>
+<% end %>
+<% if menu.emails_on_its_own? %>
+  <% if (error = menu.preorder_publish_error) %>
+    <p id="pizza-send-blocked"><em><%= error %></em></p>
+  <% elsif (num_to_email = SendWeeklyMenuJob.users_to_email_count(menu)) > 0 %>
+    <%= button_to("Email pizza menu to subscribers", email_menu_admin_menu_path(menu),
+                  method: :post, form: { id: "pizza-send" },
+                  data: { confirm: "Email this pizza menu to #{num_to_email} subscribers?" }) %>
+  <% else %>
+    <p>All subscribers have already been emailed this menu.</p>
+  <% end %>
+<% end %>
 <% if !menu.current? && menu.pickup_days.any? && !menu.ordering_closed? %>
   <p><em>Another pre-order menu with an earlier pickup day is showing at /pizza first.</em></p>
 <% end %>

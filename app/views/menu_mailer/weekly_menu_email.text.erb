@@ -1,5 +1,25 @@
 <%= Setting.shop.name %> - <%= @menu.name %>
 ===============================================
+<% if @menu.preorder? %>
+<% if @note.present? %>
+
+<%= @note %>
+<% end %>
+
+<%= @menu.preorder_summary %>
+
+<% @menu.sorted_menu_items(includes: :item).select(&:available).each do |menu_item| %>
+- <%= menu_item.item.name %><%= " (vegan)" if menu_item.item.vegan %>, <%= number_to_currency(menu_item.item.price, strip_insignificant_zeros: true) %>
+<% end %>
+<% if (slotted = @menu.pickup_days.find(&:slotted?)) %>
+
+Hot from the oven at your time. We fire <%= pluralize(slotted.slot_capacity, "pie") %> every <%= slotted.slot_minutes %> minutes, timed to your pickup. Please come at your time: early and your pie isn't out yet, late and it's cooling on the counter.
+<% end %>
+
+Order pizza: <%= current_menu_url(uid: @user.hashid, anchor: "pizza") %>
+
+<%= render partial: 'menu_mailer/credits_remaining' %>
+<% else %>
 
 <%= @menu.subscriber_note %>
 
@@ -15,5 +35,6 @@ Pre-order: <%= @preorder.name %>. <%= @preorder.preorder_summary %>
 <% end %>
 
 <%= ordering_deadline_text(@menu) %>.
+<% end %>
 
 <%= render partial: 'shared_mailer/email_preferences_link' %>

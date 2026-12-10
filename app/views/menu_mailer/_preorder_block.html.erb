@@ -1,0 +1,31 @@
+<%# Pizza night or another pre-order (#449). In the weekly menu email it's a
+    short block with a link; in a pizza-only email (no bread menu that week)
+    it also lists the pies and the "come at your time" note. %>
+<% details = local_assigns.fetch(:details, false) %>
+<mj-text padding="16px 20px" container-background-color="#F7E4C6" font-size="15px" line-height="1.6" color="#2E2927" padding-bottom="16px">
+  <span style="color: #B8793A; font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase;">Pre-order</span><br />
+  <% unless details %><strong style="color: #352C63; font-size: 18px;"><%= preorder.name %></strong><br /><% end %>
+  <%= preorder.preorder_summary %><br />
+  <% if details %>
+    <% pies = preorder.sorted_menu_items(includes: :item).select(&:available) %>
+    <% if pies.any? %>
+      <span style="display: block; padding-top: 12px;">
+        <% pies.each do |menu_item| %>
+          <span style="display: block; padding: 4px 0;">
+            <strong><%= menu_item.item.name %></strong><% if menu_item.item.vegan %>&nbsp;<span style="color: #6B615B; font-size: 12px;">(vegan)</span><% end %>&nbsp;·&nbsp;<span style="font-family: Oswald, 'Arial Narrow', sans-serif; color: #352C63;"><%= number_to_currency(menu_item.item.price, strip_insignificant_zeros: true) %></span>
+            <% if menu_item.item.description.present? %><br /><span style="color: #6B615B; font-size: 13px;"><%= menu_item.item.description %></span><% end %>
+          </span>
+        <% end %>
+      </span>
+    <% end %>
+    <% if (slotted = preorder.pickup_days.find(&:slotted?)) %>
+      <span style="display: block; padding-top: 12px;">
+        <strong>Hot from the oven at your time.</strong>
+        We fire <%= pluralize(slotted.slot_capacity, "pie") %> every <%= slotted.slot_minutes %> minutes, timed to your pickup.
+        Please come at your time: early and your pie isn't out yet, late and it's cooling on the counter.
+      </span>
+    <% end %>
+  <% else %>
+    <a href="<%= link %>" style="color: #352C63; font-weight: 700;">Pre-order at <%= preorder_url.sub(%r{\Ahttps?://}, "") %></a>
+  <% end %>
+</mj-text>

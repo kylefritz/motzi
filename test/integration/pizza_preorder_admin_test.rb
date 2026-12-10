@@ -137,8 +137,10 @@ class PizzaPreorderAdminTest < ActionDispatch::IntegrationTest
     assert_equal 3, @menu.reload.max_per_order
   end
 
-  test "pre-order menus aren't emailed or made current by hand" do
-    assert_raises(Menu::PublishError) { @menu.publish_to_subscribers! }
+  # Emailed on its own only in a week with no bread menu: pizza_send_test.rb
+  test "pre-order menus aren't emailed in a week with a bread menu, or made current by hand" do
+    error = assert_raises(Menu::PublishError) { @menu.publish_to_subscribers! }
+    assert_match "Pizza goes out in week_26w50's email", error.message
     assert_raises(RuntimeError) { @menu.make_current! }
   end
 
