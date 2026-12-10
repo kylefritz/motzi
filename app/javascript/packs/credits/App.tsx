@@ -45,14 +45,19 @@ export default function App() {
               <label htmlFor="credit_entry_memo" className="label">
                 Memo
               </label>
-              <input type="text" ref={memoRef} />
+              <input id="credit_entry_memo" type="text" ref={memoRef} />
             </li>
 
             <li className="number input optional numeric stringish">
               <label htmlFor="credit_entry_quantity" className="label">
                 Quantity
               </label>
-              <input step="any" type="number" ref={quantityRef} />
+              <input
+                id="credit_entry_quantity"
+                step="any"
+                type="number"
+                ref={quantityRef}
+              />
             </li>
           </ol>
         </fieldset>
