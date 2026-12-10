@@ -289,7 +289,11 @@ class Menu < ApplicationRecord
   # Several days are joined: "Thursday 12/10, pickup 6:00pm–8:30pm and
   # Saturday 12/12, pickup 5:00pm–7:00pm." For the weekly menu email, the
   # /menu banner and the /pizza preview card.
-  def preorder_summary
+  #
+  # as_sent: the text of an email that opens ordering itself (a pizza menu
+  # in a week with no bread menu), so a test send or preview before it goes
+  # out doesn't say orders open later.
+  def preorder_summary(as_sent: false)
     days = pickup_days.to_a
     return "" if days.empty?
 
@@ -299,7 +303,7 @@ class Menu < ApplicationRecord
       "#{day.long_name}, pickup #{times}"
     end.to_sentence + "."
     next_deadline = days.map(&:order_deadline_at).select { |at| at > Time.zone.now }.min
-    if not_open_yet?
+    if not_open_yet? && !as_sent
       text + " Orders open when this week's menu goes out."
     elsif next_deadline
       text + " Order by #{next_deadline.strftime('%a %-m/%-d at %-l:%M%P')}."

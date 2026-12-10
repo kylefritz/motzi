@@ -25,6 +25,22 @@ class MenuMailerTest < ActionMailer::TestCase
   end
 
   # A week with no bread menu: the pizza menu goes out on its own.
+  # The test email (or preview) goes before the send that opens ordering,
+  # so it mustn't say orders open later
+  test "a pizza-only email sent before the menu is emailed says when to order by" do
+    menu = menus(:pizza_night)
+    menu.update!(emailed_at: nil)
+    assert menu.emails_on_its_own?
+
+    travel_to Time.zone.parse("2026-12-07 10:00") do
+      email = MenuMailer.with(user: users(:kyle), menu: menu).weekly_menu_email
+      email.deliver_now
+      assert_in_both email, "Order by Thu 12/10 at 4:00pm."
+      refute_includes email.text_part.body.to_s, "Orders open when"
+      refute_includes email.html_part.body.to_s, "Orders open when"
+    end
+  end
+
   test "weekly_menu_email for a pizza menu is pizza-only" do
     user = users(:kyle)
     menu = menus(:pizza_night)

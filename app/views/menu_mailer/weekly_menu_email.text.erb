@@ -6,7 +6,7 @@
 <%= @note %>
 <% end %>
 
-<%= @menu.preorder_summary %>
+<%= @menu.preorder_summary(as_sent: true) %>
 
 <% @menu.sorted_menu_items(includes: :item).select(&:available).each do |menu_item| %>
 - <%= menu_item.item.name %><%= " (vegan)" if menu_item.item.vegan %>, <%= number_to_currency(menu_item.item.price, strip_insignificant_zeros: true) %>
