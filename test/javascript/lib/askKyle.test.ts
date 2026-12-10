@@ -84,6 +84,27 @@ test("Kyle's reply shows under the request, with the picture link", () => {
   expect(html).toContain('href="/change_requests/7/picture"');
 });
 
+test("the PR or issue that resolved it is linked under the reply", () => {
+  const html = requestHtml(
+    request({
+      status: "done",
+      reply: "Made it full width.",
+      resolvedByUrl: "https://github.com/kylefritz/motzi/pull/545",
+      resolvedByLabel: "PR #545",
+    }),
+    "/change_requests"
+  );
+  expect(html).toContain(
+    '<b>Kyle:</b> Made it full width. <a class="fb-resolved" href="https://github.com/kylefritz/motzi/pull/545" target="_blank" rel="noopener">PR #545</a>'
+  );
+  // anything that isn't a GitHub link is never made a link
+  const odd = requestHtml(
+    request({ reply: "ok", resolvedByUrl: "javascript:alert(1)" }),
+    "/change_requests"
+  );
+  expect(odd).not.toContain("fb-resolved");
+});
+
 test("what people typed is never read as HTML", () => {
   const html = requestHtml(
     request({ body: '<img src=x onerror="alert(1)">', reply: "<b>hi</b>" }),

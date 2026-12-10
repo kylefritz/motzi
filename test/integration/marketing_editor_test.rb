@@ -75,6 +75,54 @@ class MarketingEditorTest < ActionDispatch::IntegrationTest
     assert_select "#ms-block-banner_hours.ms-edited"
   end
 
+  test "an emptied block shows nothing; Put back the original brings it back" do
+    sign_in users(:russell)
+    save_page "home", copy: { banner_hours: "", home_menu: "" }
+    assert_response :success
+    assert_equal({ "banner_hours" => "", "home_menu" => "" }, Setting.marketing_copy)
+
+    # the editor is told the block is edited, so it offers Original
+    get "/"
+    assert_select "[data-copy-key=banner_hours][data-copy-edited]", 1
+    assert_select "[data-copy-key=banner_cta][data-copy-edited]", 0
+    sign_out :user
+    get "/"
+    assert_response :success
+    assert_no_match "Hours: Thrs/Fri", response.body
+    assert_select ".marketing-announcement", 1, "the banner strip itself stays"
+    assert_select ".marketing-announcement-cta", /Walk-ins Welcome/
+
+    sign_in users(:russell)
+    save_page "home", reset: [ "banner_hours" ]
+    assert_response :success
+    assert_equal({ "home_menu" => "" }, Setting.marketing_copy)
+    sign_out :user
+    get "/"
+    assert_select ".marketing-announcement", /Hours: Thrs\/Fri/
+  end
+
+  test "the contact form can be moved but not removed" do
+    sign_in users(:maya)
+    get "/contact"
+    assert_select "[data-section-key=contact_form][data-section-locked]", 1
+    assert_select "[data-section-key=contact_details][data-section-locked]", 0
+
+    original = MarketingPage.for("contact").default_sections
+    save_page "contact", sections: original.reject { |s| s["key"] == "contact_form" }
+    assert_response :success
+    assert_nil MarketingPage.find_by(slug: "contact")&.sections, "it went back at the end, where it was"
+
+    # moved up, and everything else removed: still there
+    form = original.find { |s| s["key"] == "contact_form" }
+    save_page "contact", sections: [ form, original.first ]
+    assert_equal %w[contact_form contact_hero], MarketingPage.find_by!(slug: "contact").sections.pluck("key")
+    save_page "contact", sections: []
+    assert_equal %w[contact_form], MarketingPage.find_by!(slug: "contact").sections.pluck("key")
+    sign_out :user
+    get "/contact"
+    assert_select "form[action='/contact']", 1
+  end
+
   test "an admin adds, moves and removes sections" do
     sign_in users(:maya)
     original = MarketingPage.for("about").default_sections
@@ -167,13 +215,20 @@ class MarketingEditorTest < ActionDispatch::IntegrationTest
     post "/admin/marketing_site/create_page", params: { title: "Holiday Hours", slug: "/holiday-hours", show_in_nav: "1", show_in_footer: "0" }
     assert_redirected_to "/holiday-hours?edit=1"
     page = MarketingPage.find_by!(slug: "holiday-hours")
-    assert page.hidden?, "a new page starts hidden"
+    assert_not page.hidden?, "a new page is on the site right away"
 
     follow_redirect!
     assert_response :success
     assert_select "article.page-custom > header.page-hero h1[data-field=heading]", "Holiday Hours"
-    assert_select ".ms-hidden-note", /This page is hidden/
+    assert_select ".ms-hidden-note", 0
     assert_select "#marketing-editor[data-slug='holiday-hours']"
+    sign_out :user
+    get "/holiday-hours"
+    assert_response :success
+    sign_in users(:russell)
+    patch "/admin/marketing_site/update_page", params: { slug: "holiday-hours", hidden: "1" }
+    get "/holiday-hours"
+    assert_select ".ms-hidden-note", /This page is hidden/
 
     save_page "holiday-hours", sections: [ { id: "h", type: "hero", heading: "Holiday Hours", body: "We're closed **Dec 24**." },
                                            text_section("t", "New Year", "Back January 22.") ]

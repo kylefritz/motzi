@@ -55,4 +55,56 @@ class ChangeRequestTest < ActiveSupport::TestCase
     assert request.replied_at
     assert_not_includes ChangeRequest.pending, request
   end
+
+  test "an agent can't close a request as done without the PR or issue that resolved it" do
+    request = ChangeRequest.create!(user: chef, page: "/menu", body: "Bigger button")
+    error = assert_raises(ActiveRecord::RecordInvalid) { request.reply!("Done", require_link: true) }
+    assert_match(/link the PR or issue/, error.message)
+    assert request.reload.open?
+    assert_nil request.reply
+
+    # a question back, or not doing it, needs no link
+    request.reply!("Which button?", status: "open", require_link: true)
+    request.reply!("Not this month", status: "wontfix", require_link: true)
+    assert_nil request.resolved_by_url
+
+    request.reply!("Made it full width", resolved_by: ChangeRequest.github_url(:pr, "545"), require_link: true)
+    assert_equal "done", request.status
+    assert_equal "https://github.com/kylefritz/motzi/pull/545", request.resolved_by_url
+    assert_equal "PR #545", request.resolved_by_label
+    # a later reply keeps the link it already has
+    request.reply!("Also widened the Cancel button", require_link: true)
+    assert_equal "https://github.com/kylefritz/motzi/pull/545", request.resolved_by_url
+  end
+
+  test "the resolving link is a GitHub PR or issue: a number, #number or a full link" do
+    assert_equal "https://github.com/kylefritz/motzi/pull/545", ChangeRequest.github_url(:pr, "#545")
+    assert_equal "https://github.com/kylefritz/motzi/issues/544", ChangeRequest.github_url(:issue, " 544 ")
+    assert_equal "https://github.com/kylefritz/motzi/issues/544", ChangeRequest.github_url(:pr, "https://github.com/kylefritz/motzi/issues/544")
+    assert_nil ChangeRequest.github_url(:pr, "soon")
+    assert_nil ChangeRequest.github_url(:pr, "https://example.com/pull/1")
+    assert_nil ChangeRequest.github_url(:pr, "")
+
+    request = ChangeRequest.new(user: chef, page: "/menu", body: "x", resolved_by_url: "javascript:alert(1)")
+    assert_not request.valid?
+    request.resolved_by_url = "https://github.com/kylefritz/motzi/issues/544"
+    assert request.valid?
+    assert_equal "Issue #544", request.resolved_by_label
+  end
+
+  # production 500'd on 2026-12-10 when a binary string reached the marketing copy
+  test "a binary string is stored as UTF-8, never raw" do
+    binary = "Caf\xC3\xA9 button \xFF too small".b
+    request = ChangeRequest.create!(user: chef, page: "/menu".b, body: binary, link: "http://example.com/menu".b,
+                                    pins: [ { "x" => 1, "y" => 2, "id" => "#caf\xC3\xA9".b, "label" => "Caf\xC3\xA9 \xFF".b } ])
+    request.reply!("Fait \xC3\xA0 la main \xFF".b, status: "wontfix")
+    request.reload
+    [ request.body, request.reply, request.page, request.link, request.pins.first["label"], request.pins.first["id"] ].each do |value|
+      assert_equal Encoding::UTF_8, value.encoding
+      assert value.valid_encoding?
+    end
+    assert_equal "Café button \uFFFD too small", request.body
+    assert_equal "Café \uFFFD", request.pins.first["label"]
+    assert_nothing_raised { request.to_json }
+  end
 end

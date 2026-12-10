@@ -25,6 +25,8 @@ class ChangeRequestsController < ApplicationController
     )
     if request_.save
       request_.attach_picture(params[:image])
+      # Kyle hears about it by email (skipped when CHANGE_REQUEST_EMAIL is unset)
+      ChangeRequestMailer.new_request(request_).deliver_later if ChangeRequestMailer.recipient
       render json: { ok: true, id: request_.id }, status: :created
     else
       render json: { error: request_.errors.full_messages.to_sentence }, status: :unprocessable_entity
@@ -55,7 +57,8 @@ class ChangeRequestsController < ApplicationController
     {
       id: r.id, created: r.created_at.iso8601, author: r.user.first_name.presence || r.user.email,
       mine: r.user_id == current_user.id, body: r.body, view: r.view, pins: r.pins, strokes: r.strokes,
-      status: r.status, reply: r.reply, has_image: r.picture.attached?
+      status: r.status, reply: r.reply, resolved_by_url: r.resolved_by_url, resolved_by_label: r.resolved_by_label,
+      has_image: r.picture.attached?
     }
   end
 end

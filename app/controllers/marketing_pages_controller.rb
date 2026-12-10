@@ -5,14 +5,15 @@ class MarketingPagesController < ApplicationController
   before_action :require_admin
   before_action :load_page
 
-  # PATCH /marketing_pages/:slug  { copy: { block key => markdown }, sections: [...] }
+  # PATCH /marketing_pages/:slug  { copy: { block key => markdown }, reset: [block keys], sections: [...] }
   # Words of the original blocks go to Setting.marketing_copy (as Admin →
   # Marketing Site saves them); the page's sections go on its row. Both are
   # versioned, so MarketingHistory can put either back.
   def update
     ActiveRecord::Base.transaction do
-      copy = params[:copy]
-      MarketingCopy.update!(copy.permit(*MarketingCopy::BY_KEY.keys).to_h) if copy.present?
+      copy = params[:copy].present? ? params[:copy].permit(*MarketingCopy::BY_KEY.keys).to_h : {}
+      reset = Array(params[:reset]).map(&:to_s)
+      MarketingCopy.update!(copy, reset) if copy.present? || reset.present?
       if params.key?(:sections)
         @page.layout = Array(params[:sections]).map { |s| s.respond_to?(:to_unsafe_h) ? s.to_unsafe_h : s }
         @page.save! if @page.new_record? ? !@page.sections.nil? : @page.changed?

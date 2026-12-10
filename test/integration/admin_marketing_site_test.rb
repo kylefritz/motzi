@@ -31,6 +31,20 @@ class AdminMarketingSiteTest < ActionDispatch::IntegrationTest
     assert_select ".flash", /Saved\. Live on the site now: Banner: Second line \(hours, holiday closings\)\./
     assert_select "#ms-block-banner_hours.ms-edited .ms-tag", "Edited"
     assert_select "#ms-block-banner_hours .ms-original pre", /Hours: Thrs\/Fri/
+    assert_select "#ms-block-banner_hours button.ms-reset[form=ms-reset-form][name='reset[]'][value=banner_hours]", "Put back the original"
+    assert_select "#ms-block-home_title button.ms-reset", 0
+    assert_select "form#ms-reset-form input[name=authenticity_token]", 1
+
+    # an emptied box shows nothing; Put back the original brings the words back
+    patch "/admin/marketing_site/update", params: { copy: { banner_hours: "" } }
+    get "/"
+    assert_no_match "We'll be back open", response.body
+    assert_no_match "Hours: Thrs/Fri", response.body
+    patch "/admin/marketing_site/update", params: { reset: [ "banner_hours" ] }
+    follow_redirect!
+    assert_select ".flash", /Saved\. Live on the site now: Banner: Second line/
+    assert_select "#ms-block-banner_hours.ms-edited", 0
+    patch "/admin/marketing_site/update", params: { copy: { banner_hours: winter } }
 
     %w[/ /about /subscribe /contact].each do |path|
       get path

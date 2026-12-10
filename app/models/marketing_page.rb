@@ -30,6 +30,9 @@ class MarketingPage < ApplicationRecord
   }.freeze
 
   SECTION_TYPES = %w[builtin hero text photo button].freeze
+  # Built-in sections that can be moved within their page but never removed
+  # (the banner is in the layout, not a section, so it can't be removed either)
+  LOCKED_SECTIONS = %w[contact_form].freeze
   ADDABLE_TYPES = %w[text photo button].freeze
   SLUG_FORMAT = /\A[a-z0-9]+(-[a-z0-9]+)*\z/
   MAX_SECTIONS = 40
@@ -43,6 +46,7 @@ class MarketingPage < ApplicationRecord
                    unless: :built_in?
   validate :slug_is_free, on: :create, unless: :built_in?
   validate :home_stays_up
+  before_validation { self.title = MarketingCopy.utf8(title).squish if title }
 
   scope :custom, -> { where.not(slug: BUILT_IN.keys) }
 
@@ -103,6 +107,9 @@ class MarketingPage < ApplicationRecord
   # stores them. A built-in page put back to its original order stores nothing.
   def layout=(raw)
     cleaned = Array(raw).first(MAX_SECTIONS).filter_map { |s| clean_section(s) }
+    # a locked section left out goes back at the end
+    missing = default_sections.select { |s| LOCKED_SECTIONS.include?(s["key"]) } - cleaned
+    cleaned.concat(missing)
     self.sections = built_in? && cleaned == default_sections ? nil : cleaned
   end
 
@@ -140,27 +147,28 @@ class MarketingPage < ApplicationRecord
 
   def clean_section(raw)
     raw = raw.to_h.stringify_keys
-    type = raw["type"].to_s
+    type = MarketingCopy.utf8(raw["type"])
     return unless SECTION_TYPES.include?(type)
 
-    id = raw["id"].to_s[/\A[a-z0-9_]{1,40}\z/] || self.class.new_section_id
+    id = MarketingCopy.utf8(raw["id"])[/\A[a-z0-9_]{1,40}\z/] || self.class.new_section_id
     case type
     when "builtin"
-      key = raw["key"].to_s
+      key = MarketingCopy.utf8(raw["key"])
       { "id" => key, "type" => type, "key" => key } if built_in? && BUILT_IN[slug][:sections].include?(key)
     when "hero", "text"
       { "id" => id, "type" => type, "heading" => line(raw["heading"]), "body" => text(raw["body"]) }
     when "photo"
       { "id" => id, "type" => type, "heading" => line(raw["heading"]), "body" => text(raw["body"]),
-        "image" => raw["image"].to_s.first(1000).presence, "alt" => line(raw["alt"]),
+        "image" => MarketingCopy.utf8(raw["image"]).first(1000).presence, "alt" => line(raw["alt"]),
         "side" => raw["side"] == "left" ? "left" : "right" }
     when "button"
       { "id" => id, "type" => type, "label" => line(raw["label"]).presence || "Learn more", "url" => safe_url(raw["url"]) }
     end
   end
 
+  # MarketingCopy.utf8: a binary string must never reach the page or the JSON column
   def line(value)
-    value.to_s.gsub(/\s+/, " ").strip.first(200)
+    MarketingCopy.utf8(value).gsub(/\s+/, " ").strip.first(200)
   end
 
   def text(value)
@@ -169,7 +177,7 @@ class MarketingPage < ApplicationRecord
 
   # A button goes to a page on this site, a web address, an email or a phone
   def safe_url(value)
-    url = value.to_s.strip.first(500)
+    url = MarketingCopy.utf8(value).strip.first(500)
     url.match?(%r{\A(/(?!/)|https?://|mailto:|tel:)}i) ? url : "/"
   end
 

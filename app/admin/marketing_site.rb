@@ -6,19 +6,21 @@ ActiveAdmin.register_page "Marketing Site" do
   menu priority: 7, label: "Marketing Site"
 
   page_action :update, method: :patch do
-    changed = MarketingCopy.update!(params.fetch(:copy, {}).permit(*MarketingCopy::BY_KEY.keys).to_h)
+    # a "Put back the original" button sends its block's key as reset
+    changed = MarketingCopy.update!(params.fetch(:copy, {}).permit(*MarketingCopy::BY_KEY.keys).to_h,
+                                    Array(params[:reset]).map(&:to_s))
     names = changed.map { |key| MarketingCopy.block(key) }
                    .map { |b| "#{MarketingCopy::PAGES[b.page][:name].sub(/ \(.*\)/, '')}: #{b.label}" }
     notice = changed.empty? ? "Nothing changed." : "Saved. Live on the site now: #{names.to_sentence}."
     redirect_to admin_marketing_site_path, notice: notice
   end
 
-  # A new page (#544): starts hidden from visitors until its words are in,
-  # then opens on the site with the editor on
+  # A new page (#544): live right away (Hide takes it down), and it opens on
+  # the site with the editor on
   page_action :create_page, method: :post do
     title = params[:title].to_s.strip
     slug = params[:slug].to_s.strip.downcase.delete_prefix("/").presence || title.parameterize
-    page = MarketingPage.new(title: title, slug: slug, hidden: true,
+    page = MarketingPage.new(title: title, slug: slug,
                              show_in_nav: params[:show_in_nav] == "1", show_in_footer: params[:show_in_footer] == "1",
                              sections: MarketingPage.starter_sections(title))
     if page.save
@@ -123,7 +125,7 @@ ActiveAdmin.register_page "Marketing Site" do
             text_node " In the footer"
           end
         end
-        para "It starts hidden so you can write it first. Press Show when it's ready.", class: "ms-hint"
+        para "It's on the site as soon as you add it. Press Hide if you want to write it first.", class: "ms-hint"
         input type: :submit, value: "Add page", class: "am-btn"
       end
     end
@@ -166,8 +168,16 @@ ActiveAdmin.register_page "Marketing Site" do
 
     h3 "The words, as boxes", class: "ms-boxes-title"
     para "Change a box and press Save: it's live right away. " \
-         "Empty a box to put back the original. Write **bold**, [words](https://…) for a link, " \
+         "An empty box shows nothing on the site; Put back the original brings the first words back. " \
+         "Write **bold**, [words](https://…) for a link, " \
          "and start lines with \"- \" for a list.", class: "ms-intro"
+
+    # "Put back the original" buttons submit this form, not the boxes form: a
+    # submit button inside that one would be what Enter in a box presses
+    form action: admin_marketing_site_update_path, method: :post, id: "ms-reset-form" do
+      input type: :hidden, name: :_method, value: "patch"
+      input type: :hidden, name: :authenticity_token, value: token
+    end
 
     form action: admin_marketing_site_update_path, method: :post, class: "ms-form" do
       input type: :hidden, name: :_method, value: "patch"
@@ -195,6 +205,8 @@ ActiveAdmin.register_page "Marketing Site" do
               end
               para block.hint, class: "ms-hint" if block.hint
               if edited
+                button "Put back the original", type: :submit, form: "ms-reset-form", name: "reset[]", value: block.key, class: "ms-reset",
+                                                title: "Show the original words again"
                 details class: "ms-original" do
                   summary "Original"
                   pre block.original

@@ -5,6 +5,8 @@
 # Setting.marketing_copy (a hash, versioned by PaperTrail like every
 # Setting); a block nobody edited, or one put back to its original, isn't
 # stored, so the original here keeps showing (and can change with the code).
+# An emptied block is an edit too: it shows nothing (#544). "Put back the
+# original" (reset!) is how the original returns.
 #
 # Kinds:
 #   :line      one line of plain text (headings, the banner)
@@ -164,31 +166,39 @@ module MarketingCopy
     value.to_s.dup.force_encoding(Encoding::UTF_8).scrub
   end
 
-  # The text a block shows now: the edit if there is one, else the original
+  # The text a block shows now: the edit if there is one (an emptied block
+  # shows nothing), else the original
   def text(key)
-    edits[key.to_s].presence || block(key).original
+    edits.fetch(key.to_s) { block(key).original }
   end
 
   def edited?(key)
-    edits[key.to_s].present?
+    edits.key?(key.to_s)
   end
 
-  # Saves the form: a block that's blank or matches its original isn't stored.
-  # Returns the keys that changed.
-  def update!(texts)
+  # Saves the form. A block that matches its original isn't stored; an
+  # emptied one is stored as "" and shows nothing. `reset` names blocks to
+  # put back to their original. Returns the keys that changed.
+  def update!(texts, reset = [])
     before = edits
     after = before.dup
     texts.to_h.each do |key, value|
       next unless BY_KEY.key?(key.to_s)
       value = normalize(value)
-      if value.blank? || value == block(key).original
+      if value == block(key).original
         after.delete(key.to_s)
       else
         after[key.to_s] = value
       end
     end
+    Array(reset).each { |key| after.delete(key.to_s) }
     Setting.marketing_copy = after unless after == before
     (before.keys | after.keys).reject { |k| before[k] == after[k] }
+  end
+
+  # Puts blocks back to their original words
+  def reset!(*keys)
+    update!({}, keys.flatten)
   end
 
   def normalize(value)

@@ -82,12 +82,58 @@ class ChangeRequestsTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_equal "image/jpeg", response.media_type
 
-    # Kyle (or the agent) replies
-    request.reply!("Made it full width. Done in #545.")
+    # Kyle (or the agent) replies, with the PR that did it
+    request.reply!("Made it full width.", resolved_by: ChangeRequest.github_url(:pr, 545), require_link: true)
     get "/change_requests", params: { page: "/admin/pizza" }, as: :json
     mine = response.parsed_body["requests"].sole
-    assert_equal "Made it full width. Done in #545.", mine["reply"]
+    assert_equal "Made it full width.", mine["reply"]
     assert_equal "done", mine["status"]
+    assert_equal "https://github.com/kylefritz/motzi/pull/545", mine["resolvedByUrl"]
+    assert_equal "PR #545", mine["resolvedByLabel"]
+  end
+
+  test "each new request is emailed to Kyle when CHANGE_REQUEST_EMAIL is set, and to nobody when it isn't" do
+    sign_in @chef
+    before = ENV["CHANGE_REQUEST_EMAIL"]
+    ENV["CHANGE_REQUEST_EMAIL"] = nil
+    assert_no_enqueued_emails { send_request }
+    assert_response :created
+
+    ENV["CHANGE_REQUEST_EMAIL"] = "requests@example.com"
+    assert_enqueued_emails(1) { send_request(body: "And the Cancel button") }
+    perform_enqueued_jobs
+    email = ActionMailer::Base.deliveries.last
+    assert_equal [ "requests@example.com" ], email.to
+    assert_includes email.text_part.body.to_s, "And the Cancel button"
+    assert_includes email.text_part.body.to_s, "http://www.example.com/admin/pizza#y=120"
+    assert_equal 1, email.attachments.size
+    # a request that's refused sends nothing
+    assert_no_enqueued_emails { send_request(body: "", pins: [], strokes: 0, image: nil) }
+  ensure
+    ENV["CHANGE_REQUEST_EMAIL"] = before
+  end
+
+  test "the agent's reply task refuses done without a PR or issue" do
+    request = ChangeRequest.create!(user: @chef, page: "/admin/pizza", body: "The Move button is too small")
+    require "rake"
+    Rails.application.load_tasks unless Rake::Task.task_defined?("change_requests:reply")
+    task = Rake::Task["change_requests:reply"]
+    text64 = Base64.urlsafe_encode64("Made it full width.")
+
+    error = assert_raises(SystemExit) do
+      capture_io { task.reenable; task.invoke(request.id.to_s, "done", text64) }
+    end
+    assert_not error.success?
+    assert request.reload.open?
+
+    out, = capture_io { task.reenable; task.invoke(request.id.to_s, "done", text64, "pr", "545") }
+    assert_match "https://github.com/kylefritz/motzi/pull/545", out
+    assert_equal [ "done", "Made it full width.", "https://github.com/kylefritz/motzi/pull/545" ],
+                 request.reload.values_at(:status, :reply, :resolved_by_url)
+
+    link64 = Base64.urlsafe_encode64("https://github.com/kylefritz/motzi/issues/544")
+    capture_io { task.reenable; task.invoke(request.id.to_s, "done", text64, "issue", link64) }
+    assert_equal "https://github.com/kylefritz/motzi/issues/544", request.reload.resolved_by_url
   end
 
   test "a chef sees only their own requests; admins see everyone's" do
@@ -144,9 +190,18 @@ class ChangeRequestsTest < ActionDispatch::IntegrationTest
     assert_select "li", /1: Move/
     assert_select "form.cr-reply input[name=authenticity_token]", 1
 
-    post "/admin/change_requests/#{request.id}/reply", params: { reply: "Done in #545", status: "done" }
+    post "/admin/change_requests/#{request.id}/reply", params: { reply: "Done", status: "done", resolved_by: "soon" }
     assert_redirected_to "/admin/change_requests/#{request.id}"
-    assert_equal [ "Done in #545", "done" ], request.reload.values_at(:reply, :status)
+    assert request.reload.open?, "a link that isn't a PR or issue sends nothing"
+
+    post "/admin/change_requests/#{request.id}/reply", params: { reply: "Made it full width", status: "done", resolved_by: "545" }
+    assert_redirected_to "/admin/change_requests/#{request.id}"
+    assert_equal [ "Made it full width", "done", "https://github.com/kylefritz/motzi/pull/545" ],
+                 request.reload.values_at(:reply, :status, :resolved_by_url)
+    follow_redirect!
+    assert_select "a[href='https://github.com/kylefritz/motzi/pull/545']", "PR #545"
+    get "/admin/change_requests?scope=all"
+    assert_select "td a[href='https://github.com/kylefritz/motzi/pull/545']", "PR #545"
 
     sign_out :user
     sign_in @chef

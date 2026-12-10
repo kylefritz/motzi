@@ -109,8 +109,14 @@ table.ms-history {
 }
 
 // Hide, Put in nav, Put back: secondary actions, white with a purple border
-body.active_admin input[type="submit"].ms-quiet {
+body.active_admin input[type="submit"].ms-quiet,
+body.active_admin button.ms-reset {
+  @include am-btn;
   @include am-btn-outline;
+}
+
+.ms-reset {
+  margin-top: 8px;
 }
 
 .ms-new-page {

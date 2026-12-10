@@ -1,0 +1,16 @@
+<%= @from %> asked for a change on <%= @request.page %>:
+
+---
+<%= @request.body.presence || "(drawing only)" %>
+---
+<% if @request.pins.any? %>
+Pointed at:
+<% @request.pins.each do |pin| %>  <%= pin["n"] %>: <%= pin["label"] || "a spot" %>
+<% end %><% end %>
+Page: <%= @request.link.presence || @request.page %>
+<% if @request.picture.attached? %>Picture: attached (their marks on white<%= ", at #{@request.viewport}" if @request.viewport.present? %>)
+<% end %>
+In admin: <%= admin_change_request_url(@request) %>
+
+For an agent: bin/change-requests show <%= @request.id %>, then reply with the PR or issue that resolves it:
+bin/change-requests reply <%= @request.id %> "what changed" --pr N

@@ -1033,3 +1033,16 @@ body.marketing .ms-hidden-note {
     text-decoration: underline;
   }
 }
+
+// An emptied block (#544) leaves no gap behind: an empty heading, paragraph
+// or caption takes no room. (Admins see it, so there's something to tap.)
+body.marketing {
+  h1:empty,
+  h2:empty,
+  p:empty,
+  figcaption:empty,
+  address:empty,
+  .lede:empty {
+    display: none;
+  }
+}

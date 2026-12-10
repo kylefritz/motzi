@@ -51,6 +51,8 @@ function start(config: Config) {
   let changed = false;
   let active: HTMLElement | null = null;
   const dirty = new Set<HTMLElement>();
+  // edited blocks to put back to their original words on Save
+  const reset = new Set<string>();
 
   const launch = el("button", "me-launch", "Edit page");
   const bar = el("div", "me-bar");
@@ -59,12 +61,15 @@ function start(config: Config) {
   const bold = el("button", "me-fmt", "Bold");
   const link = el("button", "me-fmt", "Link");
   const list = el("button", "me-fmt", "List");
+  const original = el("button", "me-fmt me-original", "Original");
+  original.title = "Put back the original words";
+  original.hidden = true;
   const pages = el("a", "me-pages", "Pages & history");
   pages.href = config.adminUrl;
   const cancel = el("button", "me-cancel", "Cancel");
   const save = el("button", "me-save", "Save");
   const format = el("div", "me-format");
-  format.append(bold, link, list);
+  format.append(bold, link, list, original);
   const actions = el("div", "me-actions");
   actions.append(pages, cancel, save);
   bar.append(status, format, actions);
@@ -92,6 +97,7 @@ function start(config: Config) {
       node.addEventListener("focus", () => {
         active = node;
         list.disabled = node.dataset.copyKind !== "markdown";
+        original.hidden = !node.dataset.copyEdited;
       });
       node.addEventListener("keydown", (e) => {
         if (e.key === "Enter" && node.dataset.copyKind === "line")
@@ -118,8 +124,28 @@ function start(config: Config) {
   }
 
   // the bar's buttons must not take the selection away from the words
-  for (const b of [bold, link, list])
+  for (const b of [bold, link, list, original])
     b.addEventListener("mousedown", (e) => e.preventDefault());
+  // An edited block (even an emptied one) goes back to its original words.
+  // The server has them, so they show after Save.
+  original.addEventListener("click", () => {
+    const node = active;
+    const key = node?.dataset.copyKey;
+    if (!node || !key) return;
+    if (
+      !window.confirm(
+        "Put back the original words here? They show after you save."
+      )
+    )
+      return;
+    reset.add(key);
+    dirty.delete(node);
+    node.contentEditable = "false";
+    node.classList.add("me-reset");
+    original.hidden = true;
+    touch();
+    say("The original words come back when you save.");
+  });
   bold.addEventListener("click", () => command("bold"));
   list.addEventListener("click", () => command("insertUnorderedList"));
   link.addEventListener("click", () => {
@@ -271,6 +297,8 @@ function start(config: Config) {
         })
       );
     }
+    // the contact form can be moved but not taken off the page
+    if (section.dataset.sectionLocked) return row;
     row.append(
       tool(
         "Remove",
@@ -407,7 +435,7 @@ function start(config: Config) {
     const copy: Record<string, string> = {};
     dirty.forEach((node) => {
       const key = node.dataset.copyKey;
-      if (key && node.isConnected)
+      if (key && node.isConnected && !reset.has(key))
         copy[key] = htmlToMarkdown(node, node.dataset.copyKind as CopyKind);
     });
     save.disabled = true;
@@ -420,7 +448,11 @@ function start(config: Config) {
           Accept: "application/json",
           "X-CSRF-Token": csrfToken() ?? "",
         },
-        body: JSON.stringify({ copy, sections: sections().map(serialize) }),
+        body: JSON.stringify({
+          copy,
+          reset: Array.from(reset),
+          sections: sections().map(serialize),
+        }),
       });
       const data = await r.json().catch(() => ({}));
       if (!r.ok)

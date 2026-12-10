@@ -234,6 +234,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_230000) do
     t.jsonb "pins", default: [], null: false
     t.datetime "replied_at"
     t.text "reply"
+    t.string "resolved_by_url"
     t.string "status", default: "open", null: false
     t.integer "strokes", default: 0, null: false
     t.datetime "updated_at", null: false

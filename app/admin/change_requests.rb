@@ -19,6 +19,7 @@ ActiveAdmin.register ChangeRequest do
     column("Request") { |r| truncate(r.body.presence || "(drawing only)", length: 90) }
     column :status
     column("Reply") { |r| truncate(r.reply.to_s, length: 60) }
+    column("Resolved by") { |r| link_to(r.resolved_by_label, r.resolved_by_url, target: "_blank", rel: "noopener") if r.resolved_by_url.present? }
     actions
   end
 
@@ -44,6 +45,7 @@ ActiveAdmin.register ChangeRequest do
       end
       row :status
       row("Reply") { |r| simple_format(r.reply.to_s) }
+      row("Resolved by") { |r| link_to(r.resolved_by_label, r.resolved_by_url, target: "_blank", rel: "noopener") if r.resolved_by_url.present? }
       row("Replied") { |r| r.replied_at&.in_time_zone&.strftime("%b %-d, %Y %-l:%M%P") }
     end
 
@@ -52,6 +54,8 @@ ActiveAdmin.register ChangeRequest do
         input type: :hidden, name: :authenticity_token, value: form_authenticity_token
         textarea resource.reply, name: :reply, rows: 4, required: true, style: "width: 100%; box-sizing: border-box;",
                                  placeholder: "What changed, and where (PR link). They'll see this under their request."
+        input type: :text, name: :resolved_by, value: resource.resolved_by_url, style: "width: 100%; box-sizing: border-box; margin: 8px 0;",
+              placeholder: "The PR or issue that resolved it: 545, or a GitHub link"
         select name: :status do
           [ [ "Done", "done" ], [ "Not doing", "wontfix" ], [ "Asking a question (stays open)", "open" ] ].each do |label, value|
             # Done unless it was already answered another way
@@ -65,7 +69,12 @@ ActiveAdmin.register ChangeRequest do
 
   member_action :reply, method: :post do
     status = ChangeRequest::STATUSES.include?(params[:status]) ? params[:status] : "done"
-    resource.reply!(params[:reply], status: status)
+    given = params[:resolved_by].to_s.strip
+    link = ChangeRequest.github_url(:pr, given)
+    if given.present? && link.nil?
+      return redirect_to admin_change_request_path(resource), alert: "That isn't a GitHub pull request or issue link. Nothing was sent."
+    end
+    resource.reply!(params[:reply], status: status, resolved_by: link)
     redirect_to admin_change_request_path(resource), notice: "Replied. They'll see it under their request."
   end
 end

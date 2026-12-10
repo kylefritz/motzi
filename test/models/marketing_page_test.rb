@@ -49,6 +49,41 @@ class MarketingPageTest < ActiveSupport::TestCase
     assert_nil page.sections
   end
 
+  test "the contact form is locked: left out of a layout, it goes back at the end" do
+    page = MarketingPage.for("contact")
+    page.layout = [ { "type" => "builtin", "key" => "contact_details" }, { "type" => "text", "id" => "t1", "heading" => "Hi", "body" => "" } ]
+    assert_equal %w[contact_details t1 contact_form], page.sections.pluck("id")
+    # other pages have nothing locked
+    about = MarketingPage.for("about")
+    about.layout = []
+    assert_equal [], about.sections
+  end
+
+  # production 500'd on 2026-12-10 when a binary string reached the marketing copy
+  test "binary strings are stored as UTF-8" do
+    page = MarketingPage.new(slug: "cafe", title: "Caf\xC3\xA9 \xFF".b)
+    page.layout = [
+      { "type".b => "text".b, "id" => "t1".b, "heading" => "Caf\xC3\xA9 \xFF".b, "body" => "Pain \xC3\xA0 l'ancienne \xFF".b },
+      { "type" => "button".b, "id" => "b1", "label" => "Caf\xC3\xA9".b, "url" => "/caf\xC3\xA9".b },
+      { "type" => "photo", "id" => "p1", "heading" => "", "body" => "", "image" => "abc\xFF".b, "alt" => "Caf\xC3\xA9".b }
+    ]
+    page.save!
+    page.reload
+    strings = [ page.title, *page.sections.flat_map(&:values) ].grep(String)
+    strings.each do |value|
+      assert_equal Encoding::UTF_8, value.encoding
+      assert value.valid_encoding?, value.inspect
+    end
+    assert_equal "Café \uFFFD", page.title
+    assert_equal "Café \uFFFD", page.sections.first["heading"]
+    assert_equal "Pain à l'ancienne \uFFFD", page.sections.first["body"]
+    assert_equal "/café", page.sections.second["url"]
+
+    contact = MarketingPage.for("contact")
+    contact.layout = [ { "type" => "builtin".b, "key" => "contact_form".b }, { "type" => "builtin", "key" => "contact_hero".b } ]
+    assert(contact.sections.flat_map(&:values).all? { |v| v.encoding == Encoding::UTF_8 })
+  end
+
   test "a new page needs a free, simple address" do
     assert MarketingPage.new(title: "Holiday Hours", slug: "holiday-hours").valid?
     %w[menu admin users pizza up change_requests Holiday holiday_hours a/b].each do |slug|

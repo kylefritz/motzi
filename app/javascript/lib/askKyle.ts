@@ -42,6 +42,9 @@ export type EarlierRequest = {
   pins: { n: number; label: string | null }[];
   status: string;
   reply: string | null;
+  // the PR or issue that resolved it
+  resolvedByUrl?: string | null;
+  resolvedByLabel?: string | null;
   hasImage: boolean;
 };
 
@@ -110,9 +113,15 @@ export function requestHtml(r: EarlierRequest, api: string): string {
   const pins = r.pins.length
     ? `<div class="fb-meta">${r.pins.map((p) => `${p.n}: ${esc(p.label || "a spot")}`).join(" · ")}</div>`
     : "";
-  const reply = r.reply
-    ? `<div class="fb-reply"><b>Kyle:</b> ${esc(r.reply)}</div>`
-    : "";
+  // the PR or issue that resolved it, under the reply (only a GitHub link is ever shown as one)
+  const resolved =
+    r.resolvedByUrl && /^https:\/\/github\.com\//.test(r.resolvedByUrl)
+      ? ` <a class="fb-resolved" href="${esc(r.resolvedByUrl)}" target="_blank" rel="noopener">${esc(r.resolvedByLabel || "See the change")}</a>`
+      : "";
+  const reply =
+    r.reply || resolved
+      ? `<div class="fb-reply"><b>Kyle:</b> ${esc(r.reply ?? "")}${resolved}</div>`
+      : "";
   const picture = r.hasImage
     ? `<a href="${api}/${r.id}/picture" target="_blank" rel="noopener">Picture</a>`
     : "";

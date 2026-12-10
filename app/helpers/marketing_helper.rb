@@ -7,14 +7,20 @@ module MarketingHelper
     return html unless marketing_editor?
 
     kind = MarketingCopy.block(key).kind
-    content_tag(kind == :line ? :span : :div, html, data: { copy_key: key, copy_kind: kind })
+    content_tag(kind == :line ? :span : :div, html, data: copy_data(key))
+  end
+
+  # What the editor needs to know about a block: its key and kind, and
+  # whether it's been edited (then it offers "Put back the original")
+  def copy_data(key)
+    { copy_key: key, copy_kind: MarketingCopy.block(key).kind, copy_edited: MarketingCopy.edited?(key) || nil }
   end
 
   # The editor's attributes for an element that already holds a block's words
   # (an <address> of lines); nothing for visitors
   def copy_attrs(key)
     return "" unless marketing_editor?
-    tag.attributes(data: { copy_key: key, copy_kind: MarketingCopy.block(key).kind })
+    tag.attributes(data: copy_data(key))
   end
 
   # Several elements that are one block (the home page's taglines): wrapped
@@ -22,7 +28,7 @@ module MarketingHelper
   def copy_lines_wrapper(key, **attrs, &block)
     inner = capture(&block)
     return inner unless marketing_editor?
-    content_tag(:div, inner, **attrs, data: { copy_key: key, copy_kind: MarketingCopy.block(key).kind })
+    content_tag(:div, inner, **attrs, data: copy_data(key))
   end
 
   # An added section's editable field (heading, body, label)
@@ -37,7 +43,11 @@ module MarketingHelper
   end
 
   def marketing_section(page, section)
-    data = marketing_editor? ? { section_id: section["id"], section_type: section["type"], section_key: section["key"] }.compact : {}
+    data = {}
+    if marketing_editor?
+      locked = MarketingPage::LOCKED_SECTIONS.include?(section["key"]) || nil
+      data = { section_id: section["id"], section_type: section["type"], section_key: section["key"], section_locked: locked }.compact
+    end
     partial = section["type"] == "builtin" ? "marketing_sections/builtin/#{section['key']}" : "marketing_sections/#{section['type']}"
     render partial, section: section, page: page, sec: tag.attributes(data: data), sec_data: data
   end
