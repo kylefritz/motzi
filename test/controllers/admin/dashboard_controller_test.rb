@@ -25,24 +25,41 @@ class Admin::DashboardControllerTest < ActionDispatch::IntegrationTest
     assert_el_count 2, "#what-to-bake-Sat .breads tbody tr", "bread for ljf"
   end
 
-  test "dashboard shows combined what-to-bake when holiday menu is current" do
+  test "dashboard merges same-date regular and holiday items into one table per day" do
     menus(:week_26w15).make_current!
     menus(:passover_2026).make_current!
+
+    # Add Classic to the holiday order on Friday 9/25 too, so we verify quantities sum across menus
+    orders(:kyle_passover).order_items.create!(
+      item: items(:classic),
+      pickup_day: pickup_days(:passover_fri),
+      quantity: 3
+    )
 
     get "/admin/dashboard"
     assert_response :success
 
-    # One card per day, each containing two tables (regular + holiday)
+    # One card per date, each with ONE combined table
     assert_el_count 1, "#what-to-bake-Fri"
     assert_el_count 1, "#what-to-bake-Sat"
+    assert_el_count 1, "#what-to-bake-Fri .breads", "single combined table per date"
 
-    # Fri: regular table (classic + rye + total = 3 rows) + holiday table (almond cake + matzo toffee + total = 3 rows)
-    assert_el_count 2, "#what-to-bake-Fri .breads", "two tables: regular and holiday"
-    assert_el_count 6, "#what-to-bake-Fri .breads tbody tr", "3 regular + 3 holiday rows"
+    # Fri: almond cake (1) + classic (1 regular + 3 holiday = 4) + matzo toffee (1) + rye (1) + total (7) = 5 rows
+    rows = document_root_element.css("#what-to-bake-Fri .breads tbody tr").map do |tr|
+      tr.css("td").map { |td| td.text.strip }
+    end
+    assert_equal [
+      [ "Almond Cake", "1" ],
+      [ "Classic", "4" ],
+      [ "Matzo Toffee", "1" ],
+      [ "Rye Five Ways", "1" ],
+      [ "TOTAL", "7" ]
+    ], rows
 
-    # Panel headers include the pickup date so different weeks are unambiguous
-    assert_select "#what-to-bake-Fri h3", text: "Friday 9/25 - What to bake"
-    assert_select "#what-to-bake-Sat h3", text: "Saturday 9/26 - What to bake"
+    assert_select "#what-to-bake-Fri .what-to-bake-date", text: "Fri 9/25"
+    assert_select "#what-to-bake-Fri .holiday-tag", 1
+    assert_select "#what-to-bake-Fri a.what-to-bake-pickup-link[href=?]", "/admin/pickup_lists/2026-09-25"
+    assert_select "#what-to-bake-Sat .what-to-bake-date", text: "Sat 9/26"
   end
 
   test "dashboard wraps multi-week holiday what-to-bake in a grid with unique ids and dates" do
@@ -62,7 +79,7 @@ class Admin::DashboardControllerTest < ActionDispatch::IntegrationTest
     get "/admin/dashboard"
     assert_response :success
 
-    assert_select ".what-to-bake-grid[style*='--bake-cols: 3']", 1
+    assert_select ".panel#what-to-bake .what-to-bake-grid[style*='--bake-cols: 3']", 1
     cards = document_root_element.css(".what-to-bake-grid .what-to-bake-card")
     assert_equal 7, cards.size
     assert_equal %w[2026-12-10 2026-12-11 2026-12-12 2026-12-17 2026-12-18 2026-12-19 2026-12-23],
@@ -80,16 +97,9 @@ class Admin::DashboardControllerTest < ActionDispatch::IntegrationTest
       what-to-bake-Wed
     ], card_ids
 
-    headers = cards.map { |c| c.at_css("h3").text.strip }
-    assert_equal [
-      "Thursday 12/10 - What to bake",
-      "Friday 12/11 - What to bake",
-      "Saturday 12/12 - What to bake",
-      "Thursday 12/17 - What to bake",
-      "Friday 12/18 - What to bake",
-      "Saturday 12/19 - What to bake",
-      "Wednesday 12/23 - What to bake"
-    ], headers
+    dates = cards.map { |c| c.at_css(".what-to-bake-date").text.strip }
+    assert_equal [ "Thu 12/10", "Fri 12/11", "Sat 12/12", "Thu 12/17", "Fri 12/18", "Sat 12/19", "Wed 12/23" ], dates
+    assert_equal 4, document_root_element.css(".what-to-bake-card.what-to-bake-holiday").size
   end
 
   test "dashboard shows single table per day when no holiday menu" do

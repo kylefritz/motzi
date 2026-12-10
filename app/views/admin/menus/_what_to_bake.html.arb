@@ -1,25 +1,29 @@
-# Renders what-to-bake for one or more menus, grouped by pickup date.
-# Each date gets one card with a table per menu, arranged in a wrapping grid
-# (up to 3 per row) so multi-week holiday pre-orders don't squish into skinny
-# columns alongside this week's pickups.
+# Renders what-to-bake for one or more menus, grouped and summed by pickup date.
+# Each date gets one clean card with a single combined item list across all
+# menus sharing that date, laid out in a wrapping grid (up to 3 per row).
 #
 # Accepts either:
 #   - {menu: menu} for single menu (menu must be in locals)
 #   - {menus: [menu1, menu2]} for multiple menus
 menus_list = defined?(menus) ? menus : [ menu ]
 
-# Collect all pickup days grouped by calendar date
 days_by_date = {}
-counts_by_menu = {}
+counts_by_date = Hash.new { |h, k| h[k] = Hash.new(0) }
 
 menus_list.each do |m|
-  counts_by_menu[m.id] = m.item_counts_by_pickup_day
+  menu_counts = m.item_counts_by_pickup_day
   m.pickup_days.each do |pd|
     date = pd.pickup_at.to_date
     days_by_date[date] ||= []
     days_by_date[date] << pd
+    (menu_counts[pd.id] || {}).each do |item_id, qty|
+      counts_by_date[date][item_id] += qty
+    end
   end
 end
+
+all_item_ids = counts_by_date.values.flat_map(&:keys).uniq
+item_names = all_item_ids.any? ? Item.where(id: all_item_ids).pluck(:id, :name).to_h : {}
 
 grid_cols = days_by_date.size.clamp(1, 3)
 seen_day_abbrs = Set.new
@@ -29,36 +33,32 @@ div class: "what-to-bake-grid", style: "--bake-cols: #{grid_cols}" do
     first_day = pickup_days.first
     day_abbr = first_day.day_abbr
     card_id = seen_day_abbrs.add?(day_abbr) ? "what-to-bake-#{day_abbr}" : "what-to-bake-#{day_abbr}-#{date.iso8601}"
+    has_holiday = pickup_days.any? { |pd| pd.menu.holiday? }
+    holiday_only = has_holiday && pickup_days.all? { |pd| pd.menu.holiday? }
 
-    div class: "column what-to-bake-card", id: card_id, "data-date": date.iso8601 do
-      panel "#{first_day.long_name} - What to bake" do
-        div class: "what-to-bake-pickup-link" do
-          a("Pickup List", href: admin_pickup_list_path(date: date))
-        end
+    card_classes = [ "column", "what-to-bake-card" ]
+    card_classes << "what-to-bake-holiday" if holiday_only
 
-        pickup_days.each do |pickup_day|
-          m = pickup_day.menu
-          counts = counts_by_menu[m.id][pickup_day.id] || {}
-
-          if menus_list.size > 1
-            h4 class: "what-to-bake-menu-name" do
-              text_node m.name
-              if m.holiday?
-                status_tag "Holiday", color: "orange", class: "holiday-tag"
-              end
-            end
-          end
-
-          sorted_keys_without_total = Item.where(id: counts.keys).pluck(:name, :id).sort_by(&:first)
-          total_tag = "<strong>TOTAL</strong>".html_safe
-          counts[total_tag] = "<strong>#{counts.values.sum}</strong>".html_safe
-          sorted_keys_without_total.push([ total_tag, total_tag ])
-
-          table_for sorted_keys_without_total, class: "mt-0 breads" do
-            column("Item") { |name, id| name }
-            column("Quantity") { |name, id| counts[id] }
+    div class: card_classes.join(" "), id: card_id, "data-date": date.iso8601 do
+      div class: "what-to-bake-card-header" do
+        div class: "what-to-bake-card-title" do
+          span first_day.pickup_at.strftime("%a %-m/%-d"), class: "what-to-bake-date"
+          if has_holiday
+            status_tag "Holiday", color: "orange", class: "holiday-tag"
           end
         end
+        a("Pickup List", href: admin_pickup_list_path(date: date), class: "what-to-bake-pickup-link")
+      end
+
+      counts = counts_by_date[date]
+      sorted_rows = counts.keys.map { |id| [ item_names[id].to_s, id ] }.sort_by { |name, _| name.downcase }
+      total_tag = "<strong>TOTAL</strong>".html_safe
+      display_counts = counts.merge(total_tag => "<strong>#{counts.values.sum}</strong>".html_safe)
+      sorted_rows.push([ total_tag, total_tag ])
+
+      table_for sorted_rows, class: "mt-0 breads" do
+        column("Item") { |name, _id| name }
+        column("Qty") { |_name, id| display_counts[id] }
       end
     end
   end
