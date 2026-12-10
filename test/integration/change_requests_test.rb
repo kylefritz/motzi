@@ -92,25 +92,26 @@ class ChangeRequestsTest < ActionDispatch::IntegrationTest
     assert_equal "PR #545", mine["resolvedByLabel"]
   end
 
-  test "each new request is emailed to Kyle when CHANGE_REQUEST_EMAIL is set, and to nobody when it isn't" do
+  test "each new request is emailed to Kyle alone, and to nobody when there's no Kyle user" do
     sign_in @chef
-    before = ENV["CHANGE_REQUEST_EMAIL"]
-    ENV["CHANGE_REQUEST_EMAIL"] = nil
-    assert_no_enqueued_emails { send_request }
-    assert_response :created
-
-    ENV["CHANGE_REQUEST_EMAIL"] = "requests@example.com"
     assert_enqueued_emails(1) { send_request(body: "And the Cancel button") }
     perform_enqueued_jobs
     email = ActionMailer::Base.deliveries.last
-    assert_equal [ "requests@example.com" ], email.to
+    assert_equal [ User::KYLE_EMAIL ], email.to
+    assert_nil email.cc
+    assert_nil email.bcc
     assert_includes email.text_part.body.to_s, "And the Cancel button"
     assert_includes email.text_part.body.to_s, "http://www.example.com/admin/pizza#y=120"
     assert_equal 1, email.attachments.size
     # a request that's refused sends nothing
     assert_no_enqueued_emails { send_request(body: "", pins: [], strokes: 0, image: nil) }
-  ensure
-    ENV["CHANGE_REQUEST_EMAIL"] = before
+
+    # no Kyle user: the request is stored, nothing is sent
+    users(:kyle).update_columns(email: "someone-else@example.com")
+    assert_difference -> { ChangeRequest.count }, 1 do
+      assert_no_enqueued_emails { send_request }
+    end
+    assert_response :created
   end
 
   test "the agent's reply task refuses done without a PR or issue" do

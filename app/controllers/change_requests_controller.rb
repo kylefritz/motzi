@@ -25,7 +25,7 @@ class ChangeRequestsController < ApplicationController
     )
     if request_.save
       request_.attach_picture(params[:image])
-      # Kyle hears about it by email (skipped when CHANGE_REQUEST_EMAIL is unset)
+      # Kyle hears about it by email (skipped when there is no Kyle user)
       ChangeRequestMailer.new_request(request_).deliver_later if ChangeRequestMailer.recipient
       render json: { ok: true, id: request_.id }, status: :created
     else

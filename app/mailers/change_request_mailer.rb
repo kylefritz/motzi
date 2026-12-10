@@ -1,11 +1,11 @@
-# Tells Kyle about each new request from the "Ask Kyle" button (#544). The
-# address comes from CHANGE_REQUEST_EMAIL on the server and is never in the
-# repo; when it's unset nothing is sent (the request is still stored).
+# Tells Kyle about each new request from the "Ask Kyle" button (#544). It goes
+# to User.kyle.email alone (never email_list: his additional_email is Meg's).
+# Without a Kyle user nothing is sent; the request is still stored.
 class ChangeRequestMailer < ApplicationMailer
   layout false
 
   def self.recipient
-    ENV["CHANGE_REQUEST_EMAIL"].presence
+    User.kyle&.email.presence
   end
 
   def new_request(change_request)

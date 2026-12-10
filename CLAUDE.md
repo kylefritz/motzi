@@ -203,7 +203,7 @@ Admins edit the marketing pages on the page itself: **Edit page** (bottom left, 
 
 Admins and pizza chefs get an **Ask Kyle** button on the marketing pages, `/menu`, `/admin` and the pizza kitchen (`shared/_ask_kyle.html.erb`, `app/javascript/lib/askKyle.ts`, adapted from Kyle's feedback skill). They tap things to pin them or circle a spot, write what should change, and Send. Requests are `ChangeRequest` rows (the picture of the marks is an Active Storage attachment); a chef sees only their own, admins see all. Kyle answers in Advanced → Requests for Kyle, and the reply shows under the request on the page.
 
-**Email**: each new request is also emailed to Kyle (`ChangeRequestMailer`, `deliver_later`): the note, the page link, and the picture attached. The address is the `CHANGE_REQUEST_EMAIL` env var on Railway's `web`; when it's unset no email is sent (the request is still stored). Never put the address in the repo.
+**Email**: each new request is also emailed to Kyle (`ChangeRequestMailer`, `deliver_later`): the note, the page link, and the picture attached. It goes to `User.kyle.email` alone (never `email_list`); with no Kyle user nothing is sent and the request is still stored.
 
 For a coding agent:
 
