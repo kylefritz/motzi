@@ -1,5 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
 import { isRetryable } from "./errors";
+import { batchId, MAX_INGEST_BYTES, parseIngest } from "./ingest";
 import {
   batchRange,
   filterLines,
@@ -201,6 +202,39 @@ export default {
           );
         } catch (err) {
           // Logplex retries the batch; the frame id keeps it from doubling.
+          console.error("log-drain: buffer append failed", err);
+          return new Response("Buffer unavailable\n", { status: 503 });
+        }
+      }
+      return new Response(null, { status: 204 });
+    }
+
+    if (action === "ingest" && request.method === "POST") {
+      // The app's own shipper (Railway has no drain). Same write secret as
+      // the logplex route, sent as a bearer token.
+      if (!tokenMatches(bearerToken(request), env.DRAIN_TOKEN)) {
+        return new Response("Unauthorized\n", { status: 401 });
+      }
+      const declared = Number(request.headers.get("Content-Length") ?? 0);
+      if (declared > MAX_INGEST_BYTES) {
+        return new Response("Batch too large\n", { status: 413 });
+      }
+      const body = await request.text();
+      if (new TextEncoder().encode(body).byteLength > MAX_INGEST_BYTES) {
+        return new Response("Batch too large\n", { status: 413 });
+      }
+      const result = parseIngest(body, Date.now());
+      if (!result.ok) {
+        return new Response(`${result.error}\n`, { status: 400 });
+      }
+      if (result.lines.length > 0) {
+        const frameId = batchId(request.headers.get("X-Batch-Id"));
+        try {
+          await withBuffer(env, app, (stub) =>
+            stub.append(app, result.lines, frameId)
+          );
+        } catch (err) {
+          // The shipper retries; the batch id keeps it from doubling.
           console.error("log-drain: buffer append failed", err);
           return new Response("Buffer unavailable\n", { status: 503 });
         }

@@ -1,6 +1,7 @@
 require "active_support/core_ext/integer/time"
 require_relative "../../app/models/shop_config"
 require_relative "../../lib/fingerprinted_asset_cache"
+require_relative "../../lib/log_shipper"
 
 Rails.application.configure do
   # Settings specified here will take precedence over those in config/application.rb.
@@ -65,7 +66,7 @@ Rails.application.configure do
 
   # :debug logged every SQL query, which pushed everything else out of
   # Heroku's 1,500-line buffer within minutes. Logs now also go to the log
-  # drain (30 days, see LogDrain). Set RAILS_LOG_LEVEL=debug to dig into a
+  # drain (30 days, see LogDrain and LogShipper). Set RAILS_LOG_LEVEL=debug to dig into a
   # problem.
   config.log_level = ENV.fetch("RAILS_LOG_LEVEL", "info")
 
@@ -120,7 +121,9 @@ Rails.application.configure do
 
   # Always log to STDOUT for 12-factor style runtime logging.
   # This keeps web and worker process logs unified in platform log drains.
-  logger           = ActiveSupport::Logger.new(STDOUT)
+  # Off Heroku (Railway has no drain), LOG_SHIP_URL also tees each line to
+  # the log drain worker; see LogShipper.
+  logger           = ActiveSupport::Logger.new(LogShipper.tee(STDOUT))
   logger.formatter = config.log_formatter
   config.logger    = ActiveSupport::TaggedLogging.new(logger)
 
