@@ -3,6 +3,19 @@ namespace :ai do
     ActiveRecord::Base.logger = nil
   end
 
+  # Email logs older than EmailArchive::KEEP leave Postgres (ArchiveEmailMessagesJob),
+  # so a week only replays faithfully while it and the 4 weeks the activity
+  # feed compares it with are newer than the cutoff. Runs over every labeled
+  # week skip the rest; naming an old week explicitly still runs it.
+  def retained_weeks(week_ids)
+    cutoff = EmailArchive.cutoff
+    kept, dropped = week_ids.partition { |week_id| Time.zone.from_week_id(week_id) - 4.weeks >= cutoff }
+    if dropped.any?
+      puts "Skipping #{dropped.size} labeled week(s) whose email log is archived (before #{cutoff.to_date}): #{dropped.join(', ')}"
+    end
+    kept
+  end
+
   def expectations_path
     Rails.root.join("test/anomaly_expectations.yml")
   end
@@ -76,7 +89,7 @@ namespace :ai do
   desc "Write each week's full report prompt to a file, for replaying with in-session agents instead of the API. " \
        "Usage: rake \"ai:dump_prompts[26w46 26w45]\" (default: every labeled week). OUT=dir to choose where."
   task :dump_prompts, [ :weeks ] => :quiet do |_t, args|
-    weeks = args[:weeks].to_s.split.presence || YAML.load_file(expectations_path).keys
+    weeks = args[:weeks].to_s.split.presence || retained_weeks(YAML.load_file(expectations_path).keys)
     out_dir = Pathname.new(ENV["OUT"].presence || eval_results_dir.join("prompts"))
     FileUtils.mkdir_p(out_dir)
 
@@ -102,7 +115,7 @@ namespace :ai do
         abort "No expectation defined for #{args[:week_id]}" unless h.values.first
       end
     else
-      expectations
+      expectations.slice(*retained_weeks(expectations.keys))
     end
 
     thread_count = (ENV["EVAL_THREADS"] || 3).to_i.clamp(1, 6)
@@ -271,7 +284,7 @@ namespace :ai do
         abort "No expectation defined for #{args[:week_id]}" unless h.values.first
       end
     else
-      expectations
+      expectations.slice(*retained_weeks(expectations.keys))
     end
 
     weeks.each do |week_id, expectation|

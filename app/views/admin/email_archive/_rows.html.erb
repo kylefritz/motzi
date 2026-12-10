@@ -1,0 +1,37 @@
+<%# Archived email log rows (EmailArchive::Row). rows: nil means loading failed. %>
+<% fmt = ->(t) { t&.in_time_zone&.strftime("%b %-d, %Y %-l:%M%P") } %>
+<% if rows.nil? %>
+  <p>Couldn't load the email archive right now. The error is in Error Events.</p>
+<% elsif rows.empty? %>
+  <p>No archived emails.</p>
+<% else %>
+  <% menus = Menu.where(id: rows.filter_map(&:menu_id).uniq).index_by(&:id) %>
+  <% users = User.where(id: rows.filter_map(&:user_id).uniq).index_by(&:id) %>
+  <% if defined?(limit) && limit && rows.size >= limit %>
+    <p>Showing the newest <%= limit %>. Narrow the search to see older ones.</p>
+  <% end %>
+  <table class="index_table">
+    <thead>
+      <tr><th>Sent</th><th>To</th><th>Menu</th><th>Subject</th><th>Mailer</th><th>Opened</th><th>Clicked</th></tr>
+    </thead>
+    <tbody>
+      <% rows.each do |row| %>
+        <tr>
+          <td><%= fmt.(row.sent_at) %></td>
+          <td>
+            <% if (user = users[row.user_id]) %>
+              <%= link_to row.to, admin_user_path(user) %>
+            <% else %>
+              <%= row.to %>
+            <% end %>
+          </td>
+          <td><%= (menu = menus[row.menu_id]) ? link_to(menu.name, admin_menu_path(menu)) : "" %></td>
+          <td><%= row.subject %></td>
+          <td><%= row.mailer %></td>
+          <td><%= fmt.(row.opened_at) %></td>
+          <td><%= fmt.(row.clicked_at) %></td>
+        </tr>
+      <% end %>
+    </tbody>
+  </table>
+<% end %>

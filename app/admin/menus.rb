@@ -287,6 +287,13 @@ ActiveAdmin.register Menu do
         column :clicked_at
       end
     end
+
+    if EmailArchive.available? && menu.created_at < EmailArchive.cutoff
+      panel "Archived emails (sent before #{EmailArchive.cutoff.strftime('%b %Y')})" do
+        rows = EmailArchive.load_for_admin(menu_id: menu.id) { |archive| archive.for_menu(menu) }
+        render partial: "admin/email_archive/rows", locals: { rows: rows }
+      end
+    end
   end
 
   #

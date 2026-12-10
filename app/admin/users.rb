@@ -211,6 +211,13 @@ ActiveAdmin.register User do
       end
     end
 
+    if EmailArchive.available? && user.created_at < EmailArchive.cutoff
+      panel "Archived emails (sent before #{EmailArchive.cutoff.strftime('%b %Y')})" do
+        rows = EmailArchive.load_for_admin(user_id: user.id) { |archive| archive.for_user(user) }
+        render partial: "admin/email_archive/rows", locals: { rows: rows }
+      end
+    end
+
     panel "Version History" do
       table_for user.versions.order(created_at: :desc) do
         column :created_at

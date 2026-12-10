@@ -35,6 +35,21 @@ ENV BUN_INSTALL=/usr/local/bun
 ENV PATH=/usr/local/bun/bin:$PATH
 RUN curl -fsSL https://bun.sh/install | bash -s -- "bun-v${BUN_VERSION}"
 
+# libduckdb for the duckdb gem (EmailArchive). Checksums from
+# duckdb.org/docs/2.0/installation.html; bump all three together with the gem.
+ARG DUCKDB_VERSION=2.0.1
+RUN arch=$(dpkg --print-architecture) && \
+    case "$arch" in \
+      amd64) sum=e25502612fed533a243b61f23a2a574daad030e7e88906222a5f0ab30d06769e ;; \
+      arm64) sum=811e8b4d0226f5e531f583aadc798070ffb33b350e3823be563a2ebeb2c68593 ;; \
+      *) echo "no libduckdb for $arch" && exit 1 ;; \
+    esac && \
+    curl -fsSL -o /tmp/duckdb.tar.gz "https://install.duckdb.org/v${DUCKDB_VERSION}/duckdb-shared-libs-linux-${arch}.tar.gz" && \
+    echo "$sum  /tmp/duckdb.tar.gz" | sha256sum -c - && \
+    mkdir -p /tmp/duckdb && tar -xzf /tmp/duckdb.tar.gz -C /tmp/duckdb && \
+    cp /tmp/duckdb/*.h /usr/local/include/ && cp /tmp/duckdb/libduckdb.so /usr/local/lib/ && \
+    ldconfig && rm -rf /tmp/duckdb /tmp/duckdb.tar.gz
+
 COPY Gemfile Gemfile.lock ./
 RUN bundle install && \
     rm -rf ~/.bundle/ "${BUNDLE_PATH}"/ruby/*/cache "${BUNDLE_PATH}"/ruby/*/bundler/gems/*/.git && \
@@ -54,6 +69,8 @@ RUN rm -rf node_modules tmp/cache
 
 FROM base
 
+COPY --from=build /usr/local/lib/libduckdb.so /usr/local/lib/libduckdb.so
+RUN ldconfig
 COPY --from=build "${BUNDLE_PATH}" "${BUNDLE_PATH}"
 COPY --from=build /rails /rails
 

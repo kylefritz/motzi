@@ -1284,3 +1284,20 @@ body.admin_dashboard table.subscribers {
     margin-right: 0 !important;
   }
 }
+
+// Email archive search (app/admin/email_archive.rb): one row of small fields.
+.email-archive-search {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin: 12px 0 20px;
+
+  input[type="text"] {
+    width: 14em !important;
+  }
+
+  input[size="6"] {
+    width: 6em !important;
+  }
+}

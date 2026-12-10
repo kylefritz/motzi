@@ -32,6 +32,11 @@ production: &default
     class: TrimAnalyticsJob
     schedule: every day at 4:30am
 
+  # Email log older than 12 months → Parquet in S3 (EmailArchive).
+  archive_email_messages:
+    class: ArchiveEmailMessagesJob
+    schedule: "45 4 2 * *"
+
   # Stored nightly; emailed only on warning/problem or a status change, plus
   # Sunday night's run as the weekly summary of the week that just ended
   # (AnalyzeAnomaliesJob::WEEKLY_SUMMARY_WDAY).

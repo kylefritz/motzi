@@ -71,3 +71,12 @@ group :test do
   gem "vcr" # record and replay HTTP interactions for tests
   gem "webmock" # stub HTTP requests in tests
 end
+
+# Reads and writes the email-log archive (Parquet on S3, see EmailArchive).
+# Compiles against libduckdb: the Dockerfile and CI install it, and on a Mac
+# `brew install duckdb`. Heroku's buildpack has no libduckdb, so Heroku skips
+# this group (BUNDLE_WITHOUT=development:test:email_archive) and the archive
+# features turn themselves off there.
+group :email_archive do
+  gem "duckdb", require: false
+end

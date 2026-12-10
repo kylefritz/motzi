@@ -12,6 +12,7 @@ class ActivityFeed
     "TrimAnalyticsJob" => "Analytics trim",
     "CaptureDynoMetricsJob" => "Dyno metrics capture",
     "CaptureDbBackupJob" => "DB backup",
+    "ArchiveEmailMessagesJob" => "Email log archive (monthly, on the 2nd)",
     "SolidQueue::RecurringJob" => "Cleanup (finished jobs)"
   }.freeze
 

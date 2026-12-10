@@ -86,4 +86,10 @@ Rails.application.configure do
 
   # Uncomment if you wish to allow Action Cable access from any origin.
   # config.action_cable.disable_request_forgery_protection = true
+
+  # EmailArchive writes to a local folder in development, so trying the
+  # archive locally can never touch the real archive in S3.
+  config.after_initialize do
+    config.x.email_archive_store = EmailArchive::DirStore.new(Rails.root.join("tmp/email_archive_store"))
+  end
 end
