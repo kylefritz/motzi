@@ -11,11 +11,25 @@ $soft: var(--motzi-ink-soft, #6b615b);
 $wheat: var(--motzi-wheat, #f7e4c6);
 $line: var(--motzi-line, #e9dcc6);
 $card: var(--motzi-card, #fff);
-$tap: var(--motzi-tap, 44px);
+// 44px targets for fingers; a mouse on a desktop gets compact 32px controls
+$tap: var(--ap-tap, 32px);
 $accent: var(--motzi-font-accent, "Oswald", sans-serif);
 $phone: 768px;
 
-@mixin stamp($size: 15px) {
+:root {
+  --ap-tap: 32px;
+  --ap-btn-size: 13px;
+  --ap-input-size: 14px;
+}
+@media (max-width: 768px), (pointer: coarse) {
+  :root {
+    --ap-tap: 44px;
+    --ap-btn-size: 15px;
+    --ap-input-size: 16px; // under 16px, iOS zooms the page on focus
+  }
+}
+
+@mixin stamp($size: var(--ap-btn-size, 15px)) {
   font-family: $accent;
   font-size: $size;
   font-weight: 400;
@@ -71,7 +85,7 @@ body.active_admin .ap-add-credit input[type="submit"] {
   box-sizing: border-box;
   min-height: $tap;
   margin: 0;
-  padding: 0 16px;
+  padding: 0 12px;
   border: 1.5px solid $purple;
   border-radius: 4px;
   background: $card;
@@ -120,9 +134,20 @@ body.active_admin .ap-input {
   background: #fff;
   color: $ink;
   font: inherit;
-  font-size: 16px; // under 16px, iOS zooms the page on focus
+  font-size: var(--ap-input-size, 16px);
   -webkit-appearance: none;
   appearance: none;
+}
+
+// the member search box (user_picker.tsx, navigate mode) fills the row
+.ap-picker {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+body.active_admin .ap-picker .user-picker {
+  display: block;
+  width: 100%;
+  max-width: none;
 }
 
 // ── dashboard quick bar and users index search ──
@@ -214,10 +239,10 @@ body.active_admin ul.ap-tools-list {
   font-variant-numeric: lining-nums;
 }
 .ap-fact-lead .ap-fact-num {
-  font-size: 36px;
+  font-size: 30px;
 }
 .ap-fact-text {
-  font-size: 18px;
+  font-size: 16px;
 }
 .ap-fact-detail {
   color: $soft;
@@ -301,7 +326,7 @@ body.active_admin .ap-add-credit {
     padding: 0 12px;
     border: 1px solid $soft;
     border-radius: 4px;
-    font-size: 16px;
+    font-size: var(--ap-input-size, 16px);
   }
 }
 

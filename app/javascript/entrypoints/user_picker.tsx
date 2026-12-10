@@ -17,13 +17,25 @@ function mountAll() {
     .querySelectorAll<HTMLElement>("[data-user-picker]:not([data-mounted])")
     .forEach((container) => {
       container.dataset.mounted = "true";
-      const userId = parseInt(container.dataset.userId || "", 10);
+      const { dataset } = container;
+      const userId = parseInt(dataset.userId || "", 10);
+      // data-user-picker="navigate": a member search box that opens the
+      // member's page (users index, dashboard)
+      const navigate = dataset.userPicker === "navigate";
       createRoot(container).render(
         <ErrorBoundary>
           <UserPicker
-            name={container.dataset.name || "user_id"}
-            inputId={container.dataset.inputId}
+            name={dataset.name || "user_id"}
+            inputId={dataset.inputId}
             initialUserId={Number.isNaN(userId) ? null : userId}
+            onChoose={
+              navigate
+                ? (user) => window.location.assign(`/admin/users/${user.id}`)
+                : undefined
+            }
+            initialQuery={dataset.query || ""}
+            placeholder={dataset.placeholder}
+            autoFocus={dataset.autofocus === "true"}
           />
         </ErrorBoundary>
       );

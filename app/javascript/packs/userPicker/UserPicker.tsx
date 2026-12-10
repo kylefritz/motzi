@@ -19,6 +19,17 @@ type Props = {
   /** Preselected member (from ?credit_item[user_id]= or a failed save) */
   initialUserId?: number | null;
   debounceMs?: number;
+  /**
+   * Search-box mode (the member search on the users index and dashboard):
+   * picking a member calls this instead of filling a field. The box itself
+   * carries `name`, so Enter with no match, or the form's Search button,
+   * still runs the full search.
+   */
+  onChoose?: (user: AdminUserSearchResult) => void;
+  initialQuery?: string;
+  placeholder?: string;
+  /** focus on load, only where there's a mouse (no keyboard pop-up on phones) */
+  autoFocus?: boolean;
 };
 
 function lastOrderDate(iso: string): string {
@@ -73,11 +84,15 @@ export default function UserPicker({
   inputId,
   initialUserId,
   debounceMs = DEBOUNCE_MS,
+  onChoose,
+  initialQuery = "",
+  placeholder = "Search by name or email",
+  autoFocus = false,
 }: Props) {
   const [selected, setSelected] = React.useState<AdminUserSearchResult | null>(
     null
   );
-  const [query, setQuery] = React.useState("");
+  const [query, setQuery] = React.useState(initialQuery);
   const [results, setResults] = React.useState<AdminUserSearchResult[]>([]);
   const [open, setOpen] = React.useState(false);
   const [active, setActive] = React.useState(0);
@@ -86,6 +101,21 @@ export default function UserPicker({
   const requestSeq = React.useRef(0);
   const inputRef = React.useRef<HTMLInputElement>(null);
   const listId = `${inputId || "user-picker"}-results`;
+  const navigate = Boolean(onChoose);
+
+  React.useEffect(() => {
+    if (!autoFocus || !window.matchMedia?.("(pointer: fine)").matches) return;
+    const input = inputRef.current;
+    if (!input) return;
+    input.focus();
+    // put the cursor after a search that's already there
+    const end = input.value.length;
+    try {
+      input.setSelectionRange(end, end);
+    } catch {
+      // type=search doesn't take a selection in every browser
+    }
+  }, [autoFocus]);
 
   // Prefill: look up the preselected member so the summary shows.
   React.useEffect(() => {
@@ -132,6 +162,11 @@ export default function UserPicker({
   const showList = open && query.trim().length > 0;
 
   const choose = (user: AdminUserSearchResult) => {
+    if (onChoose) {
+      setOpen(false);
+      onChoose(user);
+      return;
+    }
     setSelected(user);
     setOpen(false);
     setQuery("");
@@ -161,9 +196,14 @@ export default function UserPicker({
         setActive((i) => Math.max(i - 1, 0));
         break;
       case "Enter":
-        // never submit the form from the search box
-        event.preventDefault();
-        if (open && results[active]) choose(results[active]);
+        if (showList && results[active]) {
+          event.preventDefault();
+          choose(results[active]);
+        } else if (!navigate) {
+          // a picker never submits its form from the search box
+          event.preventDefault();
+        }
+        // search-box mode with nothing to pick: the form runs the search
         break;
       case "Escape":
         // close the list, then clear the box, then undo Change
@@ -181,7 +221,9 @@ export default function UserPicker({
 
   return (
     <div className="user-picker">
-      <input type="hidden" name={name} value={selected?.id ?? ""} />
+      {!navigate && (
+        <input type="hidden" name={name} value={selected?.id ?? ""} />
+      )}
       {selected ? (
         <div
           className="user-picker__selected"
@@ -203,9 +245,14 @@ export default function UserPicker({
           <input
             ref={inputRef}
             id={inputId}
+            name={navigate ? name : undefined}
             type="search"
             className="user-picker__input"
-            placeholder="Search by name or email"
+            placeholder={placeholder}
+            enterKeyHint="search"
+            autoCapitalize="off"
+            autoCorrect="off"
+            spellCheck={false}
             autoComplete="off"
             role="combobox"
             aria-autocomplete="list"
@@ -220,7 +267,10 @@ export default function UserPicker({
               setLoading(e.target.value.trim().length > 0);
               setOpen(true);
             }}
-            onFocus={() => setOpen(true)}
+            onFocus={() => {
+              // a search carried over from the last page doesn't pop the list
+              if (!navigate || query !== initialQuery) setOpen(true);
+            }}
             onBlur={() => setOpen(false)}
             onKeyDown={onKeyDown}
           />

@@ -11,11 +11,15 @@
       <%= hidden_field_tag "q[#{key}]", value, id: nil if value.is_a?(String) && value.present? %>
     <% end %>
     <label for="ap-member-search" class="ap-visually-hidden">Find a member</label>
-    <input type="search" id="ap-member-search" name="search" value="<%= term %>" class="ap-input"
-           placeholder="Find a member: name, email or phone" enterkeyhint="search"
-           autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" data-ap-autofocus>
+    <%# Autocompletes like the Add credit picker; picking a member opens their
+        page. Enter with nothing picked, or Search, lists every match. %>
+    <%= tag.div class: "ap-picker", data: {
+          user_picker: "navigate", name: "search", input_id: "ap-member-search",
+          query: term, placeholder: "Find a member: name, email or phone", autofocus: true
+        } %>
     <button type="submit" class="ap-btn ap-btn-primary">Search</button>
   </form>
+  <%= vite_typescript_tag "user_picker.tsx" %>
   <% if term.present? %>
     <% total = collection.total_count %>
     <% clear = admin_users_path(request.query_parameters.except("search", "page")) %>

@@ -160,3 +160,43 @@ test("a preselected member is looked up and shown", async () => {
     "-2 cr"
   );
 });
+
+test("search-box mode: picking a member opens them; the box keeps its name for a full search", async () => {
+  const user = userEvent.setup();
+  const { default: UserPicker } =
+    await import("../../app/javascript/packs/userPicker/UserPicker");
+  const chosen: AdminUserSearchResult[] = [];
+  const onSubmit = mock((event: React.FormEvent) => event.preventDefault());
+  const { container } = render(
+    <form onSubmit={onSubmit}>
+      <UserPicker
+        name="search"
+        debounceMs={0}
+        initialQuery="old search"
+        onChoose={(picked) => chosen.push(picked)}
+      />
+    </form>
+  );
+
+  // no hidden field: the search box itself is the form's `search`
+  const box = screen.getByRole("combobox") as HTMLInputElement;
+  expect(box.name).toBe("search");
+  expect(box.value).toBe("old search");
+  expect(container.querySelector("input[type=hidden]")).toBeNull();
+
+  // Enter on a result opens that member instead of submitting
+  await user.clear(box);
+  await user.type(box, "meg");
+  await screen.findAllByRole("option");
+  await user.keyboard("{ArrowDown}{Enter}");
+  expect(chosen.map((u) => u.id)).toEqual([megan.id]);
+  expect(onSubmit).not.toHaveBeenCalled();
+
+  // with no matches, Enter runs the full search
+  getMock.mockImplementation(() => Promise.resolve({ data: [] }));
+  await user.clear(box);
+  await user.type(box, "zzz");
+  await screen.findByText("No members match.");
+  await user.keyboard("{Enter}");
+  expect(onSubmit).toHaveBeenCalledTimes(1);
+});
