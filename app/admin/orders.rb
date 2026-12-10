@@ -1,8 +1,21 @@
 include PriceHelper
 ActiveAdmin.register Order do
   menu priority: 4
-  permit_params :comments, :menu, :user
+  permit_params :comments, :menu_id, :user_id
   includes :menu, :user, order_items: [ :item, :pickup_day ]
+
+  # Member, menu and comments. Stripe fields, pickup times and the Ahoy visit
+  # (an analytics link with tens of thousands of options) aren't edited here.
+  form do |f|
+    f.semantic_errors(*f.object.errors.attribute_names)
+    f.inputs do
+      f.input :user_id, as: :user_picker, label: "Member"
+      f.input :menu_id, as: :select, label: "Menu",
+        collection: Menu.reorder(week_id: :desc, id: :desc).select(:id, :week_id, :name).map { |m| [ "#{m.week_id} · #{m.name}", m.id ] }
+      f.input :comments
+    end
+    f.actions
+  end
 
   scope :all, default: true
   scope("current menu") { |scope| scope.where(menu_id: Setting.menu_id) }

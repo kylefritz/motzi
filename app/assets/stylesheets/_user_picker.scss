@@ -1,0 +1,171 @@
+// The admin member picker (app/javascript/packs/userPicker/UserPicker.tsx),
+// on the credit item and order forms. Motzi Design System: Wheat fill for the
+// highlighted row, Ink Soft for secondary text, Line hairlines, Oswald for the
+// credit count, 44px minimum rows.
+$up-purple: #352c63;
+$up-red: #d5482c;
+$up-wheat: #f7e4c6;
+$up-ink: #2e2927;
+$up-ink-soft: #6b615b;
+$up-line: #e9dcc6;
+$up-tap: 44px;
+
+.user-picker {
+  display: inline-block;
+  vertical-align: top;
+  position: relative;
+  width: calc(80% - 22px);
+  max-width: 560px;
+  font-family: "Raleway", sans-serif;
+  color: $up-ink;
+  font-variant-numeric: lining-nums tabular-nums;
+
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+}
+
+.active_admin form .user-picker input.user-picker__input,
+.user-picker__input {
+  width: 100% !important;
+  min-height: $up-tap;
+  padding: 8px 10px;
+  font: inherit;
+  font-size: 16px; // 16px keeps iOS from zooming in on focus
+  color: $up-ink;
+  background: #fff;
+  border: 1px solid #c9bfb2;
+  border-radius: 4px;
+
+  &:focus {
+    outline: 2px solid $up-purple;
+    outline-offset: 1px;
+  }
+}
+
+.user-picker__results {
+  position: absolute;
+  z-index: 20;
+  left: 0;
+  right: 0;
+  margin: 4px 0 0 !important;
+  padding: 4px 0 !important;
+  list-style: none;
+  max-height: 560px;
+  overflow-y: auto;
+  background: #fff;
+  border: 1px solid $up-line;
+  border-radius: 6px;
+  box-shadow: 0 4px 12px rgba(46, 41, 39, 0.12);
+}
+
+// ActiveAdmin styles every form li as an input row; reset them in the list.
+.active_admin form .user-picker__results li,
+.user-picker__option,
+.user-picker__empty {
+  display: block;
+  float: none;
+  width: auto;
+  margin: 0 !important;
+  padding: 8px 12px !important;
+  min-height: $up-tap;
+}
+
+.user-picker__option {
+  cursor: pointer;
+  border-bottom: 1px solid $up-line !important;
+
+  &:last-child {
+    border-bottom: 0 !important;
+  }
+}
+.user-picker__option--active {
+  background: $up-wheat;
+  box-shadow: inset 3px 0 0 $up-purple;
+}
+
+.user-picker__empty {
+  color: $up-ink-soft;
+}
+
+.user-picker__top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.user-picker__name {
+  font-weight: 500;
+  font-size: 15px;
+  color: $up-purple;
+}
+.user-picker__credits {
+  flex-shrink: 0;
+  font-family: "Oswald", sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.05rem;
+  font-size: 14px;
+  color: $up-ink;
+}
+.user-picker__credits--negative {
+  color: $up-red;
+}
+.user-picker__email,
+.user-picker__context {
+  display: block;
+  font-size: 13px;
+  line-height: 1.4;
+  color: $up-ink-soft;
+  overflow-wrap: anywhere;
+}
+.user-picker__context {
+  color: $up-ink;
+}
+
+.user-picker__selected {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 10px 12px;
+  background: #fff;
+  border: 1px solid $up-line;
+  border-left: 3px solid $up-purple;
+  border-radius: 6px;
+}
+.user-picker__details {
+  flex: 1;
+  min-width: 0;
+}
+
+.active_admin form .user-picker button.user-picker__change,
+.active_admin form .user-picker button.user-picker__change:hover,
+.user-picker__change {
+  flex-shrink: 0;
+  min-height: $up-tap;
+  min-width: $up-tap;
+  padding: 0 12px;
+  font-family: "Oswald", sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.05rem;
+  font-size: 14px;
+  color: $up-purple !important;
+  background: transparent !important;
+  border: 1px solid $up-line !important;
+  border-radius: 4px;
+  box-shadow: none !important;
+  text-shadow: none !important;
+}
+.active_admin form .user-picker button.user-picker__change:hover {
+  background: $up-wheat !important;
+}
+
+@media (max-width: 800px) {
+  // below the label, full width
+  .user-picker {
+    display: block;
+    clear: both;
+    width: 100%;
+  }
+}

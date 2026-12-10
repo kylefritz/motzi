@@ -25,6 +25,31 @@ class Admin::OrdersControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
   end
 
+  test "order form: member picker, menus newest first, no Ahoy visit" do
+    order = orders(:ljf_week1)
+    get "/admin/orders/#{order.id}/edit"
+    assert_response :success
+
+    assert_select "select[name='order[user_id]']", 0
+    assert_select "div[data-user-picker][data-name='order[user_id]'][data-user-id='#{users(:ljf).id}']"
+    assert_select "[name='order[ahoy_visit_id]']", 0
+
+    week_ids = css_select("select[name='order[menu_id]'] option").map(&:text).reject(&:blank?).map { |t| t.split(" · ").first }
+    assert_equal week_ids.sort.reverse, week_ids
+    assert_select "select[name='order[menu_id]'] option[selected][value='#{order.menu_id}']"
+  end
+
+  test "update saves member, menu and comments" do
+    order = orders(:ljf_week1)
+    patch "/admin/orders/#{order.id}", params: { order: { user_id: users(:jess).id, menu_id: menus(:week2).id, comments: "moved" } }
+    assert_redirected_to "/admin/orders/#{order.id}"
+
+    order.reload
+    assert_equal users(:jess), order.user
+    assert_equal menus(:week2), order.menu
+    assert_equal "moved", order.comments
+  end
+
   test "delete order" do
     order = Menu.current.orders.first
     assert_difference "Order.count", -1 do

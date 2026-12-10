@@ -27,6 +27,13 @@ ActiveAdmin.register User do
   # #destroy below) or from Advanced > Spam.
   batch_action :destroy, false
 
+  # The user picker on the credit item and order forms
+  # (app/javascript/packs/userPicker): GET /admin/users/search.json?q=meg,
+  # or ?ids=12 to show a prefilled member. UserSearch has the ranking.
+  collection_action :search, method: :get do
+    render json: UserSearch.call(query: params[:q], ids: params[:ids].presence && params[:ids].to_s.split(","))
+  end
+
   action_item :order, except: [ :index, :new ] do
     if params[:id].present?
       user = User.find(params[:id])

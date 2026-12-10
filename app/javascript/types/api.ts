@@ -114,6 +114,19 @@ export type CreditPurchaseRequest = PaymentSubmission & {
   breadsPerWeek: number;
 };
 
+/** A row from GET /admin/users/search.json (UserSearch) */
+export type AdminUserSearchResult = {
+  id: number;
+  name: string;
+  email: string;
+  additionalEmail: string | null;
+  creditBalance: number;
+  receiveWeeklyMenu: boolean;
+  lastOrderAt: string | null;
+  lastMenuName: string | null;
+  recentOrders: number;
+};
+
 export type AdminCreditItemRequest = {
   memo: string;
   quantity: number;
