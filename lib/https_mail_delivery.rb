@@ -154,7 +154,7 @@ class HttpsMailDelivery
     body = {
       from: mail.smtp_envelope_from,
       recipients: mail.smtp_envelope_to.uniq(&:downcase),
-      "mime-message": mail.encoded
+      mime_message: mail.encoded
     }
     post(format(CLOUDFLARE_URL, settings[:cloudflare_account_id]), body, settings[:cloudflare_api_token], "Cloudflare")
   end

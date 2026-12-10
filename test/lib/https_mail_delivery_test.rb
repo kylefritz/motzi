@@ -63,7 +63,7 @@ class HttpsMailDeliveryTest < ActiveSupport::TestCase
       body = JSON.parse(req.body)
       assert_equal "no-reply@motzibread.com", body["from"]
       assert_equal %w[member@example.com partner@example.com], body["recipients"].sort
-      assert_includes body["mime-message"], "Message-ID: <analysis-42@motzibread.com>"
+      assert_includes body["mime_message"], "Message-ID: <analysis-42@motzibread.com>"
     end
     error, opts = reported.sole
     assert_kind_of HttpsMailDelivery::Error, error
