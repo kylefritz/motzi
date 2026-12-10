@@ -37,7 +37,9 @@ class AdminPhonePagesTest < ActionDispatch::IntegrationTest
     assert_response :success
 
     assert_select "#quick-bar form[action='/admin/users'][method=get] [data-user-picker=navigate][data-name=search]", 1
-    days.each { |pd| assert_select "#quick-bar a.ap-quick-pickup[href=?]", "/admin/pickup_days/#{pd.id}" }
+    # one pickup list button, the next one, not every upcoming date
+    assert_select "#quick-bar a.ap-quick-pickup", 1
+    assert_select "#quick-bar a.ap-quick-pickup[href=?]", "/admin/pickup_days/#{days.first.id}"
     assert_select "#quick-bar a#quick-menu[href=?]", "/admin/menus/#{menus(:week1).id}"
     assert_select "#quick-bar a#quick-credits[href^='/admin/users']"
 
@@ -54,7 +56,7 @@ class AdminPhonePagesTest < ActionDispatch::IntegrationTest
     assert_select "#quick-bar a.ap-quick-pickup.ap-btn-primary[href=?]", "/admin/pickup_days/#{sat.id}", text: "Today's pickup list"
 
     get "/admin/dashboard", params: { as_of: (thu.pickup_at - 2.days).iso8601 }
-    assert_select "#quick-bar a.ap-quick-pickup", 2
+    assert_select "#quick-bar a.ap-quick-pickup", 1
     assert_select "#quick-bar a.ap-quick-pickup.ap-btn-primary", text: "Pickup list · #{thu.pickup_at.strftime('%a %-m/%-d')}"
 
     # the week is over: the last list is still one tap away
