@@ -175,7 +175,7 @@ test("a day whose ordering has closed is crossed out but still filters", async (
 });
 
 // A holiday menu: Thu, Fri, Sat and the next week's Wednesday. Every label
-// gets its date so it's clear which Wednesday; a usual week stays "Thurs".
+// gets its date so it's clear which Wednesday; a usual week stays "Thu".
 test("a menu spanning two weeks labels each day with its date", async () => {
   const { screen, within } = await import("@testing-library/react");
   const thursday = DateTime.fromISO("2099-12-17T12:00").set({ weekday: 4 });
@@ -220,5 +220,5 @@ test("dayOptions: one week keeps plain weekdays", () => {
   }));
   expect(
     dayOptions([baseItem({ pickupDays: days })]).map((o) => o.label)
-  ).toEqual(["Thurs", "Sat"]);
+  ).toEqual(["Thu", "Sat"]);
 });

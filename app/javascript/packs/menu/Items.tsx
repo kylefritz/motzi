@@ -7,27 +7,16 @@ import Quantity from "./Quantity";
 import { useDeadlineContext } from "./Contexts";
 import type { MenuItem, MenuItemPickupDay } from "../../types/api";
 
+// "Thursday" → "Thu": three letters, like the dated labels ("Thu 12/17")
 function shortDay(day: string) {
-  switch (day) {
-    case "Monday":
-    case "Tuesday":
-    case "Thursday":
-    case "Friday":
-    case "Sunday":
-      return day.replace("day", "");
-    case "Wednesday":
-      return "Wed";
-    case "Saturday":
-      return "Sat";
-  }
-  return day;
+  return day.slice(0, 3);
 }
 
 // Whether this menu's days need dates (needsDates): set once by Items for
 // every item's day buttons.
 const WithDates = createContext(false);
 
-// "Thurs" or "Thursday"; "Thu 12/17" or "Thursday 12/17" when dates are needed
+// "Thu" or "Thursday"; "Thu 12/17" or "Thursday 12/17" when dates are needed
 function pickupLabel(iso: string, withDate: boolean, long = false) {
   if (withDate) return dayLabel(iso, { withDate, long });
   const day = weekday(iso);
@@ -283,7 +272,7 @@ type ItemsProps = {
 type DayOption = { id: number; label: string; orderDeadlineAt: string };
 
 // The pickup days anything on this menu can be picked up, soonest first,
-// labeled "Thurs"; "Thu 12/17" when the days span more than one week
+// labeled "Thu"; "Thu 12/17" when the days span more than one week
 // (needsDates), as on a holiday menu or one with two Thursdays.
 export function dayOptions(items: MenuItem[]): DayOption[] {
   const days = sortBy(
