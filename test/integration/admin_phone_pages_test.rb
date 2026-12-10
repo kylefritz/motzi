@@ -79,10 +79,10 @@ class AdminPhonePagesTest < ActionDispatch::IntegrationTest
     assert_select "details#fold-tools .panel#new-website"
     assert_select "details#fold-tools .panel#jobs-tools form[action='/admin/dashboard/enqueue_queue_demo']"
 
-    # what to bake is not folded, and comes before the Menu / Orders / Sales column
+    # what to bake is not folded, and comes before the Menu / Sales column
     assert_select "details .panel#what-to-bake", 0
     body = response.body
-    assert_operator body.index('id="what-to-bake"'), :<, body.index('class="subscribers"')
+    assert_operator body.index('id="what-to-bake"'), :<, body.index('class="sales"')
   end
 
   test "special requests sit above the folds when there are any, and inside Members when there are none" do

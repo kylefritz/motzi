@@ -18,7 +18,6 @@ body.admin_dashboard .panel_contents {
 }
 
 @media screen and (min-width: 769px) {
-  body.admin_dashboard table.subscribers,
   body.admin_dashboard table.sales {
     th,
     td {
@@ -345,3 +344,10 @@ table.traffic-table {
   }
 }
 
+
+// The bake lists are for the kitchen's big screen; a phone skips them.
+@media screen and (max-width: $phone) {
+  body.admin_dashboard .am-hide-phone {
+    display: none;
+  }
+}
