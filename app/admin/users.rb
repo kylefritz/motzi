@@ -71,7 +71,10 @@ ActiveAdmin.register User do
 
     selectable_column
     column "Name", sortable: :first_name do |user|
-      a user.name, href: admin_user_path(user), class: "ap-name"
+      # What's New "Member list on a phone" lands on the first member
+      link = { href: admin_user_path(user), class: "ap-name" }
+      link.merge!("data-whats-new": "member-cards") if user.id == ids.first
+      a user.name, link
       status_tag "admin", class: "yes ap-tag" if user.is_admin?
       status_tag "pizza chef", class: "yes ap-tag" if user.pizza_chef?
     end
@@ -84,7 +87,10 @@ ActiveAdmin.register User do
         a number_to_phone(user.phone), href: "tel:#{user.phone.gsub(/[^\d+]/, '')}"
       end
     end
-    column("Credits") { |user| credits[user.id] }
+    column("Credits") do |user|
+      balance = credits[user.id]
+      span balance, class: ("ap-zero" if balance.to_i.zero?)
+    end
     column("Emails") { |user| email_pref_tags(user, short: true) }
     column("Last order") { |user| ago_tag(last_orders[user.id]) }
     actions defaults: false do |user|
