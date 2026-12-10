@@ -461,6 +461,11 @@ test("the server's refusal shows inline", async () => {
         response: { status: 422, data: { message: "Pepperoni is sold out" } },
       })
     );
+  // setupTests installs one alert mock for every file, so calls from other
+  // files can already be on it; give this test its own.
+  const originalAlert = window.alert;
+  const alertSpy = mock(() => {});
+  window.alert = globalThis.alert = alertSpy;
   const user = userEvent.setup();
   await renderTab();
   await user.click(slot("20"));
@@ -471,7 +476,8 @@ test("the server's refusal shows inline", async () => {
   expect((await screen.findByTestId("pizza-error")).textContent).toBe(
     "Couldn't place your order: Pepperoni is sold out"
   );
-  expect(window.alert).not.toHaveBeenCalled();
+  expect(alertSpy).not.toHaveBeenCalled();
+  window.alert = globalThis.alert = originalAlert;
 });
 
 test("before the week's menu goes out: the pies, and when orders open", async () => {
