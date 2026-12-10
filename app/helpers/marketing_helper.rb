@@ -1,4 +1,9 @@
 module MarketingHelper
+  # A block of the marketing site's words (MarketingCopy), as HTML
+  def copy(key)
+    MarketingCopy.html(key)
+  end
+
   NUMBERS_IN_WORDS = %w[one two three four five six seven eight nine ten eleven twelve].freeze
   WEEKS_PER_MONTH = 4.345
 

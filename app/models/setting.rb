@@ -30,6 +30,10 @@ class Setting < RailsSettings::Base
   # change both on the kitchen's Accounting tab.
   field :pizza_motzi_cut_percent, default: 10, type: :float
 
+  # Edits to the marketing site's words, { block key => text }; see
+  # MarketingCopy (Admin → Marketing Site). Blocks not here show their original.
+  field :marketing_copy, type: :hash, default: {}
+
   def self.marketing_live?
     homepage == "marketing"
   end

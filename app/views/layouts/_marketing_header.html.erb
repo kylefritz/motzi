@@ -19,6 +19,7 @@
   </nav>
 </header>
 <div class="marketing-announcement">
-  <p class="marketing-announcement-cta">Pre-order <a href="/menu">Here</a> + Walk-ins Welcome</p>
-  <p>Hours: Thrs/Fri noon &ndash; 6p &amp; Sat 9a &ndash; 2p + at 32nd St Farmers&rsquo; Market &amp; The Wine Source</p>
+  <%# words from Admin → Marketing Site (MarketingCopy) %>
+  <p class="marketing-announcement-cta"><%= copy(:banner_cta) %></p>
+  <p><%= copy(:banner_hours) %></p>
 </div>

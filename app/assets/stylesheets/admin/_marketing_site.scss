@@ -1,0 +1,85 @@
+// Marketing Site (app/admin/marketing_site.rb): one panel per page, a label
+// and a full-width box per block of words.
+.ms-intro {
+  max-width: 46em;
+  color: $ink-soft;
+  margin-bottom: 16px;
+}
+
+.ms-page-link {
+  margin: 0 0 8px;
+  text-align: right;
+}
+
+.ms-block {
+  padding: 10px 0 14px;
+  border-top: 1px solid $line;
+
+  &:first-of-type {
+    border-top: 0;
+  }
+
+  label {
+    display: block;
+    font-weight: 600;
+    margin-bottom: 6px;
+  }
+
+  .ms-input {
+    width: 100%;
+    box-sizing: border-box;
+    font-family: inherit;
+    font-size: 15px;
+    line-height: 1.45;
+  }
+
+  textarea.ms-input {
+    resize: vertical;
+  }
+}
+
+.ms-tag {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 1px 6px;
+  border-radius: 3px;
+  background: $wheat;
+  color: $ink;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.ms-hint {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: $ink-soft;
+}
+
+.ms-original {
+  margin-top: 6px;
+  font-size: 13px;
+  color: $ink-soft;
+
+  summary {
+    cursor: pointer;
+  }
+
+  pre {
+    white-space: pre-wrap;
+    font-family: inherit;
+    margin: 6px 0 0;
+    padding: 8px;
+    background: $cream;
+    border-radius: 4px;
+  }
+}
+
+// Save stays in reach at the bottom of a long form
+.ms-actions {
+  position: sticky;
+  bottom: 0;
+  padding: 12px 0;
+  background: linear-gradient(rgba(255, 255, 255, 0), #fff 30%);
+}
