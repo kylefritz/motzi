@@ -35,7 +35,8 @@ export default function App() {
   };
 
   return (
-    <details>
+    // Open: the user page puts this form in its own "Add credits" panel
+    <details open>
       <summary>Add credit</summary>
       <form onSubmit={handleSubmit}>
         <fieldset>

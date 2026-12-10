@@ -4,6 +4,8 @@ ActiveAdmin.register User do
     :receive_weekly_menu, :receive_havent_ordered_reminder, :receive_day_of_reminder, \
     :mailing_list, :phone, :password, :pizza_chef
   config.sort_order = "LOWER(first_name), LOWER(last_name)"
+  # The index is the member search (its most common use), so pages stay short.
+  config.per_page = 50
 
   filter :first_name
   filter :last_name
@@ -34,10 +36,15 @@ ActiveAdmin.register User do
     render json: UserSearch.call(query: params[:q], ids: params[:ids].presence && params[:ids].to_s.split(","))
   end
 
+  # Title bar on a member's page: Order for, Resend menu email, Edit, in that
+  # order. Delete moved to the "Danger zone" panel at the bottom of the page.
+  config.remove_action_item(:edit)
+  config.remove_action_item(:destroy)
+
   action_item :order, except: [ :index, :new ] do
     if params[:id].present?
       user = User.find(params[:id])
-      link_to "Order for", current_menu_url(uid: user.hashid, ignoredeadline: true), target: "_blank"
+      link_to "Order for", current_menu_url(uid: user.hashid, ignoredeadline: true), target: "_blank", class: "ap-action-primary"
     end
   end
   action_item :resend_menu, except: [ :index, :new ] do
@@ -45,32 +52,44 @@ ActiveAdmin.register User do
       link_to("Resend menu email", resend_menu_admin_user_path(params[:id]), { method: :post, data: { confirm: "Resend menu email?" } })
     end
   end
+  action_item :edit, only: :show do
+    link_to "Edit", edit_resource_path(resource)
+  end
 
+  # One row per member: who they are, how to reach them, their balance and
+  # when they last ordered. Credits and last order are one grouped query each
+  # for the page, not one per row. Delete and "Resend menu" are on the
+  # member's page.
   index do
+    ids = collection.map(&:id)
+    credits = if ids.any?
+      SqlQuery.new(:user_credits, user_ids: ids).execute.to_h { |r| [ r["user_id"], r["credit_balance"] ] }
+    else
+      {}
+    end
+    last_orders = Order.where(user_id: ids).group(:user_id).maximum(:created_at)
+
     selectable_column
-    id_column
-    column :first_name do |user|
-      span user.first_name
-      if user.is_admin?
-        status_tag true, style: "margin-left: 3px", label: "admin"
+    column "Name", sortable: :first_name do |user|
+      a user.name, href: admin_user_path(user), class: "ap-name"
+      status_tag "admin", class: "yes ap-tag" if user.is_admin?
+      status_tag "pizza chef", class: "yes ap-tag" if user.pizza_chef?
+    end
+    column :email do |user|
+      div mail_to(user.email)
+      small user.additional_email if user.additional_email.present?
+    end
+    column :phone do |user|
+      if user.phone.present?
+        a number_to_phone(user.phone), href: "tel:#{user.phone.gsub(/[^\d+]/, '')}"
       end
     end
-    column :last_name
-    column :email do |user|
-      para auto_link user, user.email
-      small user.additional_email
-    end
-    column "Weekly Menu", :receive_weekly_menu
-    column "Havent Ordered Reminder", :receive_havent_ordered_reminder
-    column "Day Of Reminder", :receive_day_of_reminder
-    column :phone do |user|
-      number_to_phone(user.phone)
-    end
-    column :created_at
-    column :updated_at
-    actions do |user|
-      item "Order", current_menu_url(uid: user.hashid, ignoredeadline: true), target: "_blank", class: "member_link", title: "Order for this user"
-      item "Resend menu", resend_menu_admin_user_path(user), method: :post, data: { confirm: "Resend menu email?" }, class: "member_link"
+    column("Credits") { |user| credits[user.id] }
+    column("Emails") { |user| email_pref_tags(user, short: true) }
+    column("Last order") { |user| ago_tag(last_orders[user.id]) }
+    actions defaults: false do |user|
+      item "Order for", current_menu_url(uid: user.hashid, ignoredeadline: true), target: "_blank", class: "member_link", title: "Order for this user"
+      item "Edit", edit_admin_user_path(user), class: "member_link"
     end
   end
 
@@ -100,45 +119,72 @@ ActiveAdmin.register User do
   end
 
   show do |user|
-    panel "User Details" do
-      attributes_table_for user do
-        row :name do
-          strong user.name
-          status_tag "admin", class: "yes", style: "margin-left: 6px" if user.is_admin?
-          status_tag "pizza chef", class: "yes", style: "margin-left: 6px" if user.pizza_chef?
-        end
-        row :email do
-          div user.email
-          div small(user.additional_email) if user.additional_email.present?
-        end
-        row(:phone) { number_to_phone(user.phone) }
-        row("Credits") { strong user.credits }
-        row "Emails" do
-          {
-            "Weekly menu" => user.receive_weekly_menu?,
-            "Haven't ordered reminder" => user.receive_havent_ordered_reminder?,
-            "Day-of reminder" => user.receive_day_of_reminder?,
-            "Mailing list" => user.mailing_list?
-          }.map do |label, on|
-            content_tag(:span, label, class: "status_tag #{on ? "yes" : "no"}", title: on ? "on" : "off", style: "margin-right: 4px")
-          end.then { |tags| safe_join(tags) }
-        end
-        row "Orders" do
-          last = user.orders.maximum(:created_at)
-          text_node pluralize(user.orders.count, "order")
-          text_node " · last #{time_ago_in_words(last)} ago" if last
-        end
-        row("Member since") { user.created_at.strftime("%b %-d, %Y") }
+    order_count = user.orders.count
+    last_order_at = user.orders.maximum(:created_at)
+    balance = user.credits
+    # "Show all" links keep each other's state (?ledger=all&orders=all)
+    show_all_path = ->(key) do
+      admin_user_path(user, request.query_parameters.slice("ledger", "orders", "emails", "versions").merge(key => "all"))
+    end
+    show_all = ->(key, shown, total, noun) do
+      next if shown >= total
+      para class: "ap-show-all" do
+        text_node "Showing the #{shown} most recent #{noun}. "
+        a "Show all #{total} #{noun}", href: show_all_path.(key)
       end
     end
 
-    panel "Orders" do
-      table_for user.orders.includes(:menu, order_items: :item).order(created_at: :desc) do
-        column "menu" do |order|
-          auto_link order.menu
+    panel "At a glance", id: "at-a-glance" do
+      div class: "ap-facts" do
+        div class: "ap-fact ap-fact-lead" do
+          span "Credits", class: "ap-fact-label"
+          strong balance, class: "ap-fact-num", id: "credit-balance"
         end
-        column :order do |order|
-          auto_link order
+        div class: "ap-fact" do
+          span "Orders", class: "ap-fact-label"
+          strong order_count, class: "ap-fact-num"
+          span(last_order_at ? "last #{time_ago_in_words(last_order_at)} ago" : "none yet", class: "ap-fact-detail")
+        end
+        div class: "ap-fact" do
+          span "Member since", class: "ap-fact-label"
+          strong user.created_at.strftime("%b %Y"), class: "ap-fact-num"
+          span user.created_at.strftime("%b %-d, %Y"), class: "ap-fact-detail"
+        end
+      end
+      div class: "ap-contact" do
+        if user.is_admin? || user.pizza_chef?
+          div class: "ap-contact-tags" do
+            status_tag "admin", class: "yes ap-tag" if user.is_admin?
+            status_tag "pizza chef", class: "yes ap-tag" if user.pizza_chef?
+          end
+        end
+        if user.phone.present?
+          a number_to_phone(user.phone), href: "tel:#{user.phone.gsub(/[^\d+]/, '')}", class: "ap-btn"
+        end
+        a user.email, href: "mailto:#{user.email}", class: "ap-btn ap-btn-plain"
+        if user.additional_email.present?
+          a user.additional_email, href: "mailto:#{user.additional_email}", class: "ap-btn ap-btn-plain"
+        end
+      end
+      div(class: "ap-prefs") { text_node email_pref_tags(user) }
+    end
+
+    # The most common edit in admin (about 130 a quarter), so it sits at the
+    # top. The form is the React island in packs/credits; it reloads the page,
+    # which brings the new balance up in "At a glance".
+    panel "Add credits", id: "add-credits", class: "ap-add-credit" do
+      render partial: "admin/credit_items/form"
+    end
+
+    panel "Orders", id: "orders" do
+      orders = user.orders.includes(:menu, order_items: [ :item, :pickup_day ]).order(created_at: :desc)
+      orders = orders.limit(10) unless params[:orders] == "all"
+      orders = orders.to_a
+      show_all.("orders", orders.size, order_count, "orders")
+      table_for orders, class: "ap-orders" do
+        column "Menu" do |order|
+          div auto_link(order.menu)
+          a "##{order.id}", href: admin_order_path(order), class: "ap-ref", title: "Order ##{order.id}"
         end
         column :items do |order|
           render partial: "admin/orders/order", locals: { order: order }
@@ -146,36 +192,23 @@ ActiveAdmin.register User do
         column :paid do |order|
           if order.stripe_charge_amount.present?
             a number_to_currency(order.stripe_charge_amount), href: "https://dashboard.stripe.com/payments/#{order.stripe_charge_id}", target: "_blank", title: "via Stripe"
+            if order.stripe_receipt_url.present?
+              text_node " "
+              a "Receipt", href: order.stripe_receipt_url, target: "_blank", title: "Stripe Receipt"
+            end
           else
-            span "credits"
-          end
-          if order.stripe_receipt_url.present?
-            a "Receipt", href: order.stripe_receipt_url, target: "_blank", title: "Stripe Receipt"
+            span pluralize(order.credits, "credit")
           end
         end
-        column "Credits used" do |order|
-          order.credits unless order.stripe_charge_amount.present?
-        end
-        column :retail_price do |order|
-          if order.stripe_charge_amount.present?
-            div number_to_currency(order.retail_price), class: "text-right"
-            price_diff(order.retail_price, order.stripe_charge_amount)
-          end
-        end
-        column :comments
+        column(:comments, &:comments_html)
       end
     end
 
-    panel "Credits" do
-      h4 "Available credits: #{user.credits}"
+    panel "Credits", id: "credit-history" do
+      h4 "Available credits: #{balance}"
       ledger = user.credit_ledger.reverse
       shown = params[:ledger] == "all" ? ledger : ledger.first(20)
-      if shown.size < ledger.size
-        para style: "margin: 0 0 8px" do
-          text_node "Showing the #{shown.size} most recent entries. "
-          a "Show all #{ledger.size} entries", href: admin_user_path(user, ledger: "all")
-        end
-      end
+      show_all.("ledger", shown.size, ledger.size, "entries")
       table_for shown, class: "index_table credit-ledger" do
         column :when do |entry|
           entry.at.strftime("%a %-m/%-d/%y %-l:%M%P")
@@ -205,52 +238,80 @@ ActiveAdmin.register User do
           end
         end
       end
-
-      render partial: "admin/credit_items/form"
     end
 
-    panel "Emails" do
-      table_for user.messages.order(sent_at: :desc) do
-        column "menu" do |email|
-          auto_link email.menu
+    # History nobody needs on the way to adding a credit: folded shut, one tap
+    # to open (still rendered with the page).
+    email_count = user.messages.count
+    details class: "ap-fold ap-fold-single", id: "emails-fold" do
+      summary "Emails (#{email_count})"
+      panel "Emails", id: "emails" do
+        emails = user.messages.includes(:menu).order(sent_at: :desc)
+        emails = emails.limit(10) unless params[:emails] == "all"
+        emails = emails.to_a
+        show_all.("emails", emails.size, email_count, "emails")
+        short = ->(t) { t&.strftime("%-m/%-d/%y %-l:%M%P") }
+        table_for emails, class: "ap-emails" do
+          column(:sent_at) { |email| short.(email.sent_at) }
+          column :subject
+          column("Type") { |email| mailer_label(email.mailer) }
+          column("Menu") { |email| auto_link email.menu }
+          column("Opened") { |email| short.(email.opened_at) }
+          column("Clicked") { |email| short.(email.clicked_at) }
         end
-        column :sent_at
-        column :opened_at
-        column :clicked_at
-        column :to
-        column :subject
-        column :mailer
       end
     end
 
     if EmailArchive.available? && user.created_at < EmailArchive.cutoff
-      panel "Archived emails (sent before #{EmailArchive.cutoff.strftime('%b %Y')})" do
-        rows = EmailArchive.load_for_admin(user_id: user.id) { |archive| archive.for_user(user) }
-        render partial: "admin/email_archive/rows", locals: { rows: rows }
+      details class: "ap-fold ap-fold-single", id: "archived-emails-fold" do
+        summary "Archived emails (sent before #{EmailArchive.cutoff.strftime('%b %Y')})"
+        panel "Archived emails (sent before #{EmailArchive.cutoff.strftime('%b %Y')})" do
+          rows = EmailArchive.load_for_admin(user_id: user.id) { |archive| archive.for_user(user) }
+          render partial: "admin/email_archive/rows", locals: { rows: rows }
+        end
       end
     end
 
-    panel "Version History" do
-      table_for user.versions.order(created_at: :desc) do
-        column :created_at
-        column :event
-        column :whodunnit do |v|
-          if v.whodunnit.present?
-            admin = User.find_by(id: v.whodunnit)
-            admin ? auto_link(admin, admin.name) : v.whodunnit
+    version_count = user.versions.count
+    details class: "ap-fold ap-fold-single", id: "versions-fold" do
+      summary "Version history (#{version_count})"
+      panel "Version History", id: "versions" do
+        versions = user.versions.order(created_at: :desc)
+        versions = versions.limit(10) unless params[:versions] == "all"
+        versions = versions.to_a
+        admins = User.unscoped.where(id: versions.filter_map { |v| v.whodunnit.presence }.uniq).index_by { |u| u.id.to_s }
+        show_all.("versions", versions.size, version_count, "changes")
+        table_for versions do
+          column :created_at
+          column :event
+          column :whodunnit do |v|
+            if v.whodunnit.present?
+              admin = admins[v.whodunnit]
+              admin ? auto_link(admin, admin.name) : v.whodunnit
+            end
           end
-        end
-        column :changes do |v|
-          if v.changeset.present?
-            v.changeset.except("updated_at", "encrypted_password").map do |attr, (old_val, new_val)|
-              "#{attr}: #{old_val.inspect} → #{new_val.inspect}"
-            end.join(", ")
+          column :changes do |v|
+            if v.changeset.present?
+              v.changeset.except("updated_at", "encrypted_password").map do |attr, (old_val, new_val)|
+                "#{attr}: #{old_val.inspect} → #{new_val.inspect}"
+              end.join(", ")
+            end
           end
         end
       end
     end
 
     active_admin_comments
+
+    panel "Danger zone", id: "danger-zone", class: "ap-danger-zone" do
+      if order_count.zero?
+        para "This member has no orders, so the account can be deleted. This can't be undone.", class: "ap-note"
+        text_node link_to("Delete member", admin_user_path(user), method: :delete, class: "ap-btn ap-btn-danger",
+                          data: { confirm: "Delete #{user.name}? This can't be undone." })
+      else
+        para "Members with orders can't be deleted.", class: "ap-note"
+      end
+    end
   end
 
   member_action :resend_menu, method: :post do
@@ -269,6 +330,24 @@ ActiveAdmin.register User do
 
 
   controller do
+    helper_method :admin_index_top_partial
+
+    # Quick search (?search=meg): when exactly one member matches, go straight
+    # to their page. Search then member is the main trip through this index.
+    # Sidebar filters and scopes never redirect.
+    def index
+      if (id = single_search_hit)
+        return redirect_to admin_user_path(id)
+      end
+
+      super
+    end
+
+    def scoped_collection
+      scope = super
+      params[:search].present? ? UserSearch.relation(params[:search], scope: scope) : scope
+    end
+
     # only update a user's password if a new password is specified
     def update
       if params[:user][:password].blank?
@@ -285,6 +364,22 @@ ActiveAdmin.register User do
 
       resource.destroy!
       redirect_to collection_path, notice: "User '#{resource.name}' deleted"
+    end
+
+    private
+
+    # The partial AdminPagesIndexTop (config/initializers/admin_pages_head.rb)
+    # renders above the index table.
+    def admin_index_top_partial
+      "admin/users/quick_search" if action_name == "index"
+    end
+
+    def single_search_hit
+      return unless params[:search].present? && request.format.html?
+      return if params[:q].present? || params[:scope].present?
+
+      ids = UserSearch.relation(params[:search], scope: User.unscoped).limit(2).pluck(:id)
+      ids.first if ids.size == 1
     end
   end
 end

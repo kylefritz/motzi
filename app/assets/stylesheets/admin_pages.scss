@@ -1,0 +1,529 @@
+// Phone-first admin pages: dashboard quick bar and folds, member search, the
+// user page's facts and Add credits, the pickup list. Standalone (no shop or
+// ActiveAdmin imports), loaded by config/initializers/admin_pages_head.rb next
+// to active_admin.css. Every class starts ap-. Colors read the admin theme's
+// custom properties and fall back to the Motzi Design System values, so the
+// pages look right with or without that theme. Behavior: admin_pages.ts.
+$purple: var(--motzi-purple, #352c63);
+$red: var(--motzi-red, #d5482c);
+$ink: var(--motzi-ink, #2e2927);
+$soft: var(--motzi-ink-soft, #6b615b);
+$wheat: var(--motzi-wheat, #f7e4c6);
+$line: var(--motzi-line, #e9dcc6);
+$card: var(--motzi-card, #fff);
+$tap: var(--motzi-tap, 44px);
+$accent: var(--motzi-font-accent, "Oswald", sans-serif);
+$phone: 768px;
+
+@mixin stamp($size: 15px) {
+  font-family: $accent;
+  font-size: $size;
+  font-weight: 400;
+  letter-spacing: 0.05rem;
+  text-transform: uppercase;
+}
+@mixin card {
+  background: $card;
+  border: 1px solid $line;
+  border-radius: 6px;
+}
+
+.ap-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+.ap-print-only,
+body.active_admin [class^="ap-"][hidden],
+body.active_admin [id^="ap-"][hidden] {
+  display: none;
+}
+.ap-note,
+.ap-show-all,
+.ap-search-status {
+  margin: 0 0 8px;
+  color: $soft;
+  font-size: 13px;
+}
+.ap-devnote {
+  margin-bottom: 16px;
+}
+.ap-ref,
+.ap-retail {
+  color: $soft;
+  font-size: 12px;
+}
+.col-credits {
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+// ── buttons and inputs ──
+body.active_admin .ap-btn,
+body.active_admin .ap-tools form.button_to [type="submit"],
+body.active_admin .ap-add-credit input[type="submit"] {
+  @include stamp;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-height: $tap;
+  margin: 0;
+  padding: 0 16px;
+  border: 1.5px solid $purple;
+  border-radius: 4px;
+  background: $card;
+  box-shadow: none;
+  color: $purple;
+  text-decoration: none;
+  text-shadow: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+body.active_admin .ap-btn.ap-btn-primary {
+  background: $purple;
+  color: #fff;
+}
+body.active_admin .ap-btn.ap-btn-plain {
+  border-color: $line;
+  font-family: inherit;
+  letter-spacing: 0;
+  text-transform: none;
+}
+// Red is for the money or destructive action: adding credits, deleting
+body.active_admin .ap-btn.ap-btn-danger {
+  border-color: $red;
+  color: $red;
+}
+body.active_admin .ap-add-credit input[type="submit"] {
+  border-color: $red;
+  background: $red;
+  color: #fff;
+}
+body.active_admin .action_items a.ap-action-primary {
+  border-color: $purple;
+  background: $purple;
+  color: #fff;
+  text-shadow: none;
+}
+body.active_admin .ap-input {
+  flex: 1 1 auto;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: $tap;
+  margin: 0;
+  padding: 0 12px;
+  border: 1px solid $soft;
+  border-radius: 4px;
+  background: #fff;
+  color: $ink;
+  font: inherit;
+  font-size: 16px; // under 16px, iOS zooms the page on focus
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+// ── dashboard quick bar and users index search ──
+.ap-quickbar,
+.ap-search {
+  @include card;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  margin: 0 0 16px;
+  padding: 12px;
+}
+.ap-search-form {
+  display: flex;
+  flex: 1 1 300px;
+  gap: 8px;
+  margin: 0;
+}
+.ap-search-status {
+  flex: 1 1 100%;
+  margin: 0;
+  font-size: 14px;
+
+  strong {
+    color: $ink;
+  }
+}
+.ap-quick-links,
+.ap-contact,
+.ap-daynav,
+.ap-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.ap-daynav {
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+.ap-daynav-next {
+  margin-left: auto !important;
+}
+body.active_admin ul.ap-tools-list {
+  flex-direction: column;
+  align-items: stretch;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+  }
+  .ap-note {
+    margin: 0;
+  }
+}
+
+// ── facts (At a glance, pickup list header), after the pizza kitchen's ──
+.ap-facts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  max-width: 720px;
+  margin: 0 0 12px;
+}
+.ap-fact {
+  display: flex;
+  flex-direction: column;
+  padding: 8px 10px;
+  border-radius: 4px;
+  background: $wheat;
+}
+.ap-fact-label,
+.ap-add-credit fieldset ol > li label {
+  color: $soft;
+  font-size: 12px;
+  letter-spacing: 0.04rem;
+  text-transform: uppercase;
+}
+.ap-fact-num {
+  @include stamp(24px);
+  color: $purple;
+  line-height: 1.2;
+  font-variant-numeric: lining-nums;
+}
+.ap-fact-lead .ap-fact-num {
+  font-size: 36px;
+}
+.ap-fact-text {
+  font-size: 18px;
+}
+.ap-fact-detail {
+  color: $soft;
+  font-size: 12px;
+}
+.ap-contact {
+  margin-bottom: 12px;
+}
+.ap-prefs,
+.ap-menu-link {
+  margin: 0 0 4px;
+}
+body.active_admin .status_tag.ap-pref.no {
+  border: 1px solid $line;
+  background: transparent;
+  color: $soft;
+  text-decoration: line-through;
+}
+body.active_admin .status_tag.ap-tag {
+  margin-left: 4px;
+}
+.ap-name {
+  font-weight: 600;
+}
+.ap-pref,
+.col-phone a {
+  white-space: nowrap;
+}
+
+// ── Add credits: the React form (packs/credits) laid out as one row ──
+body.active_admin .ap-add-credit {
+  summary {
+    display: none; // the panel title already says it
+  }
+  form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 10px 12px;
+    max-width: 720px;
+  }
+  fieldset {
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+  }
+  fieldset:first-of-type {
+    flex: 1 1 300px;
+  }
+  fieldset ol {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 12px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  fieldset ol > li {
+    display: flex;
+    flex: 1 1 200px;
+    flex-direction: column;
+    gap: 4px;
+    margin: 0;
+    padding: 0;
+  }
+  fieldset ol > li.number {
+    flex: 0 1 110px;
+  }
+  fieldset ol > li label {
+    float: none;
+    width: auto;
+    font-weight: 400;
+  }
+  fieldset ol > li input {
+    box-sizing: border-box;
+    width: 100%;
+    min-height: $tap;
+    padding: 0 12px;
+    border: 1px solid $soft;
+    border-radius: 4px;
+    font-size: 16px;
+  }
+}
+
+// ── folds ──
+details.ap-fold {
+  margin: 0 0 16px;
+
+  > summary {
+    @include card;
+    @include stamp(16px);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: $tap;
+    padding: 0 14px;
+    color: $purple;
+    cursor: pointer;
+    list-style: none;
+
+    &::-webkit-details-marker {
+      display: none;
+    }
+    &::after {
+      content: "Show";
+      color: $soft;
+      font-size: 13px;
+    }
+  }
+  &[open] > summary {
+    margin-bottom: 16px;
+
+    &::after {
+      content: "Hide";
+    }
+  }
+}
+// One panel in a fold: the summary is its title
+details.ap-fold-single > .panel > h3 {
+  display: none;
+}
+
+// ── pickup list ──
+.ap-pickup-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 12px;
+
+  .ap-input {
+    max-width: 420px;
+  }
+  .ap-note {
+    flex: 1 1 100%;
+    margin: 0;
+  }
+}
+.ap-pickup-status {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 0;
+  color: $ink;
+  font-size: 14px;
+  font-weight: 600;
+}
+body.active_admin ul.ap-pickup {
+  @include card;
+  margin: 0 0 16px;
+  padding: 0;
+  list-style: none;
+}
+.ap-pickup-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border-bottom: 1px solid $line;
+
+  &:last-child {
+    border-bottom: 0;
+  }
+  &[hidden] {
+    display: none;
+  }
+}
+.ap-pickup-who {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.ap-pickup-name {
+  font-size: 17px;
+  font-weight: 600;
+
+  a {
+    color: $ink;
+    text-decoration: none;
+  }
+}
+.ap-pickup-items {
+  font-size: 15px;
+}
+.ap-pickup-comment {
+  margin-top: 4px;
+  padding: 4px 8px;
+  border-radius: 4px;
+  background: $wheat;
+  font-size: 14px;
+
+  p {
+    margin: 0;
+  }
+}
+body.active_admin .ap-pick {
+  @include stamp(14px);
+  flex: 0 0 auto;
+  min-width: 104px;
+  min-height: $tap;
+  padding: 0 12px;
+  border: 1.5px solid $purple;
+  border-radius: 4px;
+  background: $card;
+  box-shadow: none;
+  color: $purple;
+  text-shadow: none;
+  cursor: pointer;
+}
+.ap-picked {
+  .ap-pickup-who {
+    opacity: 0.55;
+    text-decoration: line-through;
+  }
+  .ap-pick {
+    background: $purple !important;
+    color: #fff !important;
+  }
+}
+details.ap-item > summary {
+  min-height: $tap;
+  cursor: pointer;
+
+  h3 {
+    display: inline;
+  }
+}
+
+@media (min-width: #{$phone + 1px}) {
+  .ap-pickup-who {
+    display: grid;
+    grid-template-columns: minmax(180px, 260px) 1fr;
+    column-gap: 16px;
+    align-items: baseline;
+  }
+  .ap-pickup-comment {
+    grid-column: 2;
+  }
+}
+
+@media (max-width: $phone) {
+  .ap-quickbar,
+  .ap-search {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .ap-quickbar,
+  .ap-search {
+    // a wide table below must not stretch the search box off the screen
+    box-sizing: border-box;
+    max-width: calc(100vw - 40px);
+  }
+  .ap-search-form {
+    flex: none;
+  }
+  // Member search on a phone: who, how to reach them, their balance
+  body.admin_users.index table.index_table {
+    .col-selectable,
+    .col-emails,
+    .col-last_order,
+    .col-actions {
+      display: none;
+    }
+    .col-email {
+      overflow-wrap: anywhere;
+    }
+  }
+  .ap-quick-links {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .ap-quick-pickup.ap-btn-primary {
+    grid-column: 1 / -1;
+  }
+  body.active_admin .ap-quick-links .ap-btn {
+    padding: 0 8px;
+    white-space: normal;
+    text-align: center;
+  }
+  .ap-contact .ap-btn {
+    flex: 1 1 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .ap-facts {
+    gap: 6px;
+  }
+  .ap-fact {
+    padding: 8px;
+  }
+  .ap-fact-text {
+    font-size: 15px;
+  }
+}
+
+@media print {
+  .ap-screen-only,
+  body.admin_pickup_days .ui-tabs-nav,
+  details.ap-fold > summary {
+    display: none !important;
+  }
+  .ap-print-only {
+    display: revert;
+  }
+}

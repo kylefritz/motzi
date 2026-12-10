@@ -5,9 +5,27 @@
 class UserSearch
   LIMIT = 10
   MAX_WORDS = 5
+  TEXT_MATCH = "users.first_name ILIKE :pattern OR users.last_name ILIKE :pattern " \
+               "OR users.email ILIKE :pattern OR users.additional_email ILIKE :pattern".freeze
+  PHONE_MATCH = "regexp_replace(COALESCE(users.phone, ''), '\\D', '', 'g') LIKE :digits".freeze
 
   def self.call(query: nil, ids: nil, limit: LIMIT)
     new(query: query, ids: ids, limit: limit).results
+  end
+
+  # The /admin/users quick search (?search=): the same every-word-must-match
+  # rule as a User relation, so the index can sort, scope and paginate it. A
+  # word with 3 or more digits also matches phone numbers ("410 555 0101",
+  # "(410) 555-0101" and "5550101" all find the same member).
+  def self.relation(query, scope: User.all)
+    words = query.to_s.strip.downcase.split(/\s+/).reject(&:empty?).first(MAX_WORDS)
+    return scope.none if words.empty?
+
+    words.reduce(scope) do |rel, word|
+      digits = word.gsub(/\D/, "")
+      rel.where(digits.size >= 3 ? "#{TEXT_MATCH} OR #{PHONE_MATCH}" : TEXT_MATCH,
+                pattern: "%#{ActiveRecord::Base.sanitize_sql_like(word)}%", digits: "%#{digits}%")
+    end
   end
 
   def initialize(query: nil, ids: nil, limit: LIMIT)

@@ -40,30 +40,35 @@ ActiveAdmin.register Order do
     column :created_at
   end
 
+  # 28k orders: the global 250 a page made this index about 25,000px tall.
+  config.per_page = 50
+
   index do
     selectable_column
-    id_column
-    column :menu
+    column :menu do |order|
+      div auto_link(order.menu)
+      a "##{order.id}", href: resource_path(order), class: "ap-ref", title: "Order ##{order.id}"
+    end
     column :user
     column :items do |order|
       render partial: "admin/orders/order", locals: { order: order }
     end
     column(:comments, &:comments_html)
     column :created_at
+    # Stripe orders show what was paid, then the retail price and the difference
     column :paid do |order|
       if order.stripe_charge_amount.present?
         a number_to_currency(order.stripe_charge_amount), href: "https://dashboard.stripe.com/payments/#{order.stripe_charge_id}", target: "_blank", title: "via Stripe"
+        if order.stripe_receipt_url.present?
+          text_node " "
+          a "Receipt", href: order.stripe_receipt_url, target: "_blank", title: "Stripe Receipt"
+        end
+        div class: "ap-retail" do
+          span "Retail #{number_to_currency(order.retail_price)} "
+          text_node price_diff(order.retail_price, order.stripe_charge_amount)
+        end
       else
         span "#{order.credits} cr"
-      end
-      if order.stripe_receipt_url.present?
-        a "Receipt", href: order.stripe_receipt_url, target: "_blank", title: "Stripe Receipt"
-      end
-    end
-    column :retail_price do |order|
-      if order.stripe_charge_amount.present?
-        div number_to_currency(order.retail_price), class: "text-right"
-        price_diff(order.retail_price, order.stripe_charge_amount)
       end
     end
     actions defaults: false do |order|
