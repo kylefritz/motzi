@@ -8,7 +8,7 @@ class AnomalyMailer < OpsMailer
     mail(to: User.kyle.email_list,
          reply_to: "motzi-analysis-replies@thepuff.co",
          subject: subject_for(@analysis, params[:reason]),
-         message_id: "analysis-#{@analysis.id}@motzibread.herokuapp.com") do |format|
+         message_id: "analysis-#{@analysis.id}@motzibread.com") do |format|
       format.text
       format.mjml
     end

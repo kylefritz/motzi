@@ -1,5 +1,5 @@
 # Monthly: moves email log rows older than EmailArchive::KEEP to Parquet in S3.
-# A no-op where DuckDB isn't installed (Heroku).
+# A no-op where DuckDB isn't installed.
 class ArchiveEmailMessagesJob < ApplicationJob
   queue_as :default
   limits_concurrency to: 1, key: "archive_email_messages"

@@ -33,7 +33,7 @@ class OpsMailerTest < ActionMailer::TestCase
 
     assert_equal [ OPS_FROM ], email.from
     assert_equal [ "motzi-analysis-replies@thepuff.co" ], email.reply_to
-    assert_equal "analysis-#{analysis.id}@motzibread.herokuapp.com", email.message_id
+    assert_equal "analysis-#{analysis.id}@motzibread.com", email.message_id
   end
 
   test "backup alerts come from the ops address" do

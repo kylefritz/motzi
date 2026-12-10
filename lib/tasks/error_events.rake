@@ -1,5 +1,5 @@
 namespace :error_events do
-  desc "List resolved production errors that no test cites (error_events #<id>). Run: heroku run rake error_events:untested"
+  desc "List resolved production errors that no test cites (error_events #<id>). Run: railway ssh --service web -- bin/rails error_events:untested"
   task :untested, [ :days ] => :environment do |_, args|
     days = (args[:days] || 90).to_i
     untested = RegressionTestIndex.new.untested_resolved(since: days.days.ago)

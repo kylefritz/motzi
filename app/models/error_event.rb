@@ -119,8 +119,18 @@ class ErrorEvent < ApplicationRecord
     Digest::SHA1.hexdigest([ error_class, top_app_frame.to_s.split(":").first(2).join(":"), url_path ].join("|"))[0, 16]
   end
 
+  # Which release an error came from: the commit Railway deployed
+  # (RAILWAY_GIT_COMMIT_SHA, set for GitHub deploys), or GIT_COMMIT if set by
+  # hand. A `railway up` deploy has no commit, so fall back to its deployment id.
+  RELEASE_ENV_KEYS = %w[RAILWAY_GIT_COMMIT_SHA GIT_COMMIT RAILWAY_DEPLOYMENT_ID].freeze
+
   def self.release_sha
-    @release_sha ||= ENV["HEROKU_SLUG_COMMIT"].presence || ENV["GIT_COMMIT"].presence || ENV["SOURCE_VERSION"].presence
+    @release_sha ||= release_from(ENV)
+  end
+
+  def self.release_from(env)
+    RELEASE_ENV_KEYS.each { |key| return env[key] if env[key].present? }
+    nil
   end
 
   def self.truncate_message(str)

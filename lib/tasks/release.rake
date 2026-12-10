@@ -1,10 +1,5 @@
-desc "post-release tasks run by Heroku"
+desc "Release tasks: Railway's pre-deploy command runs this before each deploy goes live"
 task release: :environment do
-  if ENV["REVIEW_APP"].present?
-    puts "Review app detected — skipping all release tasks (postdeploy handles setup)"
-    next
-  end
-
   # Run rails db:migrate
   puts "Running db:migrate"
   begin

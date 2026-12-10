@@ -73,9 +73,9 @@ end
 
 # Reads and writes the email-log archive (Parquet on S3, see EmailArchive).
 # Compiles against libduckdb: the Dockerfile and CI install it, and on a Mac
-# `brew install duckdb`. Heroku's buildpack has no libduckdb, so Heroku skips
-# this group (BUNDLE_WITHOUT=development:test:email_archive) and the archive
-# features turn themselves off there.
+# `brew install duckdb`. Where libduckdb is missing, skip this group
+# (BUNDLE_WITHOUT=development:test:email_archive, as the retired Heroku app
+# does) and the archive features turn themselves off.
 group :email_archive do
   gem "duckdb", require: false
 end

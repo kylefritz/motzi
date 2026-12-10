@@ -6,9 +6,9 @@
     <% if @user.present? %>
     <%= render partial: "shared_mailer/email_preferences_link", formats: [:html] %>
     <% end %>
-    <% if ENV['REVIEW_APP'].present? || Rails.env.development? %>
+    <% if Rails.env.development? %>
     <mj-text font-size="11px" color="#FFECD6" align="center" padding-top="8px">
-      This email was sent from the <%= ENV['REVIEW_APP'].present? ? 'review app' : 'local dev' %> &mdash; not production.
+      This email was sent from local dev &mdash; not production.
     </mj-text>
     <% end %>
   </mj-column>

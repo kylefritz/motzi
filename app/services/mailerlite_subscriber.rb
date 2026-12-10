@@ -3,7 +3,7 @@ class MailerliteSubscriber
 
   # This runs inside guest checkout (and the Stripe webhook), after the card
   # is charged. Net::HTTP's default 60s timeouts would hold that response past
-  # Heroku's 30s limit, so give MailerLite 5 seconds per phase and move on.
+  # the 30s a member's browser or Stripe will wait, so give MailerLite 5 seconds per phase and move on.
   TIMEOUT = 5 # seconds
 
   # Returns [success, message]. Never raises: a newsletter signup must not

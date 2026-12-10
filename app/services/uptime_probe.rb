@@ -9,9 +9,9 @@ class UptimeProbe
     return ENV["UPTIME_PROBE_URL"] if ENV["UPTIME_PROBE_URL"].present?
     return nil unless Rails.env.production?
 
-    # Probe the host members actually hit: after the DNS cutover (CANONICAL_HOST)
-    # the herokuapp.com host only 301s, so probing it would skip DNS/Cloudflare
-    # and record /menu.json as a redirect instead of a real check.
+    # Probe the host members actually hit (CANONICAL_HOST, motzibread.com), so
+    # the check goes through DNS and Cloudflare. The *.up.railway.app host and
+    # the retired herokuapp.com host only redirect there.
     "https://#{ShopConfig.app_domain}"
   end
 

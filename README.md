@@ -12,7 +12,7 @@ AWS_SECRET_ACCESS_KEY=...
 STRIPE_PUBLISHABLE_KEY=...
 ```
 
-Real data from prod: `bin/seed_local`
+Real data from prod: `bin/seed_local` (dumps Railway Postgres into the local `motzi` db; needs `railway login` and `brew install postgresql@18`)
 
 To also download item images from S3 (requires AWS credentials):
 
@@ -66,17 +66,18 @@ Visit `/letter_opener` to see emails sent locally.
 User.find(SqlQuery.new(:spam_user_ids).execute.pluck("id")).each {|u| u.destroy!}
 ```
 
-## Heroku
+## Production (Railway)
 
-Auto-deploys from `master` when CI passes. Full review-app config in `app.json`.
+Production runs on [Railway](https://railway.com), project `motzi`, at https://motzibread.com (Cloudflare in front). Railway auto-deploys `master` once CI passes.
 
-### Addons
+| Service | What |
+|---------|------|
+| `web` | The `Dockerfile`; Puma with Solid Queue inside it (`SOLID_QUEUE_IN_PUMA=1`). The pre-deploy command `bin/rails release` migrates and seeds. Config in `.railway/railway.ts`. |
+| `Postgres` | Railway Postgres 18 (database, jobs, cache and ActionCable) |
 
-| Addon | Plan | Purpose |
-|-------|------|---------|
-| heroku-postgresql | essential-1 (v18) | Primary database |
+No Redis: jobs, cache and ActionCable run on Postgres (Solid Queue, Solid Cache, Solid Cable). Environment variables live on the Railway services (dashboard or `railway variables`), not in the repo. Deploys, rollbacks, logs and database access are in `CLAUDE.md` under Deployment.
 
-ActionCable runs on Solid Cable (`config/cable.yml`), so Redis is not required for runtime.
+The old Heroku app `motzibread` is retired: it only redirects motzibread.herokuapp.com links to motzibread.com (`MOVED_TO`, see `Procfile`).
 
 ### Recurring jobs
 
@@ -96,8 +97,4 @@ All recurring jobs run via Solid Queue (`config/recurring.yml`):
 
 ### Email
 
-SendGrid via `SENDGRID_USERNAME` / `SENDGRID_PASSWORD`. On review apps, `ReviewAppMailInterceptor` restricts delivery to admin users only.
-
-### Review apps
-
-`REVIEW_APP=true` set automatically via `app.json`. Use `bin/seed_review_app <app-name>` to copy prod data and config vars.
+SendGrid via `SENDGRID_USERNAME` / `SENDGRID_PASSWORD`.

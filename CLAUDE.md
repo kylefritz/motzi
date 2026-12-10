@@ -60,13 +60,13 @@ rake "ai:eval_dry[26w14]"   # show prompt without calling Claude
 rake ai:eval_baseline       # accept the latest scorecard as the baseline (no API calls; FILE=... to pick one)
 ```
 
-**Free replay (no API spend):** when tuning the prompt or the feed, replay weeks with in-session agents before paying for `rake ai:eval`. `rake "ai:dump_prompts[26w46 26w45]"` writes each week's exact system prompt and user message to `tmp/ai_eval/prompts/<week>.txt` (no argument: every labeled week). Give each file to a subagent on the report's model (Sonnet) with the instruction to answer as that API call would, using nothing but the file, and write the report to a file; then grade the reports against `test/anomaly_expectations.yml` yourself. To replay current production data without touching the dev database, pull it into a second database and point the task at it: `heroku pg:pull DATABASE_URL motzi_eval --app motzibread` (Postgres 18 client tools on the PATH; its non-zero exit over `heroku_ext` is expected), then `DATABASE_URL=postgres://localhost/motzi_eval rake "ai:dump_prompts[...]"`. A replay can't set the API's effort level and isn't the regression gate: run `rake ai:eval` once before accepting a new baseline.
+**Free replay (no API spend):** when tuning the prompt or the feed, replay weeks with in-session agents before paying for `rake ai:eval`. `rake "ai:dump_prompts[26w46 26w45]"` writes each week's exact system prompt and user message to `tmp/ai_eval/prompts/<week>.txt` (no argument: every labeled week). Give each file to a subagent on the report's model (Sonnet) with the instruction to answer as that API call would, using nothing but the file, and write the report to a file; then grade the reports against `test/anomaly_expectations.yml` yourself. To replay current production data, run `bin/seed_local` (it replaces the local `motzi` database with a copy of Railway prod), then `rake "ai:dump_prompts[...]"`. To keep your dev database as it is, load prod into a second one instead: `bin/seed_local --db motzi_eval`, then `DATABASE_URL=postgres://localhost/motzi_eval rake "ai:dump_prompts[...]"`. A replay can't set the API's effort level and isn't the regression gate: run `rake ai:eval` once before accepting a new baseline.
 
 **Regression gate:** `test/anomaly_eval_baseline.yml` records the last accepted outcome per week: whether the status matched, plus caught/missed for each `must_flag` and clean/violated for each `must_not_flag`. After scoring, `rake ai:eval` prints regressed, improved, flaky and unchanged weeks, and **exits non-zero if anything that was good in the baseline went bad**. Comparison is per item, so a week with a known miss still fails if a different item regresses. Improvements, new weeks and new labels never fail the run.
 - *Noise policy:* status regressions fail immediately. The status is parsed deterministically from the report. Findings verdicts come from the Haiku judge, which can flip on identical text, so a week whose only regressions are findings gets its saved report re-judged once (the agent is not re-run). It fails only if the regression survives; otherwise it's reported as FLAKY. Logic and tests: `AnomalyEvalBaseline`, `test/services/anomaly_eval_baseline_test.rb`.
 - *Accepting changes:* when a regression is intended (e.g. a label or prompt change), or to seed the baseline the first time, run `rake ai:eval_baseline` and commit the YAML. A single-week run only refreshes that week. Errored weeks are never written.
 
-**Cadence: monthly or on demand, local only.** The eval replays real production data (`bin/seed_local`, which includes member PII), so it must never run in GitHub Actions or any other third-party runner, and CI gets no Heroku credentials. On the 1st of each month the `LLM evals` workflow opens (or comments on) a "Monthly LLM eval run" issue with the commands.
+**Cadence: monthly or on demand, local only.** The eval replays real production data (`bin/seed_local`, which includes member PII), so it must never run in GitHub Actions or any other third-party runner, and CI gets no Railway credentials. On the 1st of each month the `LLM evals` workflow opens (or comments on) a "Monthly LLM eval run" issue with the commands.
 
 **Ground truth:** `test/anomaly_expectations.yml` — per week: `expected_status`, `must_flag` (real incidents the report must catch), `must_not_flag` (noise it must not raise as findings). Labels are derived from real history: stored nightly analyses, operator replies, error_events, rapid-duplicate email checks, and incident-fix commits. Update labels when a new real incident happens or a new noise pattern is identified.
 
@@ -106,23 +106,30 @@ Older PRs load their images from `refs/uploads/*`; never delete those refs. To g
 
 ## Deployment
 
-Heroku app `motzibread` auto-deploys from `master` when CI passes. Heroku Postgres 18 (essential-1), **not** Neon. No Redis — everything runs on Postgres via Solid Queue (jobs), Solid Cable (ActionCable), and Solid Cache. To pull prod data locally: `bin/seed_local` (uses `heroku pg:pull`).
+Production is the **Railway** project `motzi` (Corridor workspace, environment `production`), serving https://motzibread.com through Cloudflare (proxied, SSL Full). Moved off Heroku on 2026-12-10 (#487).
+
+- **`web`**: built from the `Dockerfile`; config in `.railway/railway.ts`. Puma runs Solid Queue inside it (`SOLID_QUEUE_IN_PUMA=1`), so there is no separate worker. The pre-deploy command `bin/rails release` migrates, bootstraps the Solid Queue tables and seeds; a failure there stops the deploy.
+- **`Postgres`**: Railway Postgres 18, **not** Neon. No Redis — jobs, cache and ActionCable all run on it (Solid Queue, Solid Cache, Solid Cable). Its public TCP proxy (`RAILWAY_TCP_PROXY_DOMAIN:RAILWAY_TCP_PROXY_PORT` on the Postgres service) is how a laptop reaches it.
+- **Deploys**: Railway auto-deploys `master` once CI passes ("Wait for CI"). Merging is deploying; there's no manual step. `railway deployment list --service web` shows recent deploys and their status.
+- **Restart / roll back**: `railway redeploy --service web` re-runs the current deployment (a restart). To roll back, pick an earlier successful deployment in the Railway dashboard (web → Deployments → ⋯ → Rollback), or `git revert` the bad commit on `master` and let it deploy. The CLI has no rollback command. Migrations don't roll back with the code, so a rollback past one needs care.
+- **Env vars** live on the Railway services (dashboard → service → Variables, or `railway variables --service web`), never in the repo. Reading them is fine; changing one redeploys the service.
+- **Database access**: `bin/seed_local` (a copy of prod into the local `motzi` db). For a look at prod, `bin/prod-psql` (psql over the public proxy in a read-only session; it reads the credentials from `railway variables` and never prints them), e.g. `bin/prod-psql -c "select count(*) from orders"`.
+- **Running code in production**: `railway ssh --service web -- <command>` runs inside the live container (like `heroku run`), e.g. `railway ssh --service web -- bin/rails runner 'puts Order.count'`. It needs an SSH key registered once (`railway ssh keys github`). `railway run <command>` is different: it runs **on your machine** with the service's env vars, and the web service's `DATABASE_URL` points at `postgres.railway.internal`, which only resolves inside Railway, so it can't reach the database.
 
 **Host redirects** (`config/initializers/canonical_host.rb`):
-- `CANONICAL_HOST=motzibread.com` is for the live app: other hostnames redirect to motzibread.com, but health checks and webhooks are still served.
-- `MOVED_TO=motzibread.com` is for a retired deployment (Heroku after the Railway move, #487). It redirects every request: 301 for page loads, 308 for writes. It runs before any other middleware, so it never touches the database.
+- `CANONICAL_HOST=motzibread.com` is set on Railway's `web`: other hostnames (like the `*.up.railway.app` one) redirect to motzibread.com, but health checks (`/up`) and webhooks are still served.
+- `MOVED_TO=motzibread.com` is set on the retired Heroku app `motzibread`. It redirects every request to motzibread.com: 301 for page loads, 308 for writes. It runs before any other middleware, so it never touches the database. Heroku keeps one web dyno for this (the `Procfile` is now only that); its worker is at 0 and its database has been frozen since 05:22 UTC 2026-12-10. Never treat Heroku as production again.
 - **Visitor IPs**: motzibread.com is proxied by Cloudflare, so without help the app would see Railway's edge (CDN77, 152.233.x.x) as every client. `CloudflareClientIp` (first middleware) uses `CF-Connecting-IP` as the visitor address for `remote_ip`, rack-attack, Ahoy and error tracking.
-- On Heroku at cutover, in this order: scale `worker=0`, `heroku config:set MOVED_TO=motzibread.com`, take Heroku out of maintenance mode. Only one web dyno is needed after that, and the Postgres add-on can go once a backup is safe elsewhere.
 
 ## Analysis Replies (email ingress)
 
-The nightly anomaly report emails have a `Reply-To` of `motzi-analysis-replies@thepuff.co` and a `Message-ID` of `analysis-{id}@motzibread.herokuapp.com`. A Cloudflare Email Worker (`cloudflare/workers/reply-ingress/`) receives replies, reads the analysis id from the `In-Reply-To` header, and POSTs them to `/reply_ingress` on Motzi, where they get stored as `AnalysisReply` records and fed into later prompts.
+The nightly anomaly report emails have a `Reply-To` of `motzi-analysis-replies@thepuff.co` and a `Message-ID` of `analysis-{id}@motzibread.com` (`@motzibread.herokuapp.com` before the Railway move; both still match). A Cloudflare Email Worker (`cloudflare/workers/reply-ingress/`) receives replies, reads the analysis id from the `In-Reply-To` header, and POSTs them to `/reply_ingress` on Motzi, where they get stored as `AnalysisReply` records and fed into later prompts.
 
-**Required env var on Heroku:** `REPLY_WEBHOOK_SECRET` (shared with the worker)
+**Required env var on Railway `web`:** `REPLY_WEBHOOK_SECRET` (shared with the worker)
 
 Generate a new one: `ruby -rsecurerandom -e 'puts SecureRandom.hex(32)'`
 
-Set on Heroku: `heroku config:set REPLY_WEBHOOK_SECRET=... --app motzibread`
+Set on Railway: dashboard → web → Variables (or `railway variable set REPLY_WEBHOOK_SECRET --stdin --service web` with the value on stdin; either redeploys the service)
 
 Set on worker: `cd cloudflare/workers/reply-ingress && wrangler secret put REPLY_WEBHOOK_SECRET` (paste same value)
 
@@ -139,8 +146,8 @@ motzibread.com is onboarded to Email Sending (records on `cf-bounce.motzibread.c
 Marketing-site contact form (`/contact`) emails the bakery via `ContactMailer`.
 Submissions are stored in `contact_messages` and triaged at `/admin/contact_messages`.
 
-**Optional env var on Heroku:** `CONTACT_INBOX` — destination inbox (defaults to
-`info@motzibread.com` if unset): `heroku config:set CONTACT_INBOX=... --app motzibread`.
+**Optional env var on Railway `web`:** `CONTACT_INBOX` — destination inbox (defaults to
+`info@motzibread.com` if unset).
 Spam controls: honeypot field + rack-attack throttle (5/hr/IP on POST /contact).
 
 ## Dev Shortcuts
@@ -158,7 +165,7 @@ Admin UI: `/admin/error_events`. Detail pages also expose `.txt` (LLM-ready
 prompt) and `.json` (structured) formats. To paste an error into an LLM:
 
 ```
-curl -s -b cookies.txt https://motzibread.herokuapp.com/admin/error_events/<id>.txt | pbcopy
+curl -s -b cookies.txt https://motzibread.com/admin/error_events/<id>.txt | pbcopy
 ```
 
 CSRF: `ApplicationController` calls `skip_before_action :verify_authenticity_token`
@@ -179,9 +186,12 @@ The subscriber will persist it (severity `:info` is skipped).
 **Regression tests for production errors:** before fixing an error event, write a
 failing test that reproduces it and cite the event in a comment or test name as
 `error_events #<id>` (several: `error_events #2048, #2214`). Resolve the event
-in admin only after that test lands. `heroku run rake error_events:untested --app motzibread`
+in admin only after that test lands. `railway ssh --service web -- bin/rails error_events:untested`
 lists resolved errors from the last 90 days that no test cites (`RegressionTestIndex`;
-test files ship in the slug, so it reads the deployed release's tests).
+test files ship in the Docker image, so it reads the deployed release's tests). Use
+`railway ssh`, not `railway run`: the task needs the production database and the
+deployed tests, and `railway run` runs locally (see Deployment). Each error event's
+release is `RAILWAY_GIT_COMMIT_SHA` (falls back to `GIT_COMMIT`, then `RAILWAY_DEPLOYMENT_ID`).
 
 ## Uptime monitoring
 
@@ -191,47 +201,49 @@ the admin on a usage-weighted schedule (`UptimeSchedule`), recording to
 `UptimeCheck::OutageError` to error tracking. Surfaced in `/admin/activity_feed`
 (grid column + chart line + feed text) and `/admin/uptime_checks`.
 
-**Env vars on Heroku:** `UPTIME_PROBE_URL` (optional override; defaults to the
-public site) and `UPTIME_PROBE_TOKEN` — when set, the admin probe hits the
+**Env vars on Railway `web`:** `UPTIME_PROBE_URL` (optional override; defaults to the
+public site, `CANONICAL_HOST`) and `UPTIME_PROBE_TOKEN` — when set, the admin probe hits the
 token-guarded `/health/admin?token=…` (server-side subchecks: menu, orders,
 error_events, queue staleness; 404 without the token) instead of plain `/admin`.
 Generate/set like `REPLY_WEBHOOK_SECRET` above.
 
 ## Logs (log drain)
 
-Heroku keeps only the last 1,500 log lines, so production logs also stream to a Cloudflare Worker at `logs.thepuff.co` (`cloudflare/workers/log-drain/`), which stores them in the R2 bucket `thepuff-logs` for **30 days** (bucket lifecycle rule). Production logs at `info`; set `RAILS_LOG_LEVEL=debug` on Heroku temporarily for SQL-level detail.
+Production logs go to a Cloudflare Worker at `logs.thepuff.co` (`cloudflare/workers/log-drain/`), which stores them in the R2 bucket `thepuff-logs` for **30 days** (bucket lifecycle rule). Production logs at `info`; set `RAILS_LOG_LEVEL=debug` on Railway's `web` temporarily for SQL-level detail (changing a variable redeploys).
 
 ```
 bin/prod-logs --since 6h                  # 30m, 6h, 2d, or an ISO time
 bin/prod-logs --since 2d -q "status=5"    # filter (case-insensitive)
+railway logs --service web --since 1h     # Railway's own view: stdout, incl. Puma
+railway logs --service web --http --status ">=500" --lines 50   # Railway's edge request log
 ```
 
-`LogDrain.fetch(since:)` reads it from Ruby; `CaptureDynoMetricsJob` uses it. Both tokens (`DRAIN_TOKEN` to write, `READ_TOKEN` to read) are worker secrets; see the worker's README to rotate them.
+`bin/prod-logs` reads `LOG_DRAIN_URL`/`LOG_DRAIN_READ_TOKEN` from your env or from `railway variables --service web`, and falls back to `railway logs` without them. `LogDrain.fetch(since:)` reads the drain from Ruby; `CaptureDynoMetricsJob` uses it. Both tokens (`DRAIN_TOKEN` to write, `READ_TOKEN` to read) are worker secrets; see the worker's README to rotate them.
 
-How logs get there depends on the platform:
-- **Heroku:** Heroku's logplex drain POSTs to `/motzi/drain`; the drain URL carries `DRAIN_TOKEN` as basic auth. The app ships nothing itself.
+How logs get there:
 - **Railway** (no log drain feature): the app ships its own Rails log. `LogShipper` (`lib/log_shipper.rb`) tees the production logger's stdout lines into a bounded queue (10k lines; drops and counts when full) and a background thread POSTs batches (500 lines or every 2s) as JSON to `/motzi/ingest` with `Authorization: Bearer <DRAIN_TOKEN>`. Stdout is unchanged, so Railway's own log view still works. Lines read back as `app[web]: …` (Heroku's are `app[web.1]: …`). Only Rails logger output is shipped, not Puma's own stdout.
+- **Heroku (retired, redirect only):** its logplex drain still POSTs to `/motzi/drain` (the drain URL carries `DRAIN_TOKEN` as basic auth), so `heroku[...]` lines and `web.1` redirects still show up. They are not production traffic.
 
-**Env vars:** both platforms read with `LOG_DRAIN_URL` (`https://logs.thepuff.co/motzi`) and `LOG_DRAIN_READ_TOKEN`. Railway also needs `LOG_SHIP_URL` (same URL) and `LOG_SHIP_TOKEN` (the worker's `DRAIN_TOKEN`); optional `LOG_SHIP_PROCESS` (default `web`). The shipper never runs when `DYNO` is set (Heroku).
+**Env vars:** read with `LOG_DRAIN_URL` (`https://logs.thepuff.co/motzi`) and `LOG_DRAIN_READ_TOKEN`. Railway also needs `LOG_SHIP_URL` (same URL) and `LOG_SHIP_TOKEN` (the worker's `DRAIN_TOKEN`); optional `LOG_SHIP_PROCESS` (default `web`). The shipper never runs when `DYNO` is set (Heroku).
 
 ## Email log archive
 
 `ahoy_messages` (one row per email sent) keeps the last 12 months in Postgres. On the 2nd of each month `ArchiveEmailMessagesJob` moves older rows into one Parquet file per year, `s3://motzi/archive/ahoy_messages/<year>.parquet` (private; Parquet is ~30x smaller). Admin loads those files on demand and queries them with DuckDB: "Archived emails" panels on user and menu pages, and Advanced → Email archive for search. `EmailArchive` has the details. The click-tracking token isn't archived, so links in emails over a year old stop redirecting.
 
-- **DuckDB is optional**: `gem "duckdb"` is in the `email_archive` Gemfile group and compiles against libduckdb. Mac: `brew install duckdb`, then `bundle config set --local build.duckdb "--with-duckdb-include=/opt/homebrew/opt/duckdb/include --with-duckdb-lib=/opt/homebrew/opt/duckdb/lib"` and `bundle install`. The Dockerfile and CI install a checksum-pinned libduckdb; bump version + checksums together with the gem. Heroku can't build it (`BUNDLE_WITHOUT=development:test:email_archive`), so there `EmailArchive.available?` is false and nothing is archived.
+- **DuckDB is optional**: `gem "duckdb"` is in the `email_archive` Gemfile group and compiles against libduckdb. Mac: `brew install duckdb`, then `bundle config set --local build.duckdb "--with-duckdb-include=/opt/homebrew/opt/duckdb/include --with-duckdb-lib=/opt/homebrew/opt/duckdb/lib"` and `bundle install`. The Dockerfile and CI install a checksum-pinned libduckdb; bump version + checksums together with the gem. Where libduckdb can't be built, skip the group (`BUNDLE_WITHOUT=development:test:email_archive`); there `EmailArchive.available?` is false and nothing is archived.
 - Development and test use a local folder (`tmp/email_archive_store`), never S3.
 - The anomaly eval only replays weeks whose email log is still in Postgres (the week and the 4 before it newer than the cutoff); `rake ai:eval` prints the weeks it skips.
 
 ## Database backups
 
-`CaptureDbBackupJob` runs nightly at 3:07am ET: `DbBackup` runs `pg_dump -Fc` of `DATABASE_URL` and uploads it to the private `s3://motzi/backups/postgres/<YYYY-MM-DD>.dump` (checked by size), then keeps the 14 newest dumps plus the earliest of each of the 12 newest months. The same code runs on Heroku (its stack ships pg_dump 18) and Railway (the Dockerfile installs `postgresql-client-18`). A failure goes to error tracking and emails Kyle (`BackupAlertMailer`). To restore: `aws s3 cp s3://motzi/backups/postgres/<date>.dump .`, then `pg_restore --clean --if-exists --no-owner --no-acl -d <database url> <date>.dump` (use `-l` first to list its contents; restore into a scratch database before touching production).
+`CaptureDbBackupJob` runs nightly at 3:07am ET: `DbBackup` runs `pg_dump -Fc` of `DATABASE_URL` and uploads it to the private `s3://motzi/backups/postgres/<YYYY-MM-DD>.dump` (checked by size), then keeps the 14 newest dumps plus the earliest of each of the 12 newest months. On Railway the Dockerfile installs `postgresql-client-18` for it. A failure goes to error tracking and emails Kyle (`BackupAlertMailer`). To restore: `aws s3 cp s3://motzi/backups/postgres/<date>.dump .`, then `pg_restore --clean --if-exists --no-owner --no-acl -d <database url> <date>.dump` (use `-l` first to list its contents; restore into a scratch database before touching production).
 
 ## Memory monitoring
 
 Two sources share the `dyno_metrics` table (`source` column), shown together as "App Memory" in `/admin/activity_feed` and the anomaly feed. Rows are kept 90 days (`TrimAnalyticsJob`).
 
-- **In-process (any host)**: `SampleProcessMemoryJob` (every 10 min) records the RSS of the process tree that runs Solid Queue (`ProcessMemory`: `/proc/<pid>/status` on Linux, `ps` on macOS). On Railway that's Puma with the jobs inside it (`SOLID_QUEUE_IN_PUMA`); on Heroku it's only the worker dyno. Each row stores the warning line it was judged against and the process boot time, so a changed boot time marks a restart (deploys cause most of them). When RSS stays above `MEMORY_WARN_MB` (default 1024) for `MEMORY_WARN_SAMPLES` samples in a row (default 3, so ~30 min), it reports one `SampleProcessMemoryJob::HighMemory` warning per episode to error tracking. Railway has no hard memory limit, so this line is ours to tune: set both env vars on the service.
-- **Heroku log metrics (Heroku only)**: `CaptureDynoMetricsJob` reads log-runtime-metrics from the log drain for every dyno and only runs where `DYNO` is set. R14 is a **soft** warning (the dyno exceeded its 512MB quota and went to swap); on Heroku's essential tier that's expected and the worker routinely lives there. Do not treat R14 as an error or escalate it. Only R15 (hard kill, dyno terminated) is a real problem: it's counted in `r15_count` and reported as `CaptureDynoMetricsJob::DynoKilled`. This job and its rows' R14/R15 columns go away after the Railway cutover (#487); the old rows stay readable.
+- **In-process (any host)**: `SampleProcessMemoryJob` (every 10 min) records the RSS of the process tree that runs Solid Queue (`ProcessMemory`: `/proc/<pid>/status` on Linux, `ps` on macOS). On Railway that's Puma with the jobs inside it (`SOLID_QUEUE_IN_PUMA`); rows from before the move measured Heroku's worker dyno only. Each row stores the warning line it was judged against and the process boot time, so a changed boot time marks a restart (deploys cause most of them). When RSS stays above `MEMORY_WARN_MB` (default 1024) for `MEMORY_WARN_SAMPLES` samples in a row (default 3, so ~30 min), it reports one `SampleProcessMemoryJob::HighMemory` warning per episode to error tracking. Railway has no hard memory limit, so this line is ours to tune: set both env vars on the service.
+- **Heroku log metrics (history only)**: before the Railway move, `CaptureDynoMetricsJob` read Heroku's log-runtime-metrics for every dyno. It only runs where `DYNO` is set, so on Railway it skips itself; its old rows (with R14/R15 counts) stay readable. When reading them: R14 was a **soft** warning (the dyno went past its 512MB quota into swap, routine for the worker) and was never an incident; only R15 (dyno killed) was.
 
 ## MCP Notes
 

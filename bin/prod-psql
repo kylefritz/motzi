@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# psql into production (Railway Postgres), READ-ONLY.
+#
+#   bin/prod-psql                                       # interactive
+#   bin/prod-psql -c "select count(*) from orders"      # one query
+#
+# Connects over Railway's public TCP proxy with credentials from
+# `railway variables`, passed through the environment (never printed or put on
+# a command line). Every session is read-only (default_transaction_read_only),
+# so a stray UPDATE fails instead of touching production. Needs the Railway CLI
+# logged in, plus psql 18 (`brew install postgresql@18`).
+set -euo pipefail
+
+RAILWAY_PROJECT="c6814fe7-c31a-4ab0-9f61-9f32b1333f8a"
+RAILWAY_ENV="production"
+
+PG18_BIN="/opt/homebrew/opt/postgresql@18/bin"
+[[ -x "$PG18_BIN/psql" ]] && export PATH="$PG18_BIN:$PATH"
+
+if ! VARS=$(railway variables --project "$RAILWAY_PROJECT" --environment "$RAILWAY_ENV" --service Postgres --json 2>/dev/null); then
+  echo "Error: couldn't read Railway variables. Run 'railway login' and check access to the motzi project." >&2
+  exit 1
+fi
+
+# DATABASE_PUBLIC_URL's host and port if Railway exposes it; otherwise the TCP proxy.
+PGHOST=$(jq -r '(.DATABASE_PUBLIC_URL // "" | capture("@(?<h>[^:/]+):(?<p>[0-9]+)/").h) // .RAILWAY_TCP_PROXY_DOMAIN // empty' <<<"$VARS")
+PGPORT=$(jq -r '(.DATABASE_PUBLIC_URL // "" | capture("@(?<h>[^:/]+):(?<p>[0-9]+)/").p) // .RAILWAY_TCP_PROXY_PORT // empty' <<<"$VARS")
+if [[ -z "$PGHOST" || -z "$PGPORT" ]]; then
+  echo "Error: Railway Postgres has no public TCP proxy (Postgres -> Settings -> Networking)." >&2
+  exit 1
+fi
+PGUSER=$(jq -r '.PGUSER' <<<"$VARS")
+PGPASSWORD=$(jq -r '.PGPASSWORD' <<<"$VARS")
+PGDATABASE=$(jq -r '.PGDATABASE' <<<"$VARS")
+unset VARS
+export PGHOST PGPORT PGUSER PGPASSWORD PGDATABASE
+export PGOPTIONS="-c default_transaction_read_only=on"
+
+exec psql --no-psqlrc "$@"
