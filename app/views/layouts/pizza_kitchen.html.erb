@@ -17,14 +17,38 @@
     </div>
     <nav class="pk-tabs" aria-label="Pizza kitchen">
       <% tab = content_for(:tab) %>
-      <%= link_to "Menu", pizza_kitchen_path, class: "pk-tab", aria: { current: (tab == "week" ? "page" : nil) } %>
-      <%= link_to "Prep", pizza_kitchen_prep_path, class: "pk-tab", aria: { current: (tab == "prep" ? "page" : nil) } %>
-      <%= link_to "Orders", pizza_kitchen_tonight_path, class: "pk-tab", aria: { current: (tab == "tonight" ? "page" : nil) } %>
-      <%= link_to "Accounting", pizza_kitchen_accounting_path, class: "pk-tab", aria: { current: (tab == "accounting" ? "page" : nil) } %>
+      <% [ [ "Menu", "week" ], [ "Prep", "prep" ], [ "Orders", "tonight" ], [ "Accounting", "accounting" ] ].each do |label, key| %>
+        <%= link_to label, kitchen_tab_path(key, @menu), class: "pk-tab", aria: { current: (tab == key ? "page" : nil) } %>
+      <% end %>
     </nav>
   </header>
 
   <main class="pk-main">
+    <%# The week picker: every tab shows the same pizza week %>
+    <% if @menu&.persisted? && %w[week prep tonight accounting].include?(tab) && !@print %>
+      <form class="pk-switcher" id="pk-week-switcher" action="<%= kitchen_tab_path(tab, @menu) %>" method="get" onsubmit="window.location = this.week.value; return false;">
+        <label for="pk-week-select" class="pk-visually-hidden">Week</label>
+        <select id="pk-week-select" name="week" class="pk-select" onchange="window.location = this.value">
+          <% kitchen_weeks.each do |menu| %>
+            <option value="<%= kitchen_tab_path(tab, menu) %>" <%= "selected" if menu == @menu %>>
+              <%= PizzaKitchen.week_label(menu) %> (<%= menu.week_id %>)
+            </option>
+          <% end %>
+        </select>
+        <noscript><button type="submit" class="pk-btn pk-btn-outline">Go</button></noscript>
+        <%= link_to "+ New week", new_pizza_kitchen_week_path, class: "pk-link" %>
+      </form>
+      <% current = kitchen_current_menu %>
+      <% if current && current != @menu %>
+        <p class="pk-other-week" id="pk-other-week" role="status">
+          <span>
+            <%= current.week_id > @menu.week_id ? "Earlier week:" : "Later week:" %>
+            this isn't the week you're working on.
+          </span>
+          <%= link_to "Go to #{PizzaKitchen.week_label(current).sub('Week of ', 'the week of ')} →", kitchen_tab_path(tab, current), class: "pk-link" %>
+        </p>
+      <% end %>
+    <% end %>
     <% if notice %><p class="pk-flash" role="status"><%= notice %></p><% end %>
     <% if alert %><p class="pk-flash pk-flash-alert" role="alert"><%= alert %></p><% end %>
     <%= yield %>

@@ -1,4 +1,4 @@
-// Ezra's pizza kitchen (/pizza/admin, #489): its own small stylesheet, no
+// Ezra's pizza kitchen (/admin/pizza, #489): its own small stylesheet, no
 // Bootstrap. Colors, fonts and radii follow the Motzi Design System (see
 // CLAUDE.md "Design system"); phone first, 44px touch targets.
 @import url("https://fonts.googleapis.com/css2?family=Raleway:wght@400;600;700&family=Oswald:wght@400;500&display=swap");
@@ -528,6 +528,20 @@ textarea.pk-input {
   }
 }
 
+// Another week than the one being worked on: say so, offer the way back
+.pk-other-week {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin: 0;
+  padding: 10px 12px;
+  background: $wheat;
+  border-left: 4px solid $crust;
+  border-radius: 4px;
+  font-size: 14px;
+}
+
 // --- tonight ---
 .pk-chips {
   display: flex;
@@ -810,7 +824,7 @@ textarea.pk-input {
   padding-top: 10px;
 }
 
-// --- labels (/pizza/admin/labels) ---
+// --- labels (/admin/pizza/labels) ---
 // One sheet is a US letter page; the sheet's margins, label size and gaps
 // come inline from PizzaKitchen::SHEETS (inches), so labels line up.
 @page {

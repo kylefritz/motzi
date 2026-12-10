@@ -290,7 +290,7 @@ class PizzaOrderEditTest < ActionDispatch::IntegrationTest
 
     travel_to Time.zone.parse("2026-12-10 17:00")
     sign_in users(:kyle)
-    get "/pizza/admin/tonight"
+    get "/admin/pizza/tonight"
     assert_select "#order-#{order.id} [data-testid=pk-edited]", text: "Edited"
     assert_select "#order-#{order.id} .pk-small", text: "Sweet & Spicy Pizza"
   end

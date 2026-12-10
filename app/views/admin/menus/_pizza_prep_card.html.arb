@@ -11,7 +11,7 @@ div class: "column what-to-bake-pizza", id: "what-to-make-pizza-#{date.iso8601}"
       span day.pickup_at.strftime("%a %-m/%-d"), class: "what-to-bake-date"
       status_tag "Pizza", color: "orange", class: "pizza-tag"
     end
-    a("Open in kitchen →", href: pizza_kitchen_prep_path(anchor: "night-#{day.id}"), class: "what-to-bake-pickup-link")
+    a("Open in kitchen →", href: pizza_kitchen_prep_path(week: day.menu_id, anchor: "night-#{day.id}"), class: "what-to-bake-pickup-link")
   end
 
   total_tag = "<strong>TOTAL</strong>".html_safe

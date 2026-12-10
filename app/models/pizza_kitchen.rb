@@ -1,4 +1,4 @@
-# Ezra's pizza kitchen at /pizza/admin (#489): which pizza week to show, its
+# Ezra's pizza kitchen at /admin/pizza (#489): which pizza week to show, its
 # status, copying last week, tonight's pickups, box labels and past weeks.
 # A pizza week is a pre-order Menu; its pickup days are the nights.
 module PizzaKitchen
@@ -106,6 +106,13 @@ module PizzaKitchen
     days = PickupDay.unscoped.joins(:menu).where(menus: { menu_type: "preorder" })
     days.where("pickup_days.pickup_at >= ?", Time.zone.now.beginning_of_day).order(:pickup_at).first ||
       days.order(pickup_at: :desc).first
+  end
+
+  # A week's night for the Orders tab: its next night that hasn't passed,
+  # else its last.
+  def default_day_in(menu, now = Time.zone.now)
+    days = menu.pickup_days
+    days.where("pickup_days.pickup_at >= ?", now.beginning_of_day).first || days.last
   end
 
   # Orders with pies on this night, by pickup time

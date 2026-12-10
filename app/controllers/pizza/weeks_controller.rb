@@ -1,5 +1,5 @@
 # This week (#489): the week card, Copy last week, nights, pizzas and
-# toppings. /pizza/admin shows the week Ezra is working on.
+# toppings. /admin/pizza shows the week Ezra is working on.
 class Pizza::WeeksController < Pizza::BaseController
   before_action :load_menu, only: [ :show, :copy_last_week, :send_menu ]
   before_action :forbid_unless_admin!, only: :send_menu
@@ -77,8 +77,6 @@ class Pizza::WeeksController < Pizza::BaseController
     @status = PizzaKitchen.status(@menu)
     @own_email = @menu.emails_on_its_own?
     @previous = PizzaKitchen.previous_menu(@menu)
-    @weeks = PizzaKitchen.menus_newest_first.limit(20).to_a
-    @weeks.unshift(@menu) unless @weeks.include?(@menu)
     @days = @menu.pickup_days.to_a
     @menu_items = @menu.sorted_menu_items(includes: { item: { image_attachment: :blob } })
     @modifiers = @menu.modifiers.includes(menu_items: :item).to_a

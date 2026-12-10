@@ -132,20 +132,20 @@ class PizzaSendTest < ActionDispatch::IntegrationTest
     assert_equal "Pizza goes out in #{bread.name}'s email. Send that menu instead.", flash[:alert]
   end
 
-  # --- /pizza/admin ---
+  # --- /admin/pizza ---
 
-  test "/pizza/admin: an admin sends the pizza menu from the week card" do
+  test "/admin/pizza: an admin sends the pizza menu from the week card" do
     sign_in users(:kyle)
-    get "/pizza/admin/weeks/#{@menu.id}"
+    get "/admin/pizza/weeks/#{@menu.id}"
     assert_select ".pk-stamp", "Draft"
     assert_match "No bread menu this week. Goes live when it's emailed to subscribers.", response.body
-    assert_select "form#pizza-send[action='/pizza/admin/weeks/#{@menu.id}/send'] button", "Email pizza menu to subscribers"
+    assert_select "form#pizza-send[action='/admin/pizza/weeks/#{@menu.id}/send'] button", "Email pizza menu to subscribers"
     assert_select "form#pizza-send[onsubmit=?]", "return confirm('Email this pizza menu to #{subscribers} subscribers?')"
 
     assert_enqueued_with(job: SendWeeklyMenuJob, args: [ @menu.id ]) do
-      post "/pizza/admin/weeks/#{@menu.id}/send"
+      post "/admin/pizza/weeks/#{@menu.id}/send"
     end
-    assert_redirected_to "/pizza/admin/weeks/#{@menu.id}"
+    assert_redirected_to "/admin/pizza/weeks/#{@menu.id}"
     assert_equal "Emailed to #{subscribers} subscribers. Pizza is live.", flash[:notice]
     assert ActivityEvent.exists?(action: "menu_published", user: users(:kyle))
 
@@ -155,50 +155,50 @@ class PizzaSendTest < ActionDispatch::IntegrationTest
     assert_select "form#pizza-send", 0
   end
 
-  test "/pizza/admin: a refused send comes back with the reason" do
+  test "/admin/pizza: a refused send comes back with the reason" do
     email_pizza_week_menu!(emailed_at: nil)
     sign_in users(:kyle)
-    get "/pizza/admin/weeks/#{@menu.id}"
+    get "/admin/pizza/weeks/#{@menu.id}"
     assert_select "form#pizza-send", 0
     assert_match "Goes live on its own when Motzi sends this week's menu", response.body
 
-    post "/pizza/admin/weeks/#{@menu.id}/send"
-    assert_redirected_to "/pizza/admin/weeks/#{@menu.id}"
+    post "/admin/pizza/weeks/#{@menu.id}/send"
+    assert_redirected_to "/admin/pizza/weeks/#{@menu.id}"
     assert_match "Pizza goes out in", flash[:alert]
     assert_nil @menu.reload.emailed_at
   end
 
-  test "/pizza/admin: a pizza chef sees who sends it and can't send" do
+  test "/admin/pizza: a pizza chef sees who sends it and can't send" do
     sign_in @chef
-    get "/pizza/admin/weeks/#{@menu.id}"
+    get "/admin/pizza/weeks/#{@menu.id}"
     assert_select "form#pizza-send", 0
     assert_select "#pizza-send-note", "Motzi sends the pizza menu out."
 
     assert_no_enqueued_jobs only: SendWeeklyMenuJob do
-      post "/pizza/admin/weeks/#{@menu.id}/send"
+      post "/admin/pizza/weeks/#{@menu.id}/send"
     end
     assert_response :forbidden
     assert_nil @menu.reload.emailed_at
   end
 
-  test "/pizza/admin: sending needs the CSRF token" do
+  test "/admin/pizza: sending needs the CSRF token" do
     forgery_was = ActionController::Base.allow_forgery_protection
     ActionController::Base.allow_forgery_protection = true
     sign_in users(:kyle)
 
-    get "/pizza/admin/weeks/#{@menu.id}"
+    get "/admin/pizza/weeks/#{@menu.id}"
     assert_select "form#pizza-send input[name=authenticity_token]"
 
     assert_no_enqueued_jobs only: SendWeeklyMenuJob do
-      post "/pizza/admin/weeks/#{@menu.id}/send"
+      post "/admin/pizza/weeks/#{@menu.id}/send"
     end
     assert_response :unprocessable_content
     assert_nil @menu.reload.emailed_at
 
     sign_in users(:kyle) # (Devise signs everyone out of a session that sends a bad token)
-    get "/pizza/admin/weeks/#{@menu.id}"
+    get "/admin/pizza/weeks/#{@menu.id}"
     token = css_select("meta[name='csrf-token']").first["content"]
-    post "/pizza/admin/weeks/#{@menu.id}/send", params: { authenticity_token: token }
+    post "/admin/pizza/weeks/#{@menu.id}/send", params: { authenticity_token: token }
     assert_response :see_other
     assert @menu.reload.emailed_at
   ensure

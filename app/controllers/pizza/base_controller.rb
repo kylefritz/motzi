@@ -1,4 +1,4 @@
-# Ezra's pizza kitchen at /pizza/admin (#489): server-rendered pages for a
+# Ezra's pizza kitchen at /admin/pizza (#489): server-rendered pages for a
 # pizza chef (users.pizza_chef) or an admin. Not ActiveAdmin: a pizza chef
 # never gets /admin.
 class Pizza::BaseController < ApplicationController
@@ -22,16 +22,49 @@ class Pizza::BaseController < ApplicationController
     @menu = PizzaKitchen.menus.find(params[:week_id] || params[:id])
   end
 
+  # The week chosen in the shared week picker (?week=<menu id>), if any
+  def picked_menu
+    PizzaKitchen.menus.find(params[:week]) if params[:week].present?
+  end
+
+  # The shared week picker's choices: the newest 20 pizza weeks, plus the
+  # one on screen if it's older.
+  def kitchen_weeks
+    weeks = PizzaKitchen.menus_newest_first.limit(20).to_a
+    weeks << @menu if @menu && !weeks.include?(@menu)
+    weeks
+  end
+  helper_method :kitchen_weeks
+
+  # The week Ezra is working on; the picker warns when another is on screen
+  def kitchen_current_menu
+    return @kitchen_current_menu if defined?(@kitchen_current_menu)
+    @kitchen_current_menu = PizzaKitchen.default_menu
+  end
+  helper_method :kitchen_current_menu
+
+  # Each tab's page for a pizza week: the week picker and the tabs keep the
+  # week when you switch.
+  def kitchen_tab_path(tab, menu)
+    case tab
+    when "week" then menu ? pizza_kitchen_week_path(menu) : pizza_kitchen_path
+    when "prep" then pizza_kitchen_prep_path(week: menu&.id)
+    when "tonight" then pizza_kitchen_tonight_path(week: menu&.id)
+    when "accounting" then pizza_kitchen_accounting_path(week: menu&.id)
+    end
+  end
+  helper_method :kitchen_tab_path
+
   # The header shows the week's name (Pizza Mazone)
   def kitchen_title
     @menu&.name.presence || PizzaKitchen.default_menu&.name.presence || "Pizza night"
   end
   helper_method :kitchen_title
 
-  # A kitchen page to go back to after a switch: a path under /pizza/admin,
+  # A kitchen page to go back to after a switch: a path under /admin/pizza,
   # with an optional simple query and anchor. Anything else (another site,
   # "//host", a backslash, a newline) is ignored.
-  KITCHEN_RETURN_TO = %r{\A/pizza/admin(?:/[\w\-/]*)?(?:\?[\w=&\-]*)?(?:#[\w\-]*)?\z}
+  KITCHEN_RETURN_TO = %r{\A/admin/pizza(?:/[\w\-/]*)?(?:\?[\w=&\-]*)?(?:#[\w\-]*)?\z}
 
   def kitchen_return_to
     path = params[:return_to].to_s

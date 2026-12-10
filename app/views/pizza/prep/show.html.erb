@@ -4,28 +4,28 @@
 
 <% if @print %>
   <div class="pk-print-bar pk-no-print">
-    <%= link_to "← Prep", pizza_kitchen_prep_path, class: "pk-link" %>
+    <%= link_to "← Prep", pizza_kitchen_prep_path(week: @menu&.id), class: "pk-link" %>
     <button type="button" class="pk-btn pk-btn-primary" onclick="window.print()">Print</button>
   </div>
 <% else %>
   <div class="pk-row">
     <h1 class="pk-title">Prep</h1>
     <% if @preps.any? %>
-      <%= link_to "Print", pizza_kitchen_prep_path(print: 1), class: "pk-link pk-no-print" %>
+      <%= link_to "Print", pizza_kitchen_prep_path(print: 1, week: @menu&.id), class: "pk-link pk-no-print" %>
     <% end %>
   </div>
 <% end %>
 
 <% if @preps.empty? %>
   <div class="pk-card">
-    <p class="pk-soft">No pizza nights this week or next.</p>
-    <%= link_to "Add a night under Menu", pizza_kitchen_path, class: "pk-link" %>
+    <p class="pk-soft">No pizza nights this week yet.</p>
+    <%= link_to "Add a night under Menu", kitchen_tab_path("week", @menu), class: "pk-link" %>
   </div>
 <% end %>
 
 <% @preps.each do |prep| %>
   <% day = prep.day %>
-  <% back = pizza_kitchen_prep_path(anchor: "night-#{day.id}") %>
+  <% back = pizza_kitchen_prep_path(week: day.menu_id, anchor: "night-#{day.id}") %>
   <section class="pk-card pk-prep" id="night-<%= day.id %>" data-day="<%= day.id %>">
     <div class="pk-prep-head">
       <div class="pk-stack">

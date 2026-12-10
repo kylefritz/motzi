@@ -3,8 +3,15 @@
 # with a Picked up toggle per order.
 class Pizza::TonightController < Pizza::BaseController
   def show
-    @day = params[:day].present? ? preorder_days.find(params[:day]) : PizzaKitchen.default_day
-    return redirect_to(pizza_kitchen_path, alert: "No pizza nights yet. Add one under Days & times.") unless @day
+    picked = picked_menu
+    @day = if params[:day].present? then preorder_days.find(params[:day])
+    elsif picked then PizzaKitchen.default_day_in(picked)
+    else PizzaKitchen.default_day
+    end
+    unless @day
+      return redirect_to(picked ? pizza_kitchen_week_path(picked) : pizza_kitchen_path,
+                         alert: "No pizza nights #{picked ? 'that week' : 'yet'}. Add one under Days & times.")
+    end
 
     @menu = @day.menu
     @days = @menu.pickup_days.to_a

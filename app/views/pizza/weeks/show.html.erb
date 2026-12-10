@@ -1,19 +1,6 @@
 <% content_for :tab, "week" %>
 <% content_for :title, PizzaKitchen.week_label(@menu) %>
 
-<form class="pk-switcher" action="<%= pizza_kitchen_path %>" method="get" onsubmit="window.location = this.week.value; return false;">
-  <label for="pk-week-select" class="pk-visually-hidden">Week</label>
-  <select id="pk-week-select" name="week" class="pk-select" onchange="window.location = this.value">
-    <% @weeks.each do |menu| %>
-      <option value="<%= pizza_kitchen_week_path(menu) %>" <%= "selected" if menu == @menu %>>
-        <%= PizzaKitchen.week_label(menu) %> (<%= menu.week_id %>)
-      </option>
-    <% end %>
-  </select>
-  <noscript><button type="submit" class="pk-btn pk-btn-outline">Go</button></noscript>
-  <%= link_to "+ New week", new_pizza_kitchen_week_path, class: "pk-link" %>
-</form>
-
 <div class="pk-card">
   <div class="pk-row-baseline">
     <h1 class="pk-display"><%= PizzaKitchen.week_label(@menu) %></h1>
