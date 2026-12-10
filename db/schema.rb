@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_10_160000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_10_200000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pg_stat_statements"
@@ -323,6 +323,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_160000) do
     t.text "description"
     t.string "name"
     t.decimal "price", precision: 8, scale: 2, default: "5.0", null: false
+    t.integer "stock"
+    t.datetime "stock_counted_from"
     t.datetime "updated_at", null: false
     t.boolean "vegan", default: false, null: false
     t.index "lower((name)::text)", name: "index_items_on_LOWER_name"

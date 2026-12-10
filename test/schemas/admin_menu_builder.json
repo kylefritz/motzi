@@ -66,6 +66,8 @@
           "limitType",
           "weeklyLimit",
           "orderedCount",
+          "stock",
+          "stockLeft",
           "pickupDays"
         ],
         "properties": {
@@ -89,6 +91,8 @@
           "limitType": { "type": "string", "enum": ["day", "week"] },
           "weeklyLimit": { "type": ["integer", "null"] },
           "orderedCount": { "type": "integer" },
+          "stock": { "type": ["integer", "null"] },
+          "stockLeft": { "type": ["integer", "null"] },
           "pickupDays": {
             "type": "array",
             "items": {

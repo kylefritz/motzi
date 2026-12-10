@@ -65,6 +65,10 @@ export type BuilderApi = {
       changes: Array<{ menuItemId: number; sortOrder: number }>
     ) => Promise<unknown>;
   };
+  item: {
+    /** The item's stock across every menu; null clears it */
+    setStock: (itemId: number, stock: number | null) => Promise<BuilderMenu>;
+  };
   pickupDay: {
     add: (pickupDay: PickupDayPayload) => Promise<unknown>;
     remove: (pickupDayId: number) => Promise<unknown>;

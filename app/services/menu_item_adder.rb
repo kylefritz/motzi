@@ -52,7 +52,7 @@ class MenuItemAdder
   private
 
   def new_item_result
-    @item = Item.new(@item_attributes.slice(:name, :description, :price, :credits))
+    @item = Item.new(@item_attributes.slice(:name, :description, :price, :credits, :stock))
     @item.name = @item.name.to_s.squish
     errors = new_item_errors
     return Result.new(item: @item, error: errors.values.first, errors: errors) if errors.any?

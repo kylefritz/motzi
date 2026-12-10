@@ -143,3 +143,9 @@ export function reorderChanges(
     .filter(({ item, sortOrder }) => item.sortOrder !== sortOrder)
     .map(({ item, sortOrder }) => ({ menuItemId: item.menuItemId, sortOrder }));
 }
+
+/** The item's stock across every menu: "2 on hand", "Out of stock", or none. */
+export function stockStamps(item: AdminMenuItem): string[] {
+  if (item.stockLeft == null) return []; // null, or missing in an old tab
+  return [item.stockLeft === 0 ? "Out of stock" : `${item.stockLeft} on hand`];
+}

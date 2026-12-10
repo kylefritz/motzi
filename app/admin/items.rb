@@ -1,6 +1,6 @@
 ActiveAdmin.register Item do
   menu priority: 3
-  permit_params :name, :description, :image, :price, :credits
+  permit_params :name, :description, :image, :price, :credits, :stock
   includes image_attachment: :blob
   config.sort_order = "LOWER(name)"
   config.create_another = true
@@ -68,6 +68,13 @@ ActiveAdmin.register Item do
     attributes_table do
       row :name
       row :credits
+      row("Stock") do |item|
+        if item.stocked?
+          "#{item.stock_left} on hand (counting since #{item.stock_counted_from.strftime('%-m/%-d %-l:%M%P')})"
+        else
+          "Not counted"
+        end
+      end
       row :price
       row :description
       row :status do |item|

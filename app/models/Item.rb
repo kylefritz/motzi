@@ -28,6 +28,36 @@ class Item < ApplicationRecord
     menu_items.none? && order_items.none?
   end
 
+  # Stock: how many there are to sell across every menu (the Dana Bechert
+  # cups), on top of any per-day or per-week limit on a menu. nil is no stock
+  # count; 0 is sold out. Orders count from stock_counted_from, which moves
+  # to now whenever the stock is set, so setting it again is a restock.
+  validates :stock, numericality: { only_integer: true, greater_than_or_equal_to: 0 }, allow_nil: true
+  before_save :restart_stock_count, if: :will_save_change_to_stock?
+
+  def stocked?
+    !stock.nil?
+  end
+
+  # How many sold (on any menu) since the stock was set: { item_id => count }
+  def self.sold_since_stocked(items)
+    items = items.select(&:stocked?)
+    return {} if items.empty?
+
+    conditions = items.map do |item|
+      sanitize_sql_array([ "(order_items.item_id = ? AND order_items.created_at >= ?)", item.id, item.stock_counted_from ])
+    end
+    OrderItem.where(conditions.join(" OR ")).group(:item_id).sum(:quantity)
+  end
+
+  # What's left of the stock, or nil when the item has none
+  def stock_left(sold = nil)
+    return unless stocked?
+
+    sold ||= Item.sold_since_stocked([ self ]).fetch(id, 0)
+    [ stock - sold, 0 ].max
+  end
+
   PAY_IT_FORWARD_ID = -1
   def self.pay_it_forward
     self.find_by(id: PAY_IT_FORWARD_ID)
@@ -96,6 +126,10 @@ class Item < ApplicationRecord
   end
 
   private
+
+  def restart_stock_count
+    self.stock_counted_from = stock.nil? ? nil : Time.current
+  end
 
   # Only a newly attached image (the kitchen, ActiveAdmin, or attach); a
   # renamed item keeps its photo's name.

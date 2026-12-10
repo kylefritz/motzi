@@ -13,6 +13,7 @@ import {
   limitStamps,
   reorderChanges,
   sortMenuItems,
+  stockStamps,
 } from "builder/lib/summary";
 import type {
   AdminMenuItem,
@@ -211,4 +212,13 @@ test("a limit is stamped in the fewest words that say it", () => {
       THU_FRI_SAT
     )
   ).toBe("Sat only · Marketplace only · fixed price · Limit 12");
+});
+
+test("an item's stock is stamped with what's on hand", () => {
+  const cup = offered({ 1: null }, { stock: 6, stockLeft: 2 });
+  expect(stockStamps(cup)).toEqual(["2 on hand"]);
+  expect(stockStamps({ ...cup, stockLeft: 0 })).toEqual(["Out of stock"]);
+  expect(
+    stockStamps(offered({ 1: null }, { stock: null, stockLeft: null }))
+  ).toEqual([]);
 });
