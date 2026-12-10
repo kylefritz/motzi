@@ -303,6 +303,16 @@ body.marketing .marketing-footer {
     text-align: right;
     color: rgba($body-text, 0.6);
     margin: 0;
+
+    // Credit links stay quiet: same grey as the text, underline on hover.
+    a {
+      color: inherit;
+
+      &:hover {
+        color: inherit;
+        text-decoration: underline;
+      }
+    }
   }
 
   .marketing-copyright {
