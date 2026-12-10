@@ -146,8 +146,16 @@ module MarketingCopy
     BLOCKS.select { |b| b.page == page }
   end
 
+  # Every value as UTF-8: a string saved outside the admin form (a
+  # `rails runner` in a container without a UTF-8 locale) can come back as
+  # ASCII-8BIT, and one such string 500s every marketing page.
   def edits
     (Setting.marketing_copy || {}).to_h.stringify_keys.slice(*BY_KEY.keys)
+                                  .transform_values { |value| utf8(value) }
+  end
+
+  def utf8(value)
+    value.to_s.dup.force_encoding(Encoding::UTF_8).scrub
   end
 
   # The text a block shows now: the edit if there is one, else the original
@@ -178,7 +186,7 @@ module MarketingCopy
   end
 
   def normalize(value)
-    value.to_s.gsub("\r\n", "\n").strip
+    utf8(value).gsub("\r\n", "\n").strip
   end
 
   # A :lines block, each line as inline HTML

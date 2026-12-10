@@ -48,6 +48,19 @@ class MarketingCopyTest < ActiveSupport::TestCase
     assert_equal [ "2801 Guilford Ave", "Baltimore, MD 21218" ], MarketingCopy.lines(:contact_address)
   end
 
+  # 2026-12-10: a `rails runner` in the production container (no UTF-8
+  # locale) saved the banner as a binary string and every marketing page 500'd
+  test "a binary string saved or stored outside the form still renders" do
+    binary = "We\u2019ll be back".b
+    MarketingCopy.update!("banner_hours" => binary)
+    assert_equal Encoding::UTF_8, Setting.marketing_copy["banner_hours"].encoding
+
+    Setting.marketing_copy = { "banner_hours" => "Closed \xFF then We\u2019ll".b }
+    html = "<p>caf\u00e9 ".dup + MarketingCopy.html(:banner_hours)
+    assert_equal Encoding::UTF_8, html.encoding
+    assert_includes html, "We\u2019ll"
+  end
+
   test "taglines are one per line" do
     assert_equal [ "Locally Grown Grains", "Freshly Milled Flour" ], MarketingCopy.lines(:home_taglines)
   end
