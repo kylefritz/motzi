@@ -37,15 +37,15 @@ class ActiveSupport::TimeWithZone
 end
 
 class ActiveSupport::TimeZone
+  # The Sunday 9am that starts a week id. A Motzi week is the ISO week of the
+  # day after (see TimeWithZone#cweek), so week N starts the Sunday before ISO
+  # week N's Monday. The old version started from January 1st and was a week
+  # early all year when January 1st fell on a Sunday, or on a Saturday after a
+  # 52-week year (2011, 2017, 2022, 2023, 2028, 2034); see WeekPickerTest.
   def from_week_id(week_id)
     yr, num_weeks = week_id.split("w")
-
-    week1 = ActiveSupport::TimeZone["America/New_York"].parse("20#{yr}-01-01")
-    if week1.cweek == 53
-      week1 = week1.beginning_of_week + 7.days
-    end
-
-    week_time = week1 + (num_weeks.to_i - 1).weeks
-    week_time.beginning_of_week - 1.day + 9.hours
+    week1_monday = Date.commercial(2000 + yr.to_i, 1, 1)
+    sunday = week1_monday + ((num_weeks.to_i - 1) * 7) - 1
+    ActiveSupport::TimeZone["America/New_York"].local(sunday.year, sunday.month, sunday.day, 9)
   end
 end

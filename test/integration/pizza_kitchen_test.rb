@@ -157,7 +157,17 @@ class PizzaKitchenTest < ActionDispatch::IntegrationTest
   test "create next week and copy last week into it" do
     sign_in @chef
     get "/pizza/admin/weeks/new"
-    assert_select "input[name='week[week_id]'][value='26w51']"
+    # The week picker's no-JS select: this week through 12 weeks out, readable
+    # labels, next week picked, this week's pizza week taken.
+    assert_select "select[name='week[week_id]'][data-week-picker][data-this-week='2026-12-06']" do
+      assert_select "option", 13
+      assert_select "option[selected][value='26w51'][data-sunday='2026-12-13']", "Sun Dec 13 – Sat Dec 19 · 26w51"
+      assert_select "option[disabled][value='26w50'][data-reason='Already has a pizza week']",
+                    "Sun Dec 6 – Sat Dec 12 · 26w50 (this week; pizza week)"
+      assert_select "option[value='26w53'][data-sunday='2026-12-27']", "Sun Dec 27 – Sat Jan 2 · 26w53"
+      assert_select "option[value='27w01'][data-sunday='2027-01-03']"
+    end
+    assert_select "script[src*='week_picker']"
     assert_select "input[name='week[name]'][value='Pizza Mazone']"
 
     post "/pizza/admin/weeks", params: { week: { week_id: "26w51", name: "Pizza Mazone" } }
@@ -200,6 +210,16 @@ class PizzaKitchenTest < ActionDispatch::IntegrationTest
       post "/pizza/admin/weeks", params: { week: { week_id: "26w50", name: "Pizza" } }
       assert_response :unprocessable_content
     end
+    # The form comes back with the picker, on the first free week.
+    assert_select "select[name='week[week_id]'] option[selected][value='26w51']"
+  end
+
+  test "the new week picker starts on the first free week when the next one is out of range" do
+    sign_in @chef
+    Menu.create!(name: "Far off", week_id: "27w30", menu_type: "preorder")
+    get "/pizza/admin/weeks/new"
+    assert_select "select[name='week[week_id]'] option", 13
+    assert_select "select[name='week[week_id]'] option[selected][value='26w51']"
   end
 
   # --- Days & times ---
