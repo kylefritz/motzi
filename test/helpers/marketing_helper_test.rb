@@ -16,7 +16,8 @@ class MarketingHelperTest < ActionView::TestCase
       link = holiday_menu_link
       assert_not_nil link
       assert_match holiday.name, link
-      assert_match menu_path(holiday), link
+      # the holiday tab of /menu, so Weekly is a tap away
+      assert_match %(href="/menu#passover-specials-2026"), link
     end
   ensure
     Setting.holiday_menu_id = nil

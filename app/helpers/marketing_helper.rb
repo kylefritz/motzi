@@ -14,7 +14,11 @@ module MarketingHelper
     holiday = Menu.current_holiday
     return nil unless holiday&.can_publish?
 
-    link_to(holiday.name, menu_path(holiday), class: "marketing-nav-holiday")
+    # /menu's holiday tab (not /menus/:id, a page for that menu alone), so
+    # the Weekly tab is one tap away (MenuTabs reads the hash)
+    # the same slug as MenuTabs' menuSlug
+    slug = holiday.name.downcase.gsub(/[^a-z0-9]+/, "-").delete_prefix("-").delete_suffix("-")
+    link_to(holiday.name, "/menu##{slug.presence || 'holiday'}", class: "marketing-nav-holiday")
   end
 
   # Subscription blurb derived from the same CreditBundle rows the sign-up
