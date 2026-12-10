@@ -11,6 +11,11 @@ module Motzi
     # Initialize configuration defaults for originally generated Rails version.
     config.load_defaults 8.1
 
+    # PaperTrail stores versions as YAML and loads them with these classes
+    # allowed. Timestamps load as Time and prices as BigDecimal; with only the
+    # default (Symbol), `version.reify` raised Psych::DisallowedClass.
+    config.active_record.yaml_column_permitted_classes = [ Symbol, Time, Date, BigDecimal ]
+
     # Settings in config/environments/* take precedence over those specified here.
     # Application configuration can go into files in config/initializers
     # -- all .rb files in that directory are automatically loaded after loading
