@@ -626,7 +626,9 @@ textarea.pk-input {
 }
 .pk-prep-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
+  // name, count, switch: a fixed switch column keeps the counts (and
+  // TOTAL's) lined up whether a switch reads On or Off
+  grid-template-columns: minmax(0, 1fr) auto 104px;
   align-items: center;
   gap: 10px;
   min-height: 52px;
@@ -643,7 +645,7 @@ textarea.pk-input {
   color: $ink-soft;
 }
 .pk-prep-switch-space {
-  width: 108px; // a switch's width, so TOTAL lines up with the counts
+  display: block;
 }
 .pk-prep-total {
   background: $wheat;
@@ -668,6 +670,7 @@ textarea.pk-input {
   }
   .pk-prep-row {
     min-height: 36px;
+    grid-template-columns: minmax(0, 1fr) auto;
   }
 }
 @media print {
@@ -692,6 +695,7 @@ textarea.pk-input {
   }
   .pk .pk-prep-row {
     min-height: 32px;
+    grid-template-columns: minmax(0, 1fr) auto;
   }
 }
 

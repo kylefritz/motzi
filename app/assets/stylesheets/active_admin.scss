@@ -1308,6 +1308,11 @@ body.admin_dashboard table.subscribers {
     .pizza-tag {
       margin-left: 0;
     }
+
+    .status_tag.pizza-tag {
+      background: $dash-crust;
+      color: #fff;
+    }
   }
 
   .what-to-bake-date {
