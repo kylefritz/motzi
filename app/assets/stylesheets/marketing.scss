@@ -1046,3 +1046,9 @@ body.marketing {
     display: none;
   }
 }
+
+// An emptied banner line, or the whole banner with both lines emptied: only
+// admins get the element at all, and only Edit page shows it
+body.marketing .ms-blank {
+  display: none;
+}

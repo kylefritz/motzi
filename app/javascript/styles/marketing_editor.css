@@ -208,3 +208,8 @@ body.me-editing address[data-copy-kind]:empty,
 body.me-editing .lede[data-copy-kind]:empty {
   display: block;
 }
+
+/* an emptied banner (line) comes back while editing, so words can go in again */
+body.marketing.me-editing .ms-blank {
+  display: block;
+}

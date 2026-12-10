@@ -89,8 +89,10 @@ class MarketingEditorTest < ActionDispatch::IntegrationTest
     get "/"
     assert_response :success
     assert_no_match "Hours: Thrs/Fri", response.body
-    assert_select ".marketing-announcement", 1, "the banner strip itself stays"
+    assert_select ".marketing-announcement", 1
+    assert_select ".marketing-announcement p", 1, "the emptied line isn't rendered"
     assert_select ".marketing-announcement-cta", /Walk-ins Welcome/
+    assert_select ".ms-blank", 0
 
     sign_in users(:russell)
     save_page "home", reset: [ "banner_hours" ]
@@ -99,6 +101,40 @@ class MarketingEditorTest < ActionDispatch::IntegrationTest
     sign_out :user
     get "/"
     assert_select ".marketing-announcement", /Hours: Thrs\/Fri/
+  end
+
+  test "an empty banner line isn't rendered; with both empty the banner is gone" do
+    # the first line emptied: only the hours line is left
+    Setting.marketing_copy = { "banner_cta" => "" }
+    get "/"
+    assert_select ".marketing-announcement p", 1
+    assert_select ".marketing-announcement-cta", 0
+    assert_select ".marketing-announcement p", /Hours: Thrs\/Fri/
+
+    # both emptied: no strip on any page
+    Setting.marketing_copy = { "banner_cta" => "", "banner_hours" => "" }
+    %w[/ /about /subscribe /contact].each do |path|
+      get path
+      assert_response :success
+      assert_select ".marketing-announcement", 0, path
+    end
+
+    # an admin still gets the pieces (hidden until Edit page) to type words back in
+    sign_in users(:russell)
+    get "/"
+    assert_select ".marketing-announcement.ms-blank", 1
+    assert_select ".marketing-announcement p.ms-blank [data-copy-key]", 2
+    Setting.marketing_copy = { "banner_hours" => "" }
+    get "/"
+    assert_select ".marketing-announcement.ms-blank", 0
+    assert_select ".marketing-announcement p.ms-blank [data-copy-key=banner_hours]", 1
+    assert_select ".marketing-announcement-cta.ms-blank", 0
+
+    # words back in: the banner is back for visitors
+    save_page "home", copy: { banner_hours: "Closed Dec 24 to Jan 21." }
+    sign_out :user
+    get "/"
+    assert_select ".marketing-announcement p", 2
   end
 
   test "the contact form can be moved but not removed" do

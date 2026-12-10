@@ -19,8 +19,18 @@
     <% end %>
   </nav>
 </header>
-<div class="marketing-announcement">
-  <%# words from Admin → Marketing Site (MarketingCopy) %>
-  <p class="marketing-announcement-cta"><%= copy(:banner_cta) %></p>
-  <p><%= copy(:banner_hours) %></p>
-</div>
+<%# Words from Admin → Marketing Site (MarketingCopy). An emptied line isn't
+    rendered, and with both empty there's no strip at all. Admins get the
+    empty pieces too (hidden until Edit page), so they can type words back in. %>
+<% cta_blank = MarketingCopy.text(:banner_cta).blank? %>
+<% hours_blank = MarketingCopy.text(:banner_hours).blank? %>
+<% if marketing_editor? || !(cta_blank && hours_blank) %>
+  <div class="marketing-announcement<%= " ms-blank" if cta_blank && hours_blank %>">
+    <% if marketing_editor? || !cta_blank %>
+      <p class="marketing-announcement-cta<%= " ms-blank" if cta_blank %>"><%= copy(:banner_cta) %></p>
+    <% end %>
+    <% if marketing_editor? || !hours_blank %>
+      <p class="<%= "ms-blank" if hours_blank %>"><%= copy(:banner_hours) %></p>
+    <% end %>
+  </div>
+<% end %>
