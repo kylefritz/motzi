@@ -83,11 +83,12 @@ export default function App({ pizzaMenuId }: AppProps = {}) {
     attempt(0);
   };
 
-  // Load once on mount; later reloads go through fetchMenu (onRefresh) directly.
+  // Load once on mount; later reloads go through refresh (onRefresh).
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(fetchMenu, []);
 
-  // The Pizza tab (#489). A failure leaves the tab out rather than the menu.
+  // The Pizza tab (#489). A failure leaves the tab out rather than the menu;
+  // a failed refresh keeps the tab as it was.
   const fetchPizza = () => {
     if (!pizzaMenuId) return;
     axios
@@ -98,11 +99,18 @@ export default function App({ pizzaMenuId }: AppProps = {}) {
       .catch((err) => {
         console.error("cant load pizza menu", err);
         reportException(err, httpErrorContext("pizza_fetch", err));
-        setPizza(null);
+        setPizza((prev) => (prev === undefined ? null : prev));
       });
   };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(fetchPizza, []);
+
+  // After buying credits or a pizza order: the balance shows in the header
+  // (from the menu) and in the Pizza tab (its member), so reload both.
+  const refresh = () => {
+    fetchMenu();
+    fetchPizza();
+  };
 
   const handleCreateOrder = (
     order: MenuOrderRequest | MarketplaceOrderRequest,
@@ -189,7 +197,7 @@ export default function App({ pizzaMenuId }: AppProps = {}) {
       value={{
         enablePayWhatYouCan,
         bundles,
-        onRefresh: fetchMenu,
+        onRefresh: refresh,
         showCredits: !_.isNil(user), // could push this setting into marketplace vs menu?
       }}
     >

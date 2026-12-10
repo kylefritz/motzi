@@ -1,18 +1,33 @@
 import React from "react";
 import { afterEach, beforeEach, expect, mock, test } from "bun:test";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 
 import mockMenuJson from "./mockMenuJson";
 
 const menuResponse = mockMenuJson();
 
 const getMock = mock(() => Promise.resolve({ data: menuResponse }));
+// buying credits (buy/App posts to /credit_items.json)
+const postMock = mock((_url: string, _data: unknown) =>
+  Promise.resolve({
+    data: { creditItem: { stripeReceiptUrl: "/receipt", id: 1 } } as unknown,
+  })
+);
 
 mock.module("axios", () => ({
   default: Object.assign(
     mock(() => Promise.resolve({ data: menuResponse })),
     {
       get: getMock,
+      post: postMock,
     }
   ),
 }));
@@ -52,6 +67,7 @@ afterEach(async () => {
 
 beforeEach(() => {
   getMock.mockClear();
+  postMock.mockClear();
   getMock.mockImplementation(() => Promise.resolve({ data: menuResponse }));
   reportExceptionMock.mockClear();
   window.history.pushState({}, "", "/menu");
@@ -173,4 +189,78 @@ test("a pizza menu that fails to load leaves the tab out", async () => {
   await waitFor(() => expect(reportExceptionMock).toHaveBeenCalledTimes(1));
   expect(reportExceptionMock.mock.calls[0][1]!.kind).toBe("pizza_fetch");
   expect(screen.queryByRole("tab", { name: /Pizza/ })).toBeNull();
+});
+
+// Codex review on #491: buying credits refreshed only the menu, so the Pizza
+// tab kept the old balance and said "Not enough credits"
+test("buying credits refreshes the pizza balance as well as the menu's", async () => {
+  const pizzaWithCredits = (credits: number) => ({
+    ...pizzaResponse,
+    pickupDays: [
+      {
+        id: 40,
+        pickupAt: "2099-12-10T18:00:00-05:00",
+        pickupEndAt: "2099-12-10T18:30:00-05:00",
+        orderDeadlineAt: "2099-12-10T16:00:00-05:00",
+        slotMinutes: 10,
+        slotCapacity: 2,
+        orderingClosed: false,
+        slots: [{ at: "2099-12-10T18:00:00-05:00", remaining: 2 }],
+      },
+    ],
+    member: {
+      firstName: "Kyle",
+      email: "kyle@example.com",
+      hasPhone: true,
+      credits,
+      canPayWithCredits: true,
+    },
+  });
+  let pizzaCredits = 2;
+  let menuCredits = 9;
+  getMock.mockImplementation(((url: string) =>
+    Promise.resolve({
+      data:
+        url === "/pizza.json"
+          ? pizzaWithCredits(pizzaCredits)
+          : {
+              ...menuResponse,
+              user: { ...menuResponse.user!, credits: menuCredits },
+            },
+    })) as any);
+  window.gon = { stripeApiKey: "test-key" };
+  window.history.pushState({}, "", "/menu#pizza");
+  const App = await importApp();
+  const user = userEvent.setup();
+
+  render(<App pizzaMenuId={9} />);
+  expect(await screen.findByText("You have 2")).toBeTruthy();
+  const pizzaFetches = () =>
+    getMock.mock.calls.filter(
+      (call) => (call as unknown[])[0] === "/pizza.json"
+    ).length;
+  expect(pizzaFetches()).toBe(1);
+
+  // the header's Buy more, on the Pizza tab
+  await user.click(screen.getByRole("button", { name: "Buy more" }));
+  await act(async () => {
+    await user.click(screen.getByRole("button", { name: /\$46\.00/ }));
+  });
+  await act(async () => {
+    fireEvent.change(screen.getByTestId("payment-element"), {
+      target: { value: "4111" },
+    });
+  });
+  pizzaCredits = 15;
+  menuCredits = 22;
+  await act(async () => {
+    await user.click(
+      screen.getByRole("button", { name: /Charge credit card/ })
+    );
+  });
+
+  await waitFor(() => expect(postMock).toHaveBeenCalled());
+  await waitFor(() => expect(pizzaFetches()).toBe(2));
+  expect(await screen.findByText("You have 15")).toBeTruthy();
+  expect(screen.getByText("22")).toBeTruthy(); // the header's balance
 });

@@ -127,7 +127,7 @@ class OrdersController < ApplicationController
 
     cart_items = order_item_attrs_for_cart(
       order.menu, params[:cart],
-      existing: order.order_items.pluck(:item_id, :pickup_day_id).to_set
+      existing: order.order_items.group(:item_id, :pickup_day_id).sum(:quantity)
     )
     reject_adding_to_paid_order!(order, cart_items)
 
@@ -174,7 +174,7 @@ class OrdersController < ApplicationController
 
     cart_items = order_item_attrs_for_cart(
       menu, params[:cart] || [],
-      existing: order.order_items.pluck(:item_id, :pickup_day_id).to_set
+      existing: order.order_items.group(:item_id, :pickup_day_id).sum(:quantity)
     )
     raise OrderError.new("Add a pie to your order") if cart_items.empty?
 
@@ -366,10 +366,12 @@ class OrdersController < ApplicationController
   # chosen pickup day (menu_item_pickup_days), which must belong to this menu.
   # Pay it forward isn't a menu item, so it only needs one of the menu's days.
   #
-  # `existing` holds [item_id, pickup_day_id] pairs already on the order being
-  # edited. They're let through so a bakery trimming the menu after people have
-  # ordered doesn't lock those members out of editing their order.
-  def order_item_attrs_for_cart(menu, cart, existing: Set.new)
+  # `existing` maps [item_id, pickup_day_id] pairs already on the order being
+  # edited to how many of them it holds. They're let through so a bakery
+  # trimming the menu after people have ordered doesn't lock those members out
+  # of editing their order. A pizza switched off for the night may stay, but
+  # only as many pies of it as the order already had.
+  def order_item_attrs_for_cart(menu, cart, existing: {})
     pickup_days = menu.pickup_days.to_a
     pickup_day_ids = pickup_days.map(&:id).to_set
     menu_item_ids = menu.menu_items.pluck(:item_id).to_set
@@ -384,15 +386,20 @@ class OrdersController < ApplicationController
                                         .to_set
     # pizzas switched off for the night (#489)
     switched_off = menu.preorder? ? menu.menu_items.where(available: false).pluck(:item_id).to_set : Set.new
+    switched_off_wanted = Hash.new(0)
 
     cart.map do |cart_item_params|
       item_id = cart_item_params[:item_id].to_i
       pickup_day_id = (cart_item_params[:pickup_day_id] || pickup_days.first&.id).to_i
       modifier_ids = Array(cart_item_params[:modifier_ids]).map(&:to_i).uniq.sort
 
-      # a pie already on the order being edited may stay
-      if switched_off.include?(item_id) && !existing.include?([ item_id, pickup_day_id ])
-        raise OrderError.new("#{Item.find(item_id).name} is off the menu tonight. Please remove it")
+      # pies already on the order being edited may stay, but no more of them
+      if switched_off.include?(item_id)
+        key = [ item_id, pickup_day_id ]
+        switched_off_wanted[key] += (cart_item_params[:quantity].presence || 1).to_i
+        if switched_off_wanted[key] > existing.fetch(key, 0)
+          raise OrderError.new("#{Item.find(item_id).name} is off the menu tonight. Please remove it")
+        end
       end
 
       modifier_ids.each do |modifier_id|
@@ -453,7 +460,7 @@ class OrdersController < ApplicationController
   #
   # When editing, `order`'s own pies don't count against its time or its
   # toppings, so keeping your time or a topping that has since hit its limit
-  # (or been 86'd) is fine.
+  # (or been 86'd) is fine, on as many pies as had it.
   def enforce_preorder_limits!(menu, cart_items, pickup_slot_at, order: nil)
     quantities = cart_items.map { |attrs| attrs[:quantity].to_i }
     total = quantities.sum
@@ -489,7 +496,8 @@ class OrdersController < ApplicationController
     order&.order_items&.includes(:order_item_modifiers)&.each do |oi|
       oi.order_item_modifiers.each { |oim| own[[ oim.modifier_id, oi.pickup_day_id ]] += oi.quantity }
     end
-    unavailable = modifiers.find { |modifier| !modifier.available? && own[[ modifier.id, pickup_day_id ]].zero? }
+    # an 86'd topping may stay on the pies that had it, but go on no more
+    unavailable = modifiers.find { |modifier| !modifier.available? && wanted[modifier.id] > own[[ modifier.id, pickup_day_id ]] }
     raise OrderError.new("#{unavailable.name} is out tonight. Please remove it") if unavailable
 
     limited = modifiers.select(&:limited?)

@@ -29,6 +29,8 @@ import {
   capReason,
   chipState,
   dayWindow,
+  editTotal,
+  heldOn,
   numberWord,
   orderTotals,
   type PayWith,
@@ -115,7 +117,13 @@ export default function OrderForm({
   const chosen = slots.find((s) => s.at === slotAt && s.remaining > 0) ?? null;
   const room = chosen ? slotRoom(chosen, maxPerOrder) : 0;
   const perOrder = maxPerOrder ?? day?.slotCapacity ?? 2;
-  const { dollars: total, credits } = orderTotals(pies, items, modifiers);
+  const totals = orderTotals(pies, items, modifiers);
+  const { credits } = totals;
+  // a card edit prices the pies it already had at what was paid for them
+  const total =
+    editing?.paidWith === "card"
+      ? editTotal(pies, items, modifiers, editing.items)
+      : totals.dollars;
   // an edit spends the credits the order already holds too
   const heldCredits = editing?.paidWith === "credits" ? editing.credits : 0;
   const memberCredits = (member?.credits ?? 0) + heldCredits;
@@ -130,6 +138,8 @@ export default function OrderForm({
   const timeLabel =
     day && chosen ? `${shortDay(day.pickupAt)} ${slotTime(chosen)}` : "";
   const needsPhone = member ? !member.hasPhone : false;
+  // what an edit may keep of pizzas and toppings switched off since
+  const held = heldOn(editing, dayId);
 
   const chooseDay = (id: number) => {
     setDayId(id);
@@ -379,8 +389,13 @@ export default function OrderForm({
             </S.Small>
             {items.map((item) => {
               const mine = pies.filter((p) => p.itemId === item.id);
-              const atCap = pies.length >= room;
-              const reason = capReason(room, chosen, maxPerOrder);
+              // switched off since the order was placed: it may keep its pies
+              const keep = item.available ? 0 : (held.items.get(item.id) ?? 0);
+              const outOfIt = !item.available && mine.length >= keep;
+              const atCap = pies.length >= room || outOfIt;
+              const reason = outOfIt
+                ? "Out tonight"
+                : capReason(room, chosen, maxPerOrder);
               const itemToppings = modifiers.filter((m) =>
                 item.modifierIds.includes(m.id)
               );
@@ -388,7 +403,7 @@ export default function OrderForm({
                 <S.PieRow key={item.id} data-testid={`pizza-${item.id}`}>
                   <div className="head">
                     <span className="name">{item.name}</span>
-                    {item.available ? (
+                    {item.available || keep > 0 || mine.length > 0 ? (
                       <S.Stepper role="group" aria-label={item.name}>
                         <button
                           type="button"
@@ -413,6 +428,13 @@ export default function OrderForm({
                       <S.Stamp>Sold out</S.Stamp>
                     )}
                   </div>
+                  {!item.available && (keep > 0 || mine.length > 0) && (
+                    <S.Small $soft data-testid="pizza-out-tonight">
+                      {keep > 0
+                        ? `Out tonight. You can keep the ${keep} on your order.`
+                        : "Out tonight. Please remove it."}
+                    </S.Small>
+                  )}
                   {itemToppings.length > 0 &&
                     mine.map((pie, i) => (
                       <S.PieToppings key={pie.key} data-testid="pie-toppings">
@@ -423,7 +445,13 @@ export default function OrderForm({
                         </span>
                         <S.Chips>
                           {itemToppings.map((m) => {
-                            const chip = chipState(m, pie, pies, day!.id);
+                            const chip = chipState(
+                              m,
+                              pie,
+                              pies,
+                              day!.id,
+                              held.toppings.get(m.id) ?? 0
+                            );
                             return (
                               <S.Chip
                                 key={m.id}

@@ -140,6 +140,37 @@ class PizzaOrderEditTest < ActionDispatch::IntegrationTest
     assert_response :success
   end
 
+  # Codex review on #501: the exemption for an 86'd topping let an edit put
+  # it on more pies, and an unlimited topping skipped every other check.
+  test "an 86'd topping can stay on the pies that had it, not go on more" do
+    order = book_with_credits!([ pizza(:plain_red, :basil) ])
+    modifiers(:basil).update!(available: false)
+
+    edit order, [ pizza(:plain_red, :basil, quantity: 2) ], at: "18:10"
+    assert_response :unprocessable_content
+    assert_equal "Extra basil is out tonight. Please remove it", error_message
+    assert_equal 1, order.reload.order_items.sole.quantity
+
+    edit order, [ pizza(:plain_red, :basil), pizza(:plain_red) ], at: "18:10"
+    assert_response :success, "the one basil pie stays; the new pie goes without"
+  end
+
+  test "a pizza switched off for the night can stay on the order, not grow" do
+    order = book_with_credits!([ pizza(:plain_red) ])
+    menu_items(:pizza_plain_red).update!(available: false)
+
+    edit order, [ pizza(:plain_red, quantity: 2) ], at: "18:10"
+    assert_response :unprocessable_content
+    assert_equal "Plain Red Pizza is off the menu tonight. Please remove it", error_message
+
+    edit order, [ pizza(:plain_red), pizza(:plain_red, :pepperoni) ], at: "18:10"
+    assert_response :unprocessable_content, "two lines of it are two pies"
+    assert_equal "Plain Red Pizza is off the menu tonight. Please remove it", error_message
+
+    edit order, [ pizza(:plain_red, :pepperoni) ], at: "18:10"
+    assert_response :success, "the same pie, a new time and a topping"
+  end
+
   test "changes that cost more credits than the member has are refused" do
     order = book_with_credits!([ pizza(:plain_red) ], credits: 6)
     assert_equal 2, @jess.credits
