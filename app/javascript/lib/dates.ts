@@ -33,3 +33,31 @@ export function toDateTimeLocal(dt: DateTime): string {
 export function isPast(iso: string): boolean {
   return DateTime.now().toMillis() > parse(iso).toMillis();
 }
+
+/**
+ * Do a menu's pickup days need their dates? Yes when they fall in more than
+ * one calendar week (Mon–Sun): a holiday menu's Thu, Fri, Sat and the next
+ * Wednesday, or two Thursdays. A usual Thu–Sat week reads fine without.
+ */
+export function needsDates(isos: string[]): boolean {
+  const weeks = new Set(
+    isos.map((iso) => {
+      const dt = parse(iso);
+      return `${dt.weekYear}-${dt.weekNumber}`;
+    })
+  );
+  return weeks.size > 1;
+}
+
+/** "Wed", "Wed 12/23" (withDate), "Wednesday", "Wednesday 12/23" (long) */
+export function dayLabel(
+  iso: string,
+  {
+    withDate = false,
+    long = false,
+  }: { withDate?: boolean; long?: boolean } = {}
+): string {
+  const dt = parse(iso);
+  const day = long ? dt.toFormat("cccc") : dt.toFormat("ccc");
+  return withDate ? `${day} ${dt.toFormat("M/d")}` : day;
+}
