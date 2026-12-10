@@ -623,6 +623,34 @@ textarea.pk-input {
 .pk-picked {
   opacity: 0.55;
 }
+// pies moved past a time's limit by the kitchen
+.pk-over {
+  color: $red;
+}
+// "Move to another time": a quiet link that opens a small form
+.pk-move {
+  margin-top: 4px;
+  summary {
+    cursor: pointer;
+    min-height: $tap;
+    display: flex;
+    align-items: center;
+    list-style: none;
+    font-size: 14px;
+    color: $purple;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    &::-webkit-details-marker {
+      display: none;
+    }
+  }
+}
+.pk-move-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 0 4px;
+}
 .pk-pickup-form {
   margin: 0;
   flex: none;

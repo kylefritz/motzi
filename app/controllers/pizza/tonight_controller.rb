@@ -29,13 +29,48 @@ class Pizza::TonightController < Pizza::BaseController
 
   # Toggles orders.picked_up_at
   def picked_up
-    order = Order.joins(:menu).where(menus: { menu_type: "preorder" }).find(params[:id])
+    order = preorders.find(params[:id])
     order.update!(picked_up_at: order.picked_up_at ? nil : Time.zone.now)
     day_id = params[:day_id].presence || order.order_items.first&.pickup_day_id
     redirect_to pizza_kitchen_tonight_path(day: day_id, anchor: "order-#{order.id}"), status: :see_other
   end
 
+  # Moves an order to another pickup time on its night. The kitchen may put
+  # more pies at a time than it holds online (a customer called, two friends
+  # want to come together): only the member checkout enforces slot_capacity.
+  # With email=1 the member gets their confirmation again, with the new time.
+  def move
+    order = preorders.find(params[:id])
+    day = order.order_items.first&.pickup_day
+    requested = Time.zone.parse(params[:pickup_slot_at].to_s) if params[:pickup_slot_at].present?
+    slot = requested && day&.slot_times&.find { |t| t.to_i == requested.to_i }
+    back = pizza_kitchen_tonight_path(day: day&.id, anchor: "order-#{order.id}")
+    return redirect_to(back, alert: "Pick one of the night's pickup times.", status: :see_other) unless slot
+
+    name = PizzaKitchen.short_name(order.user)
+    time = PizzaKitchen.short_time(slot)
+    if order.pickup_slot_at.to_i == slot.to_i
+      return redirect_to(back, notice: "#{name} is already at #{time}.", status: :see_other)
+    end
+
+    order.update!(pickup_slot_at: slot)
+    emailed = params[:email] == "1"
+    ConfirmationMailer.with(order: order).order_email.deliver_later if emailed
+    logger.info "[pizza] moved order_id=#{order.id} to=#{slot.iso8601} emailed=#{emailed}"
+
+    pies = day.slot_counts.fetch(slot.to_i, 0)
+    over = pies - day.slot_capacity
+    message = "Moved #{name} to #{time}"
+    message += over.positive? ? " (#{pies} pies, #{over} over)" : ""
+    message += emailed ? ". We emailed them the new time." : "."
+    redirect_to back, notice: message, status: :see_other
+  end
+
   private
+
+  def preorders
+    Order.joins(:menu).where(menus: { menu_type: "preorder" })
+  end
 
   def preorder_days
     PickupDay.joins(:menu).where(menus: { menu_type: "preorder" })
