@@ -71,6 +71,74 @@ class PizzaPreorderGateTest < ActionDispatch::IntegrationTest
     assert_select "#react-menu[data-pizza-menu-id='#{@menu.id}']"
   end
 
+  def pizza_chef
+    User.create!(first_name: "Ezra", last_name: "Chef", email: "ezra.chef@example.com",
+                 password: "pizzapizza", phone: "410-555-0100", pizza_chef: true)
+  end
+
+  test "visible to a pizza chef, who can preview any pizza week" do
+    sign_in pizza_chef
+    get "/pizza.json"
+    assert_response :success
+    assert_equal "Pizza Mazone", JSON.parse(response.body)["menu"]["name"]
+
+    get "/menu"
+    assert_select "#react-menu[data-pizza-menu-id='#{@menu.id}']"
+
+    draft = Menu.create!(name: "Draft pizza", week_id: "26w53", menu_type: "preorder")
+    get "/menu", params: { pizza_menu_id: draft.id }
+    assert_select "#react-menu[data-pizza-menu-id='#{draft.id}']"
+    get "/pizza.json", params: { menu_id: draft.id }
+    assert_equal "Draft pizza", JSON.parse(response.body)["menu"]["name"]
+  end
+
+  test "a member can't preview another pizza week" do
+    Setting.preorders_public = true
+    draft = Menu.create!(name: "Draft pizza", week_id: "26w53", menu_type: "preorder")
+    sign_in users(:ljf)
+    get "/menu", params: { pizza_menu_id: draft.id }
+    assert_select "#react-menu[data-pizza-menu-id='#{@menu.id}']"
+  end
+
+  test "a pizza chef can order from a pizza week before it opens" do
+    @weekly.update!(emailed_at: nil) # not open yet
+    chef = pizza_chef
+    sign_in chef
+
+    get "/pizza.json"
+    menu = JSON.parse(response.body)["menu"]
+    assert_equal "opens_with_weekly_menu", menu["orderingStatus"]
+    assert menu["adminCanOrder"]
+
+    assert_difference "Order.count", 1 do
+      post "/orders.json", params: order_params.except(:email, :first_name, :last_name, :phone), as: :json
+    end
+    assert_response :success
+    assert_equal chef.id, Order.last.user_id
+  end
+
+  test "a pizza chef can't order after ordering closes" do
+    chef = pizza_chef
+    sign_in chef
+    travel_to @day.order_deadline_at + 1.minute do
+      get "/pizza.json"
+      refute JSON.parse(response.body)["menu"]["adminCanOrder"]
+
+      assert_no_difference "Order.count" do
+        post "/orders.json", params: order_params.except(:email, :first_name, :last_name, :phone), as: :json
+      end
+    end
+  end
+
+  test "a pizza chef can't order from a bread menu that isn't open" do
+    sign_in pizza_chef
+    closed = menus(:week1)
+    assert_no_difference "Order.count" do
+      post "/orders.json", params: order_params.merge(menu_id: closed.id), as: :json
+    end
+    assert_response :unprocessable_content
+  end
+
   test "the weekly menu email leaves it out until launch" do
     regular = Menu.create!(name: "Week of 12/7", week_id: "26w49")
     regular.pickup_days.create!(pickup_at: Time.zone.parse("2026-12-11 15:00"), order_deadline_at: Time.zone.parse("2026-12-09 22:00"))

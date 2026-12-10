@@ -167,7 +167,7 @@ export default function PizzaTab({ data, uid, onData }: Props) {
       {/* closed: Title's "Ordering is closed for this menu" box says it */}
       {status !== "open" && menu.adminCanOrder && (
         <S.Small $soft>
-          Admin preview: you can order even though it isn't open.
+          Staff preview: you can order even though it isn't open.
         </S.Small>
       )}
 

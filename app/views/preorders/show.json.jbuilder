@@ -16,8 +16,9 @@ if menu
     # "opens_with_weekly_menu" until the week's regular menu is emailed, then
     # "open" until the last pickup day's deadline, then "closed"
     json.ordering_status(if ordering_closed then "closed" elsif not_open_yet then "opens_with_weekly_menu" else "open" end)
-    # admins may order whatever the status, to test
-    json.admin_can_order current_admin_user.present?
+    # admins may order whatever the status, to test; a pizza chef may try a
+    # week before it opens (OrdersController#create)
+    json.admin_can_order current_admin_user.present? || (pizza_previewer? && not_open_yet && !ordering_closed)
   end
 
   json.pickup_days menu.pickup_days do |pickup_day|
