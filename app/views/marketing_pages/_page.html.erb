@@ -1,0 +1,14 @@
+<%# A marketing page: its sections, top to bottom (MarketingPage). The home
+    page's sections sit straight in <main>, the others in an <article>. %>
+<% if page.slug == "home" %>
+  <% if marketing_editor? %>
+    <div data-sections-root><%= marketing_sections(page) %></div>
+  <% else %>
+    <%= marketing_sections(page) %>
+  <% end %>
+<% else %>
+  <article class="page-<%= page.built_in? ? page.slug : "custom" %>" <%= marketing_editor? ? "data-sections-root" : "" %>>
+    <%= marketing_sections(page) %>
+  </article>
+<% end %>
+<%= render "marketing_pages/editor", page: page if marketing_editor? %>

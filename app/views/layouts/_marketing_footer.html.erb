@@ -4,9 +4,9 @@
       <a href="/" class="marketing-footer-logo"><img src="https://motzi.s3.us-east-1.amazonaws.com/public/marketing/0e6926_461ca570e24f4af18aff571baa07cea2_mv2.png" alt="Motzi Bread"></a>
       <nav class="marketing-footer-nav">
         <a href="/menu">Order</a>
-        <a href="/about">Our Process</a>
-        <a href="/subscribe">How It Works</a>
-        <a href="/contact">Contact Us</a>
+        <% marketing_nav_pages(:footer).each do |nav_page| %>
+          <a href="<%= nav_page.path %>"><%= nav_page.title %></a>
+        <% end %>
       </nav>
     </div>
     <address>2801 Guilford Ave Baltimore, MD 21218</address>

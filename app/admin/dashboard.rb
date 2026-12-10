@@ -52,7 +52,7 @@ ActiveAdmin.register_page "Dashboard" do
            pickup_days: quick_bar_pickup_days(bake_menus + [ pizza_menu ], today: today)
 
     # What needs a look right now. Each tile jumps to the panel behind it.
-    panel "This week", id: "this-week" do
+    panel "This week", id: "this-week", "data-whats-new": "this-week" do
       div class: "dash-tiles" do
         insights.tiles(special_requests: special_requests.size, low_credit: low_credit_users.size).each do |tile|
           attrs = { class: "glance-stat dash-tile tone-#{tile[:tone]}", id: "tile-#{tile[:key]}" }
@@ -93,16 +93,17 @@ ActiveAdmin.register_page "Dashboard" do
     # up here; with none it folds away under "Members".
     special_requests_panel.call if special_requests.any?
 
-    # What to bake comes first in the page (and on a phone); the narrow
-    # Menu / Orders / Sales column sits to its right on a desktop.
+    # What to bake comes first on a desktop, with the narrow Menu / Sales
+    # column to its right. Phones skip the bake lists (am-hide-phone): they
+    # are long tables for the kitchen screen, not for checking in on the go.
     columns do
       column span: 3 do
-        panel "What to bake", id: "what-to-bake" do
+        panel "What to bake", id: "what-to-bake", class: "am-hide-phone", "data-whats-new": "what-to-bake" do
           render "admin/menus/what_to_bake", { menus: bake_menus }
         end
         pizza_preps = pizza_menu ? PizzaKitchen.prep_for_days(pizza_menu.pickup_days) : []
         if pizza_preps.any?
-          panel "What to make: Pizza", id: "what-to-make-pizza", class: "what-to-make-pizza-panel" do
+          panel "What to make: Pizza", id: "what-to-make-pizza", class: "what-to-make-pizza-panel am-hide-phone" do
             render "admin/menus/what_to_make_pizza", { preps: pizza_preps }
           end
         end
@@ -115,41 +116,6 @@ ActiveAdmin.register_page "Dashboard" do
               a(holiday_menu.name, href: admin_menu_path(holiday_menu.id), class: "bigger")
               status_tag "Holiday", color: "orange", class: "holiday-tag"
             end
-          end
-        end
-
-        panel "Orders" do
-          def compute(name, subs)
-            total = subs.count
-            orders = Order.for_current_menu.where(user_id: subs.pluck(:id))
-            {
-              type: name,
-              ordered: orders.count,
-              not_ordered: total - orders.count,
-              total: total,
-              credits: orders.includes(order_items: :item).sum(&:credits)
-            }
-          end
-
-          subscribers = compute("Subscribers", User.receive_weekly_menu)
-          mp_orders = Order.for_current_menu.marketplace.includes(order_items: :item)
-          marketplace = {
-            type: "Marketplace",
-            ordered: mp_orders.count,
-            total: mp_orders.count,
-            credits: mp_orders.sum(&:credits)
-          }
-          rows = [ subscribers, marketplace ]
-          if holiday_menu
-            h_orders = Order.for_holiday_menu.includes(order_items: :item)
-            rows << { type: "Holiday", not_ordered: "—", ordered: h_orders.count, total: h_orders.count, credits: h_orders.sum(&:credits) }
-          end
-          table_for rows, class: "subscribers" do
-            column("") { |h| h[:type] }
-            column("Not yet") { |h| h[:not_ordered] }
-            column("Orders") { |h| h[:ordered] }
-            column("Credits") { |h| h[:credits] }
-            column("Total") { |h| strong(h[:total]) }
           end
         end
 
@@ -238,7 +204,7 @@ ActiveAdmin.register_page "Dashboard" do
         end
       end
 
-      panel "Website traffic", id: "traffic" do
+      panel "Website traffic", id: "traffic", "data-whats-new": "website-traffic" do
         para class: "dash-note" do
           text_node "Visits where the page actually loaded in a browser, so scanners and most bots are left out, "
           text_node "and so are staff and test accounts and the uptime check. A visitor is one browser; "

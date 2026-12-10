@@ -1,0 +1,14 @@
+<section class="hero" <%= sec %>>
+  <div class="hero-image">
+    <img src="https://motzi.s3.us-east-1.amazonaws.com/public/marketing/0e6926_2bd61b90080c4d7f895840a4ab150e5e_mv2.jpg"
+         alt="Illustration of the Motzi bakery interior by Kate Haberer">
+  </div>
+  <div class="hero-text">
+    <h1><%= copy(:home_title) %></h1>
+    <%= copy_lines_wrapper(:home_taglines, class: "me-hero-lines") do %>
+      <% MarketingCopy.lines(:home_taglines).each do |line| %>
+        <p class="hero-line"><%= line %></p>
+      <% end %>
+    <% end %>
+  </div>
+</section>

@@ -7,9 +7,10 @@
 #
 #   stocked_item     an item whose stock is counted (its admin page has the Stock panel)
 #   movable_order    a recent bread order that can move to another pickup day
+#   current_menu     the menu builder for this week's menu (Setting.menu_id)
 #   whats_new_page   the reader's own What's New page (the pizza kitchen's tab for a chef)
 class WhatsNewExamples
-  KINDS = %w[stocked_item movable_order whats_new_page].freeze
+  KINDS = %w[stocked_item movable_order current_menu whats_new_page].freeze
 
   def initialize(user)
     @user = user
@@ -21,6 +22,7 @@ class WhatsNewExamples
     case entry.example
     when "stocked_item" then (item = stocked_item) && "/admin/items/#{item.id}"
     when "movable_order" then (order = movable_order) && "/admin/orders/#{order.id}"
+    when "current_menu" then (menu = current_menu) && "/admin/menus/#{menu.id}"
     when "whats_new_page" then @user&.is_admin? ? "/admin/whats_new" : "/admin/pizza/whats_new"
     else raise ArgumentError, "unknown What's New example #{entry.example.inspect}"
     end
@@ -37,9 +39,14 @@ class WhatsNewExamples
   # The admin order page shows "Move to another pickup day" for an order on a
   # bread or holiday menu with more than one pickup day.
   def movable_order
-    menu = Menu.find_by(id: Setting.menu_id) if Setting.menu_id.present?
+    menu = current_menu
     return if menu.nil? || menu.preorder? || menu.pickup_days.size < 2
 
     menu.orders.joins(:order_items).distinct.reorder("orders.created_at DESC").first
+  end
+
+  # This week's menu (Menu.current raises when the setting points nowhere).
+  def current_menu
+    Menu.find_by(id: Setting.menu_id) if Setting.menu_id.present?
   end
 end

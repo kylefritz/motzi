@@ -372,7 +372,7 @@ export default function OrderForm({
         {capacity && slots.length > 0 && !allFull ? <SlotKey /> : null}
       </S.Section>
 
-      <S.Section aria-labelledby="pizza-step-2">
+      <S.Section aria-labelledby="pizza-step-2" data-whats-new="pizza-pies">
         <S.Title id="pizza-step-2" $muted={!chosen}>
           2 · Pick your pies
         </S.Title>

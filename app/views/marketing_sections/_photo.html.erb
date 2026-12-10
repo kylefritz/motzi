@@ -1,0 +1,20 @@
+<% blob = page.photo_for(section) %>
+<% side = section["side"] == "left" ? "left" : "right" %>
+<section class="ms-section ms-photo ms-photo--<%= side %>" <%= sec %>
+  <%= marketing_editor? ? tag.attributes(data: { image: section["image"], alt: section["alt"], side: side }) : "" %>>
+  <div class="ms-photo-columns">
+    <div class="ms-photo-words">
+      <% if section["heading"].present? || marketing_editor? %>
+        <h2 <%= field_attrs("heading", :line) %>><%= MarketingCopy.inline(section["heading"].to_s) %></h2>
+      <% end %>
+      <div class="ms-body" <%= field_attrs("body", :markdown) %>><%= MarketingCopy.paragraphs(section["body"]) %></div>
+    </div>
+    <% if blob || marketing_editor? %>
+      <figure>
+        <% if blob %>
+          <img src="<%= marketing_photo_path(blob) %>" alt="<%= section["alt"] %>" loading="lazy">
+        <% end %>
+      </figure>
+    <% end %>
+  </div>
+</section>

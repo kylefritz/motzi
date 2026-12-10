@@ -1,0 +1,22 @@
+<%# Admins only: what the on-page editor (entrypoints/marketing_editor.ts)
+    needs. The <template>s are the sections it can add, rendered by the same
+    partials the page uses, so a new section looks right before it's saved. %>
+<% samples = {
+     "text" => { "type" => "text", "heading" => "New heading", "body" => "Write something here." },
+     "photo" => { "type" => "photo", "heading" => "New heading", "body" => "Write something here.", "side" => "right" },
+     "button" => { "type" => "button", "label" => "Order now", "url" => "/menu" }
+   } %>
+<% samples.each do |type, section| %>
+  <template id="me-tpl-<%= type %>"><%= marketing_section(page, section.merge("id" => "new")) %></template>
+<% end %>
+<%= tag.div id: "marketing-editor", hidden: true, data: {
+      slug: page.slug,
+      title: page.title,
+      save_url: marketing_page_path(page.slug),
+      photo_url: photos_marketing_page_path(page.slug),
+      admin_url: admin_marketing_site_path,
+      hidden_page: page.hidden?
+    } %>
+<% content_for :head do %>
+  <%= vite_typescript_tag "marketing_editor" %>
+<% end %>

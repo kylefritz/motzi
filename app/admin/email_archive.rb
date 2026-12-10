@@ -20,7 +20,7 @@ ActiveAdmin.register_page "Email Archive" do
     para "Emails sent before #{EmailArchive.cutoff.strftime('%B %Y')} live here (#{years.join(', ').presence || 'nothing archived yet'}). " \
          "Newer ones are under Advanced → Emails."
 
-    form action: admin_email_archive_path, method: :get, class: "email-archive-search" do
+    form action: admin_email_archive_path, method: :get, class: "email-archive-search", "data-whats-new": "email-archive" do
       label "To contains "
       input type: "text", name: "to", value: params[:to]
       label " Subject contains "

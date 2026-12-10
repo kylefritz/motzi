@@ -26,7 +26,7 @@
 <% @preps.each do |prep| %>
   <% day = prep.day %>
   <% back = pizza_kitchen_prep_path(week: day.menu_id, anchor: "night-#{day.id}") %>
-  <section class="pk-card pk-prep" id="night-<%= day.id %>" data-day="<%= day.id %>">
+  <section class="pk-card pk-prep" id="night-<%= day.id %>" data-day="<%= day.id %>" data-whats-new="pizza-prep">
     <div class="pk-prep-head">
       <div class="pk-stack">
         <h2 class="pk-prep-date"><%= day.pickup_at.strftime("%a %-m/%-d") %></h2>

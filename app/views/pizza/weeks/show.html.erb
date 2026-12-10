@@ -1,7 +1,7 @@
 <% content_for :tab, "week" %>
 <% content_for :title, PizzaKitchen.week_label(@menu) %>
 
-<div class="pk-card">
+<div class="pk-card" data-whats-new="pizza-week-status">
   <div class="pk-row-baseline">
     <h1 class="pk-display"><%= PizzaKitchen.week_label(@menu) %></h1>
     <span class="pk-stamp pk-stamp-<%= @status %>"><%= @status.to_s.titleize %></span>
@@ -103,7 +103,7 @@
   <%= link_to "+ Add a day", new_pizza_kitchen_week_day_path(@menu), class: "pk-btn pk-btn-link" %>
 </section>
 
-<section class="pk-card" id="pizzas">
+<section class="pk-card" id="pizzas" data-whats-new="pizza-photos">
   <h2 class="pk-title">Pizzas</h2>
   <% if @menu_items.empty? %>
     <p class="pk-soft">No pizzas yet.</p>

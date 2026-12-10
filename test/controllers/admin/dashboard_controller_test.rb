@@ -10,13 +10,18 @@ class Admin::DashboardControllerTest < ActionDispatch::IntegrationTest
     sign_in users(:kyle)
   end
 
+  test "the bake lists are marked to hide on a phone" do
+    get "/admin/dashboard"
+    assert_select ".panel#what-to-bake.am-hide-phone"
+  end
+
   test "get index" do
     get "/admin/dashboard"
     assert_response :success
 
     assert_equal 3, menus(:week1).orders.count
 
-    assert_el_count 2, ".subscribers tbody tr", "users (subscribers & marketplace)"
+    assert_el_count 0, ".subscribers", "the Orders (subscribers / not yet) panel is gone"
     assert_el_count 2, ".sales tbody tr", "marketplace sales, credit sales"
 
     assert_el_count 1, "#what-to-bake-Thu"
@@ -135,37 +140,12 @@ class Admin::DashboardControllerTest < ActionDispatch::IntegrationTest
     assert_el_count 1, "#what-to-bake-Thu .breads", "single table, no holiday"
   end
 
-  test "dashboard orders and sales with holiday menu" do
+  test "dashboard sales with holiday menu" do
     menus(:week_26w15).make_current!
     menus(:passover_2026).make_current!
 
     get "/admin/dashboard"
     assert_response :success
-
-    # Orders table: Subscribers, Marketplace, Holiday
-    # Fixtures: 4 subscribers (kyle, adrian, ljf, jess)
-    #   kyle has order for week_26w15 → ordered=1, not_ordered=3
-    #   0 marketplace orders (none have stripe_charge_amount)
-    #   2 holiday orders: kyle_passover, ljf_passover
-    rows = document_root_element.css(".subscribers tbody tr")
-    assert_equal 3, rows.size, "subscribers + marketplace + holiday"
-
-    # Columns: type(0), not_ordered(1), orders(2), credits(3), total(4)
-    subscriber_cells = rows[0].css("td").map(&:text).map(&:strip)
-    assert_equal "Subscribers", subscriber_cells[0]
-    assert_equal "3", subscriber_cells[1], "not_ordered: adrian, ljf, jess"
-    assert_equal "1", subscriber_cells[2], "ordered: kyle"
-    assert_equal "2", subscriber_cells[3], "credits: kyle has classic(1) + rye(1) = 2"
-
-    marketplace_cells = rows[1].css("td").map(&:text).map(&:strip)
-    assert_equal "Marketplace", marketplace_cells[0]
-    assert_equal "0", marketplace_cells[2], "no marketplace orders"
-    assert_equal "0", marketplace_cells[3], "no marketplace credits"
-
-    holiday_cells = rows[2].css("td").map(&:text).map(&:strip)
-    assert_equal "Holiday", holiday_cells[0]
-    assert_equal "2", holiday_cells[2], "ordered: kyle + ljf"
-    assert_equal "3", holiday_cells[3], "credits: kyle almond_cake(1) + ljf matzo_toffee(1) + almond_cake(1) = 3"
 
     # Sales: two tables — regular (marketplace + credit sales) and holiday (marketplace only)
     sales_tables = document_root_element.css(".sales")

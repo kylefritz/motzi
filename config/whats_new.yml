@@ -18,6 +18,48 @@
 
 entries:
   - date: 2026-12-10
+    title: Edit the marketing pages on the page
+    body: >-
+      On the marketing site, press Edit page (bottom left) and type right where the words are. Add,
+      move and remove sections, with photos and buttons. Marketing Site in admin adds new pages,
+      hides them, and has a History list where Put back undoes a save.
+    audience: admins
+    href: /admin/marketing_site
+    highlight: marketing-pages
+    prs: [ 545 ]
+    landed_by: [ kylefritz ]
+    screenshots:
+      - file: edit-page.webp
+        alt: "The home page in Edit page mode on a phone: the banner being typed in, with Bold, Link, Cancel and Save at the top"
+
+  - date: 2026-12-10
+    title: Ask Kyle to change something
+    body: >-
+      The Ask Kyle button is on every page you work in. Tap the things you mean or circle a spot,
+      write what should change, and Send. Kyle's answer shows up under your request on that page,
+      with a link to the change.
+    audience: chefs
+    href: /admin/pizza
+    highlight: ask-kyle
+    prs: [ 545 ]
+    landed_by: [ kylefritz ]
+    screenshots:
+      - file: ask-kyle.webp
+        alt: "The Ask Kyle panel on a phone: a numbered pin on a title, a circled paragraph, and a note saying what to change"
+
+  - date: 2026-12-10
+    title: A shorter dashboard on your phone
+    body: >-
+      The Orders table (Subscribers, Not yet, Orders) is gone from the dashboard; the This week tiles
+      already show orders so far and the pace. On a phone, What to bake and What to make: Pizza are
+      hidden too, so the dashboard is just the quick checks. On a computer they're where they were.
+    audience: admins
+    href: /admin/dashboard
+    highlight: this-week
+    prs: [ 560 ]
+    landed_by: [ kylefritz ]
+
+  - date: 2026-12-10
     title: What's New
     body: >-
       This page lists what shipped, newest first. Show me takes you straight to the new thing and
@@ -30,20 +72,74 @@ entries:
     landed_by: [ kylefritz ]
 
   - date: 2026-12-10
+    title: Empty the cart to cancel an order
+    body: >-
+      A member who takes every item out of an order they've placed now sees Cancel Order instead of
+      Update Order. After they confirm, the order is gone and its credits go back to them. Orders
+      paid by card, or with a day whose ordering has closed, still need an email to us.
+    audience: admins
+    href: /menu
+    highlight: cart-remove
+    prs: [ 557 ]
+    landed_by: [ kylefritz ]
+
+  - date: 2026-12-10
+    title: Closed days are crossed out on each item, and the menu is wider on big phones
+    body: >-
+      Once ordering for a day has closed, an item's button for that day shows the day crossed out
+      instead of saying Closed, like the Pickup filter above it. On wider screens, like an unfolded
+      phone, the menu now uses more of the width instead of a narrow strip down the middle.
+    audience: members
+    href: /menu
+    highlight: closed-day-button
+    prs: [ 555 ]
+    landed_by: [ kylefritz ]
+    screenshots:
+      - file: closed-days.webp
+        alt: "The menu on a phone: Thurs crossed out in the Pickup filter and on each item's buttons, Fri and Sat open"
+
+  - date: 2026-12-10
+    title: Edit the pay what you can note at checkout
+    body: >-
+      The note about paying what you can now reads "We trust your assessment of what you can pay
+      based on your individual situation, including not paying at all." Change it in Admin,
+      Marketing Site, Checkout (on /menu). Empty the box to put the original back.
+    audience: admins
+    href: /admin/marketing_site
+    highlight: marketing-checkout
+    prs: [ 551 ]
+    landed_by: [ kylefritz ]
+    screenshots:
+      - file: checkout-note.webp
+        alt: "Admin, Marketing Site on a phone: the Checkout (on /menu) section with the pay what you can note"
+
+  - date: 2026-12-10
+    title: Pizza tab says Ordering more than two pies
+    body: >-
+      The note under the pies on the Pizza tab now reads "Ordering more than two pies? Place a
+      second order for another time."
+    audience: chefs
+    href: /menu#pizza
+    highlight: pizza-pies
+    prs: [ 550 ]
+    landed_by: [ kylefritz ]
+
+  - date: 2026-12-10
     title: Count an item's stock, shop sales included
     body: >-
       An item's page has a Stock panel: set how many you have, record sales in the shop as they
       happen, and online orders on every menu count against the same number. Recount after a
-      restock. The menu builder shows what's on hand, and the menu never offers more than that.
+      restock. The panel shows the math like a receipt, from the count to what's on hand. The menu
+      builder shows what's on hand, and the menu never offers more than that.
     audience: admins
     href: /admin/items
     example: stocked_item
     highlight: item-stock
-    prs: [ 549 ]
+    prs: [ 549, 553 ]
     landed_by: [ kylefritz ]
     screenshots:
       - file: stock-panel.webp
-        alt: "The Stock panel on an item's page: counted 6, sold 2 in the shop, 4 on hand, with Record and Save count"
+        alt: "The Stock panel on an item's page: 4 on hand, the math from counted 6 minus 2 sold in the shop, and cards for Sold some in the shop and Counted the shelf"
 
   - date: 2026-12-10
     title: Holiday menus show the date on each pickup day
@@ -142,6 +238,227 @@ entries:
     highlight: pizza-move-order
     prs: [ 538 ]
     landed_by: [ kylefritz ]
+
+  - date: 2026-12-10
+    title: A faster menu builder
+    body: >-
+      Add an item from the bar at the top of the menu: type part of its name and press Enter, or
+      pick Create to make a new bread right there. Each item is one row you open to edit, and
+      changes save on their own. A limit can be per day or one limit for the whole week.
+    audience: admins
+    href: /admin/menus
+    example: current_menu
+    highlight: menu-builder-add
+    prs: [ 533, 537, 527 ]
+    landed_by: [ kylefritz ]
+    screenshots:
+      - file: builder-phone.webp
+        alt: "The menu builder on a phone: the Add an item bar, day filters, and one row per item with its days, audience and orders"
+
+  - date: 2026-12-10
+    title: Filter the menu to one pickup day
+    body: >-
+      When a menu's items span more than one pickup day, a Pickup row sits above them: All days,
+      Thurs, Fri, Sat. Pick a day to see only what's available then, with just that day's button
+      on each item.
+    audience: members
+    href: /menu
+    highlight: pickup-day-filter
+    prs: [ 536 ]
+    landed_by: [ kylefritz ]
+    screenshots:
+      - file: day-filter.webp
+        alt: "The menu filtered to Saturday: each item shows only its SAT button"
+
+  - date: 2026-12-10
+    title: The admin works on a phone
+    body: >-
+      Every admin page fits a phone, with a Menu button that opens the tabs. The dashboard starts
+      with a quick bar: find a member as you type, today's (or the next) pickup list, this week's
+      menu and Add credits. A member's page puts what you need first, and the pickup list lets you
+      tick people off as they pick up. On a computer the buttons stay small.
+    audience: admins
+    href: /admin/dashboard
+    highlight: admin-quick-bar
+    prs: [ 530, 532, 534, 535 ]
+    landed_by: [ kylefritz ]
+
+  - date: 2026-12-10
+    title: Pizza kitchen tabs, one week picker, and the chef's payout
+    body: >-
+      The pizza kitchen at /admin/pizza has four tabs: Menu, Prep, Orders and Accounting. One week
+      picker under the tabs keeps the same week as you switch. Accounting shows a week's pizzas and
+      toppings sold, paid by card and with credits, Motzi's cut and the payout to the chef.
+    audience: chefs
+    href: /admin/pizza
+    highlight: pizza-kitchen-tabs
+    prs: [ 529, 531 ]
+    landed_by: [ kylefritz ]
+    screenshots:
+      - file: prep-week-picker.webp
+        alt: "The pizza kitchen's Prep tab on a phone: the tabs, the week picker, and one night's pies and toppings with their switches"
+
+  - date: 2026-12-10
+    title: Pick a member by typing
+    body: >-
+      Adding credits or an order no longer means scrolling a list of every member. Type part of a
+      name or email and pick from the top matches, each with their credit balance and last order.
+    audience: admins
+    href: /admin/credit_items/new
+    highlight: member-picker
+    prs: [ 524 ]
+    landed_by: [ kylefritz ]
+
+  - date: 2026-12-10
+    title: Pizza chefs can find their kitchen and try the Pizza tab
+    body: >-
+      A pizza chef sees a Pizza kitchen link at the bottom of the menu and in the marketing site's
+      top bar, and opening /admin goes to the kitchen. Before pizza opens to everyone, chefs can see the
+      Pizza tab and order from it, to try it the way customers will.
+    audience: chefs
+    href: /menu
+    highlight: pizza-kitchen-link
+    prs: [ 521, 525 ]
+    landed_by: [ kylefritz ]
+
+  - date: 2026-12-10
+    title: What to bake, one list per day in menu order
+    body: >-
+      The dashboard's What to bake has one card per pickup day, with the weekly and holiday menus
+      added together and the items in the menu's own order. Pizza nights get their own section,
+      with an Open in kitchen link.
+    audience: admins
+    href: /admin/dashboard
+    highlight: what-to-bake
+    prs: [ 495, 522, 506 ]
+    landed_by: [ kylefritz ]
+    screenshots:
+      - file: bake-list.webp
+        alt: "What to bake on a phone: a card for each pickup day with items and quantities and a total"
+
+  - date: 2026-12-10
+    title: Website traffic on the dashboard
+    body: >-
+      The dashboard has a Website traffic panel: visits right now, today, the last 7 and 30 days,
+      the share of visits that ordered, a daily chart, and where visits came from, which pages, and
+      which devices. Staff, test accounts and bots are left out.
+    audience: admins
+    href: /admin/dashboard
+    highlight: website-traffic
+    prs: [ 517 ]
+    landed_by: [ kylefritz ]
+    screenshots:
+      - file: traffic-panel.webp
+        alt: "The Website traffic panel: tiles for right now, today, 7 and 30 days, a 30-day chart, and top sources, pages and devices"
+
+  - date: 2026-12-10
+    title: Pick a menu's week on a calendar
+    body: >-
+      Choosing a menu's week shows a month calendar: tap a whole Sunday to Saturday week. Weeks
+      already taken are crossed out with the reason, and this week is marked.
+    audience: admins
+    href: /admin/menus/new
+    highlight: week-picker
+    prs: [ 516, 526 ]
+    landed_by: [ kylefritz ]
+
+  - date: 2026-12-10
+    title: Pizza photos
+    body: >-
+      Add a photo when you add or edit a pizza; on a phone you can take one with the camera. The
+      Menu tab shows each pizza's photo, the Pizza tab shows it to customers, and the pizza-only
+      email shows each pie's photo.
+    audience: chefs
+    href: /admin/pizza
+    highlight: pizza-photos
+    prs: [ 513 ]
+    landed_by: [ kylefritz ]
+
+  - date: 2026-12-10
+    title: Shorter menu tabs
+    body: >-
+      The tabs on the menu now read Weekly, Holiday with its pickup dates underneath, and Pizza. The
+      full menu name is the heading inside each tab.
+    audience: members
+    href: /menu
+    highlight: menu-tabs
+    prs: [ 511, 528 ]
+    landed_by: [ kylefritz ]
+
+  - date: 2026-12-10
+    title: Prep, the pizza night list with the 86 switches
+    body: >-
+      The kitchen's Prep tab has a card for each night: pies booked against room (the dough balls to
+      make), pies by pizza, and how many pies need each topping, with the on/off and 86 switches
+      beside them. Print drops the switches.
+    audience: chefs
+    href: /admin/pizza/prep
+    highlight: pizza-prep
+    prs: [ 506 ]
+    landed_by: [ kylefritz ]
+
+  - date: 2026-12-10
+    title: Email the pizza menu in a week with no bread menu
+    body: >-
+      In a week with no bread menu, the pizza week's card has Email pizza menu to subscribers. It
+      sends a pizza-only email and opens ordering. In a week with a bread menu, pizza goes out in
+      that email as before.
+    audience: admins
+    href: /admin/pizza
+    highlight: pizza-week-status
+    prs: [ 501 ]
+    landed_by: [ kylefritz ]
+
+  - date: 2026-12-10
+    title: Members can change their pizza orders
+    body: >-
+      A pizza order can be changed until that night's deadline: pies, toppings, time, night and the
+      note. An order paid with credits can be cancelled and the credits come back. A card order can
+      be changed as long as the total doesn't go up.
+    audience: chefs
+    href: /menu#pizza
+    highlight: pizza-booked
+    prs: [ 501 ]
+    landed_by: [ kylefritz ]
+
+  - date: 2026-12-09
+    title: Pizza on the menu
+    body: >-
+      The menu has a Pizza tab: pick a pickup time first, then pies and toppings, then pay with
+      credits or card. The pizza kitchen is where the chef sets up the week, runs the night and
+      prints box labels. It stays hidden from customers until pizza launches.
+    audience: chefs
+    href: /menu#pizza
+    highlight: menu-pizza-tab
+    prs: [ 474, 491 ]
+    landed_by: [ kylefritz ]
+
+  - date: 2026-12-09
+    title: Emails over a year old are in the archive
+    body: >-
+      Emails sent more than 12 months ago moved to an archive. Member and menu pages show them in an
+      Archived emails panel, and Advanced, Email archive searches them by address, subject, member,
+      menu or year.
+    audience: admins
+    href: /admin/email_archive
+    highlight: email-archive
+    prs: [ 493 ]
+    landed_by: [ kylefritz ]
+
+  - date: 2026-12-09
+    title: The marketing site links out again
+    body: >-
+      Links from the old site are back: The Wine Source and Chesapeake Farm to Table on Home, the
+      photo credits in the footer, and the articles linked from Our Process. Each opens in a new
+      tab.
+    audience: members
+    href: /
+    highlight: where-to-buy
+    prs: [ 488 ]
+    landed_by: [ kylefritz ]
+    screenshots:
+      - file: partner-links.webp
+        alt: "Home: Purchase our loaves at The Wine Source (Hampden) and Chesapeake Farm to Table, as links"
 
 # GitHub login => the name the page credits for landing a PR.
 landers:

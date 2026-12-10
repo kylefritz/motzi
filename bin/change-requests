@@ -1,0 +1,90 @@
+#!/usr/bin/env bash
+# Requests for Kyle (#544): what admins and pizza chefs sent with the "Ask
+# Kyle" button, for a coding agent to pick up, act on and answer. Adapted
+# from the feedback skill's scripts/comments.py; the notes live in Motzi's
+# own database (ChangeRequest), so this goes through rake.
+#
+#   bin/change-requests                      # open requests, one line each
+#   bin/change-requests --all                # every request
+#   bin/change-requests show ID              # one in full; picture -> tmp/change_requests/ID.jpg
+#   bin/change-requests reply ID "what changed" --pr 545        # or --issue 544, or a full GitHub link
+#   bin/change-requests reply ID "why not" wontfix               # status: done (default), wontfix or open
+#   bin/change-requests --local ...          # the local dev database instead of production
+#
+# Production runs inside the live container (`railway ssh --service web`).
+# Handling a request: read it, LOOK at the picture (pen marks exist only
+# there; it's the marks on white, so open the request's link at its viewport
+# size to see what's under them, e.g. bin/screenshot --device W,H <link>),
+# make the change in a PR, and reply once it's live: the person will go look.
+# A request can't be closed as done without --pr or --issue: the person who
+# asked sees that link under the reply. `open` as the status asks a question
+# back and leaves it open; wontfix needs no link.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+LOCAL=0
+KIND=""
+REF=""
+ARGS=()
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --local) LOCAL=1 ;;
+    --pr | --issue)
+      KIND="${1#--}"
+      REF="${2:?$1 needs a number or a GitHub link}"
+      shift
+      ;;
+    --pr=* | --issue=*)
+      KIND="${1%%=*}"
+      KIND="${KIND#--}"
+      REF="${1#*=}"
+      ;;
+    *) ARGS+=("$1") ;;
+  esac
+  shift
+done
+set -- "${ARGS[@]+"${ARGS[@]}"}"
+
+rake() {
+  if [[ "$LOCAL" == 1 ]]; then
+    bin/rails "$@"
+  else
+    railway ssh --service web -- bin/rails "$@"
+  fi
+}
+
+case "${1:-list}" in
+  list) rake change_requests:list ;;
+  --all) rake change_requests:list ALL=1 ;;
+  show)
+    id="${2:?usage: bin/change-requests show ID}"
+    json=$(rake "change_requests:show[$id]" | sed -n '/^{/,$p')
+    jq 'del(.picture)' <<<"$json"
+    picture=$(jq -r '.picture // empty' <<<"$json")
+    if [[ -n "$picture" ]]; then
+      mkdir -p tmp/change_requests
+      out="tmp/change_requests/$id.jpg"
+      if [[ "$picture" == http* ]]; then curl -fsSL "$picture" -o "$out"; else cp "$picture" "$out"; fi
+      echo "Picture: $out (the marks on white; look at it before acting)"
+    else
+      echo "No picture: nothing was pinned or drawn."
+    fi
+    ;;
+  reply)
+    id="${2:?usage: bin/change-requests reply ID \"text\" [done|wontfix|open] --pr N|--issue N}"
+    text="${3:?the reply text is missing}"
+    status="${4:-done}"
+    if [[ "$status" == done && -z "$REF" ]]; then
+      echo "A request can't be closed as done without the PR or issue that resolved it: add --pr N or --issue N." >&2
+      exit 1
+    fi
+    encode() { printf '%s' "$1" | base64 | tr -d '\n' | tr '+/' '-_'; }
+    # a bare number goes as it is; a link is encoded (rake splits arguments on commas)
+    if [[ -n "$REF" && ! "$REF" =~ ^#?[0-9]+$ ]]; then REF=$(encode "$REF"); fi
+    rake "change_requests:reply[$id,$status,$(encode "$text"),$KIND,${REF#\#}]"
+    ;;
+  *)
+    sed -n '2,13p' "$0" >&2
+    exit 1
+    ;;
+esac

@@ -29,9 +29,13 @@
     <main class="marketing-main">
       <% if notice %><p class="flash flash-notice"><%= notice %></p><% end %>
       <% if alert %><p class="flash flash-alert"><%= alert %></p><% end %>
+      <% if @page&.hidden? %>
+        <p class="ms-hidden-note">This page is hidden: visitors get “page not found”. Only admins see it. <%= link_to "Show it again", admin_marketing_site_path(anchor: "ms-pages") %></p>
+      <% end %>
       <%= yield %>
     </main>
     <%= render "layouts/marketing_footer" %>
     <%= render "layouts/marketing_preview_pill" if previewing_marketing? %>
+    <%= render "shared/ask_kyle" %>
   </body>
 </html>

@@ -127,6 +127,9 @@ class OrdersController < ApplicationController
     # A pizza order holds a pickup time and toppings, and may be cancelled
     return update_preorder(order) if order.menu.preorder?
 
+    # emptying the cart cancels the order, and its credits come back
+    return cancel_order(order) if params.key?(:cart) && params[:cart].blank?
+
     cart_items = order_item_attrs_for_cart(
       order.menu, params[:cart],
       existing: order.order_items.group(:item_id, :pickup_day_id).sum(:quantity)
@@ -224,6 +227,36 @@ class OrdersController < ApplicationController
 
     @cancelled_order_id = order.id
     render "preorders/show", formats: [ :json ]
+  end
+
+  # A member empties their cart and hits "Cancel order": the order goes away
+  # and the credits it used come back (the balance is counted from orders).
+  # A card order needs a refund, so it stays an email to us, and a day whose
+  # ordering has closed is already being baked. Admins may cancel anything.
+  def cancel_order(order)
+    if current_admin_user.blank?
+      if order.stripe_charge_amount.present?
+        raise OrderError.new("To cancel a card order, email us at #{Setting.shop.email_reply_to}.")
+      end
+
+      closed_day = order.order_items.includes(:pickup_day).filter_map(&:pickup_day).uniq
+                        .find { |day| Time.zone.now > day.order_deadline_at }
+      if closed_day
+        raise OrderError.new("Ordering for #{closed_day.long_name} has closed, so this order can't be cancelled. " \
+                             "Email us at #{Setting.shop.email_reply_to}.")
+      end
+    end
+
+    Order.transaction do
+      order.lock!
+      order.destroy!
+    end
+    ahoy.track "order_cancelled"
+    logger.info "[orders] cancelled order order_id=#{order.id} user_id=#{order.user_id} menu_id=#{order.menu_id}"
+
+    render_current_order(nil, (order.user if order.user == current_user))
+  rescue OrderError => e
+    render_validation_failed(e.message)
   end
 
   # Serializes order changes per member and menu. Advisory locks are

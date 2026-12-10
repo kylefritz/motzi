@@ -1,0 +1,11 @@
+# "Ask Kyle to change something" (#544)
+bigger_search:
+  user: russell
+  page: /admin/users
+  link: http://www.example.com/admin/users#y=0
+  body: The search box is hard to find on my phone
+  view: "0,0"
+  viewport: 390x844
+  pins: [ { n: 1, x: 120.0, y: 80.0, id: "#q_search", label: "Search" } ]
+  strokes: 0
+  status: open
