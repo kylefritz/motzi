@@ -567,7 +567,7 @@ test("an admin can order before it opens", async () => {
     adminCanOrder: true,
   });
   await renderTab();
-  expect(screen.getByText(/Admin preview/)).toBeTruthy();
+  expect(screen.getByText(/Staff preview/)).toBeTruthy();
   expect(screen.getByText("1 · Pick your pickup time")).toBeTruthy();
   // the "Orders open when…" line is for people who can't order yet
   expect(screen.queryByTestId("pizza-status")).toBeNull();
@@ -581,7 +581,7 @@ test("an admin can order before it opens", async () => {
     "Orders open when this week's menu goes out."
   );
   expect(screen.queryByText("1 · Pick your pickup time")).toBeNull();
-  expect(screen.queryByText(/Admin preview/)).toBeNull();
+  expect(screen.queryByText(/Staff preview/)).toBeNull();
 });
 
 test("closed: Title's closed box in the band says it, once", async () => {

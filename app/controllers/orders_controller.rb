@@ -36,7 +36,9 @@ class OrdersController < ApplicationController
     # pre-orders take orders from admins only until launch (Setting.preorders_public)
     open_menu_ids << Menu.current_preorder&.id if Setting.preorders_public?
     open_menu_ids.compact!
-    unless current_admin_user.present? || target_menu.id.in?(open_menu_ids)
+    # a pizza chef may try any pizza week before it opens; closed is closed
+    staff_preview = target_menu.preorder? && pizza_previewer?
+    unless current_admin_user.present? || staff_preview || target_menu.id.in?(open_menu_ids)
       return render_validation_failed("this menu is not available for ordering")
     end
 
@@ -44,7 +46,7 @@ class OrdersController < ApplicationController
 
     if current_admin_user.blank?
       return render_ordering_closed if @menu.ordering_closed?
-      return render_not_open_yet if @menu.not_open_yet?
+      return render_not_open_yet if @menu.not_open_yet? && !staff_preview
     end
 
     # validated up front so a bad cart never creates an order

@@ -44,11 +44,19 @@ class ApplicationController < ActionController::Base
     redirect_to "/", alert: "That page is for the pizza kitchen"
   end
 
-  # Pizza pre-orders (#449) are admin-only until Setting.preorders_public.
-  def preorders_visible?
-    Setting.preorders_public? || current_admin_user.present?
+  # Admins and pizza chefs: they see the Pizza tab before launch, can preview
+  # any pizza week, and can order from one before its menu goes out. Only
+  # admins get the other overrides (closed days, card cancels).
+  def pizza_previewer?
+    current_user&.pizza_kitchen_access? || false
   end
-  helper_method :preorders_visible?, :current_admin_user
+
+  # Pizza pre-orders (#449) are hidden until Setting.preorders_public, except
+  # to pizza previewers.
+  def preorders_visible?
+    Setting.preorders_public? || pizza_previewer?
+  end
+  helper_method :preorders_visible?, :current_admin_user, :pizza_previewer?
 
   def push_gon
     gon.push({

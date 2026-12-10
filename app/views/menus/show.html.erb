@@ -1,11 +1,11 @@
 <%-
   # The week's pizza menu gets a Pizza tab on /menu (#489), loaded from
   # /pizza.json. Hidden until launch (Setting.preorders_public) except to
-  # admins, who may preview any pre-order menu (/pizza?menu_id= redirects here
-  # with pizza_menu_id).
+  # admins and pizza chefs, who may preview any pre-order menu (/pizza?menu_id=
+  # redirects here with pizza_menu_id).
   pizza_menu =
     if params[:id].blank? && preorders_visible?
-      (current_admin_user.present? && params[:pizza_menu_id].present? && Menu.preorder.find_by(id: params[:pizza_menu_id])) ||
+      (pizza_previewer? && params[:pizza_menu_id].present? && Menu.preorder.find_by(id: params[:pizza_menu_id])) ||
         Menu.current_preorder
     end
 -%>

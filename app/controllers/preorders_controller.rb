@@ -12,8 +12,8 @@ class PreordersController < ApplicationController
     raise ActionController::RoutingError, "Not Found" unless preorders_visible?
 
     @menu =
-      if params[:menu_id].present? && current_admin_user.present?
-        Menu.preorder.find(params[:menu_id]) # admin preview of any pre-order menu
+      if params[:menu_id].present? && pizza_previewer?
+        Menu.preorder.find(params[:menu_id]) # staff preview of any pre-order menu
       else
         Menu.current_preorder
       end
