@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <title><%= content_for?(:title) ? "#{yield(:title)} · " : "" %><%= kitchen_title %> kitchen</title>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <%= tag.link(rel: "icon", href: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🍕%3C/text%3E%3C/svg%3E") %>
+  <%= csrf_meta_tags %>
+  <%= stylesheet_link_tag "pizza_kitchen", media: "all" %>
+</head>
+<body class="pk">
+  <header class="pk-header">
+    <div class="pk-header-top">
+      <span class="pk-brand"><%= kitchen_title %></span>
+      <span class="pk-who"><%= current_user.first_name.presence || current_user.email %> · <a href="/signout">Sign out</a></span>
+    </div>
+    <nav class="pk-tabs" aria-label="Pizza kitchen">
+      <% tab = content_for(:tab) %>
+      <%= link_to "This week", pizza_kitchen_path, class: "pk-tab", aria: { current: (tab == "week" ? "page" : nil) } %>
+      <%= link_to "Tonight", pizza_kitchen_tonight_path, class: "pk-tab", aria: { current: (tab == "tonight" ? "page" : nil) } %>
+      <%= link_to "Past weeks", pizza_kitchen_past_weeks_path, class: "pk-tab", aria: { current: (tab == "past" ? "page" : nil) } %>
+    </nav>
+  </header>
+
+  <main class="pk-main">
+    <% if notice %><p class="pk-flash" role="status"><%= notice %></p><% end %>
+    <% if alert %><p class="pk-flash pk-flash-alert" role="alert"><%= alert %></p><% end %>
+    <%= yield %>
+  </main>
+
+  <script>
+    // Topping forms: the "How many" number shows (and is required) only with
+    // a Per night or Per week limit.
+    document.querySelectorAll("[data-limit-period]").forEach(function (select) {
+      var count = document.getElementById(select.dataset.limitPeriod);
+      if (!count) return;
+      var input = count.querySelector("input");
+      function sync() {
+        var limited = select.value !== "";
+        count.hidden = !limited;
+        input.required = limited;
+        input.disabled = !limited;
+      }
+      select.addEventListener("change", sync);
+      sync();
+    });
+  </script>
+</body>
+</html>

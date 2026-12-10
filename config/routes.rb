@@ -73,6 +73,26 @@ Rails.application.routes.draw do
     end
   end
 
+  # Ezra's pizza kitchen (#489): This week, Tonight, labels and past weeks, for
+  # pizza chefs and admins (Pizza::BaseController checks).
+  get "/pizza/admin", to: "pizza/weeks#index", as: :pizza_kitchen
+  scope "/pizza/admin", module: :pizza, as: :pizza_kitchen do
+    resources :weeks, only: [ :show, :new, :create ] do
+      post :copy_last_week, on: :member
+      resources :days, only: [ :new, :create, :edit, :update, :destroy ]
+      resources :pizzas, only: [ :new, :create, :edit, :update, :destroy ] do
+        post :toggle, on: :member
+      end
+      resources :toppings, only: [ :new, :create, :edit, :update, :destroy ] do
+        post :toggle, on: :member
+      end
+    end
+    get "tonight", to: "tonight#show", as: :tonight
+    post "orders/:id/picked_up", to: "tonight#picked_up", as: :picked_up
+    get "labels", to: "labels#show", as: :labels
+    get "past", to: "past_weeks#index", as: :past_weeks
+  end
+
   # browser error ingest — accepts a session, posts errors to error_events
   resources :error_events, only: [ :create ]
 

@@ -1,0 +1,39 @@
+<%# A pizza night. locals: form (PizzaKitchen::DayForm), url, method %>
+<%= render "pizza/shared/errors", record: form %>
+<%= form_with model: form, scope: :day, url: url, method: method, class: "pk-form" do |f| %>
+  <label class="pk-field">
+    Date
+    <%= f.date_field :date, required: true, class: "pk-input" %>
+  </label>
+  <div class="pk-field-row">
+    <label class="pk-field">
+      Pickup starts
+      <%= f.time_field :start_time, required: true, step: 300, class: "pk-input" %>
+    </label>
+    <label class="pk-field">
+      Pickup ends
+      <%= f.time_field :end_time, required: true, step: 300, class: "pk-input" %>
+    </label>
+  </div>
+  <div class="pk-field-row">
+    <label class="pk-field">
+      Online orders close
+      <%= f.time_field :close_time, required: true, step: 300, class: "pk-input" %>
+    </label>
+    <label class="pk-field">
+      On
+      <%= f.select :close_days_before, PizzaKitchen::DayForm::CLOSE_DAYS_BEFORE.to_a, {}, class: "pk-input" %>
+    </label>
+  </div>
+  <div class="pk-field-row">
+    <label class="pk-field">
+      Minutes per pickup time
+      <%= f.number_field :slot_minutes, min: 1, required: true, inputmode: "numeric", class: "pk-input" %>
+    </label>
+    <label class="pk-field">
+      Pies per pickup time
+      <%= f.number_field :slot_capacity, min: 1, required: true, inputmode: "numeric", class: "pk-input" %>
+    </label>
+  </div>
+  <%= f.submit "Save", class: "pk-btn pk-btn-primary pk-btn-block" %>
+<% end %>

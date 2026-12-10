@@ -232,6 +232,10 @@ ActiveAdmin.register Menu do
 
     if menu.preorder?
       panel "Pre-order setup", id: "preorder-setup" do
+        para do
+          a "Open Ezra's pizza kitchen for this week (/pizza/admin)", href: pizza_kitchen_week_path(menu),
+            id: "pizza-kitchen-link"
+        end
         render "admin/menus/preorder_setup", menu: menu
       end
       panel "Pickup list", id: "preorder-pickup-list" do

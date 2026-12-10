@@ -1,0 +1,17 @@
+<% content_for :tab, "week" %>
+<% content_for :title, @item.name %>
+
+<div class="pk-card">
+  <%= link_to "← #{PizzaKitchen.week_label(@menu)}", pizza_kitchen_week_path(@menu, anchor: "pizzas"), class: "pk-link pk-small" %>
+  <h1 class="pk-display">Edit <%= @menu_item.item.name_was || @item.name %></h1>
+  <p class="pk-small pk-soft">A new price is for orders from now on; orders already placed keep theirs.</p>
+  <%= render "form", item: @item, modifier_ids: @modifier_ids, url: pizza_kitchen_week_pizza_path(@menu, @menu_item), method: :patch %>
+</div>
+
+<div class="pk-card">
+  <h2 class="pk-title">Take it off this week</h2>
+  <p class="pk-small pk-soft">Only a pizza nobody has ordered this week. Otherwise switch it off.</p>
+  <%= button_to "Take #{@item.name_was || @item.name} off", pizza_kitchen_week_pizza_path(@menu, @menu_item), method: :delete,
+                class: "pk-btn pk-btn-outline-danger pk-btn-block",
+                form: { onsubmit: "return confirm('Take this pizza off this week?')" } %>
+</div>

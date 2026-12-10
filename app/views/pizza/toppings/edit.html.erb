@@ -1,0 +1,27 @@
+<% content_for :tab, "week" %>
+<% content_for :title, @modifier.name_was %>
+
+<div class="pk-card">
+  <%= link_to "← #{PizzaKitchen.week_label(@menu)}", pizza_kitchen_week_path(@menu, anchor: "toppings"), class: "pk-link pk-small" %>
+  <h1 class="pk-display">Edit <%= @modifier.name_was %></h1>
+  <%= render "form", modifier: @modifier, url: pizza_kitchen_week_topping_path(@menu, @modifier), method: :patch %>
+</div>
+
+<div class="pk-card">
+  <h2 class="pk-title">Available</h2>
+  <div class="pk-row">
+    <span class="pk-small <%= @modifier.available ? "pk-soft" : "pk-warn" %>">
+      <%= @modifier.available ? "Customers can order it." : "86’d: customers see “Out tonight”" %>
+    </span>
+    <%= render "pizza/shared/switch", url: toggle_pizza_kitchen_week_topping_path(@menu, @modifier),
+               on: @modifier.available, label: "#{@modifier.name_was} available" %>
+  </div>
+</div>
+
+<div class="pk-card">
+  <h2 class="pk-title">Remove it</h2>
+  <p class="pk-small pk-soft">Only a topping nobody has ordered. Otherwise switch it off to 86 it.</p>
+  <%= button_to "Remove #{@modifier.name_was}", pizza_kitchen_week_topping_path(@menu, @modifier), method: :delete,
+                class: "pk-btn pk-btn-outline-danger pk-btn-block",
+                form: { onsubmit: "return confirm('Remove this topping?')" } %>
+</div>

@@ -1,0 +1,39 @@
+<%# A pizza. locals: item, modifier_ids, url, method %>
+<%= render "pizza/shared/errors", record: item %>
+<%= form_with model: item, scope: :pizza, url: url, method: method, class: "pk-form" do |f| %>
+  <label class="pk-field">
+    Name
+    <%= f.text_field :name, required: true, class: "pk-input", placeholder: "Plain Red" %>
+  </label>
+  <label class="pk-field">
+    Description
+    <%= f.text_area :description, rows: 3, class: "pk-input", placeholder: "Tomato, garlic, oregano" %>
+  </label>
+  <div class="pk-field-row">
+    <label class="pk-field">
+      Price ($)
+      <%= f.number_field :price, min: 1, step: "0.01", required: true, inputmode: "decimal", class: "pk-input",
+                         value: item.price && number_with_precision(item.price, precision: 2, strip_insignificant_zeros: true) %>
+    </label>
+    <label class="pk-field">
+      Credits
+      <%= f.number_field :credits, min: 1, step: 1, required: true, inputmode: "numeric", class: "pk-input" %>
+    </label>
+  </div>
+  <label class="pk-check">
+    <%= f.check_box :vegan %> Vegan
+  </label>
+  <% if @menu.modifiers.any? %>
+    <fieldset class="pk-fieldset">
+      <legend>Toppings it can have</legend>
+      <% @menu.modifiers.each do |modifier| %>
+        <label class="pk-check">
+          <%= check_box_tag "pizza[modifier_ids][]", modifier.id, modifier_ids.include?(modifier.id), id: "pizza_modifier_#{modifier.id}" %>
+          <%= modifier.name %>
+        </label>
+      <% end %>
+      <%= hidden_field_tag "pizza[modifier_ids][]", "", id: nil %>
+    </fieldset>
+  <% end %>
+  <%= f.submit "Save", class: "pk-btn pk-btn-primary pk-btn-block" %>
+<% end %>

@@ -1,0 +1,491 @@
+require "test_helper"
+
+# Ezra's pizza kitchen at /pizza/admin (#489): who gets in, This week (copy
+# last week, nights, pizzas, toppings), Tonight (86 switches, picked up),
+# labels and past weeks.
+class PizzaKitchenTest < ActionDispatch::IntegrationTest
+  include Devise::Test::IntegrationHelpers
+
+  def setup
+    @menu = menus(:pizza_night)
+    @day = pickup_days(:pizza_thu)
+    @weekly = email_pizza_week_menu!
+    travel_to Time.zone.parse("2026-12-09 10:00")
+    @chef = User.create!(first_name: "Ezra", last_name: "Oven", email: "ezra@example.com",
+                         password: "pizzapizza", phone: "410-555-0100", pizza_chef: true)
+  end
+
+  def teardown
+    travel_back
+  end
+
+  def at(time, date = "2026-12-10")
+    Time.zone.parse("#{date} #{time}")
+  end
+
+  # lines: [[item fixture, [modifier fixtures], quantity]]
+  def place_order!(user:, time:, lines:, comments: nil, card: 30)
+    order = @menu.orders.create!(user: user, comments: comments, pickup_slot_at: at(time),
+                                 stripe_charge_amount: card, stripe_charge_id: card && "ch_#{SecureRandom.hex(4)}")
+    lines.each do |item, modifier_names, quantity|
+      order.order_items.create!(item: items(item), pickup_day: @day, quantity: quantity || 1,
+                                modifier_ids: modifier_names.map { |m| modifiers(m).id })
+    end
+    order
+  end
+
+  # --- who gets in ---
+
+  PAGES = [ "/pizza/admin", "/pizza/admin/tonight", "/pizza/admin/labels", "/pizza/admin/past" ].freeze
+
+  test "a pizza chef and an admin see every page" do
+    [ @chef, users(:kyle) ].each do |user|
+      sign_in user
+      PAGES.each do |path|
+        get path
+        assert_response :success, "#{user.email} on #{path}"
+      end
+      sign_out user
+    end
+  end
+
+  test "a guest is sent to sign in and a member is turned away" do
+    PAGES.each do |path|
+      get path
+      assert_redirected_to "/users/sign_in"
+    end
+
+    sign_in users(:ljf)
+    PAGES.each do |path|
+      get path
+      assert_redirected_to "/"
+    end
+
+    modifier = modifiers(:pepperoni)
+    post "/pizza/admin/weeks/#{@menu.id}/toppings/#{modifier.id}/toggle"
+    assert_redirected_to "/"
+    assert modifier.reload.available?, "a member can't 86 a topping"
+  end
+
+  test "a pizza chef doesn't get ActiveAdmin" do
+    sign_in @chef
+    get "/admin/menus"
+    assert_redirected_to "/"
+  end
+
+  test "only pre-order menus are reachable" do
+    sign_in @chef
+    get "/pizza/admin/weeks/#{menus(:week1).id}"
+    assert_response :not_found
+  end
+
+  # --- CSRF is on ---
+
+  test "writes need the CSRF token" do
+    forgery_was = ActionController::Base.allow_forgery_protection
+    ActionController::Base.allow_forgery_protection = true
+    sign_in @chef
+    modifier = modifiers(:pepperoni)
+    toggle = "/pizza/admin/weeks/#{@menu.id}/toppings/#{modifier.id}/toggle"
+
+    get "/pizza/admin/weeks/#{@menu.id}"
+    token = css_select("meta[name='csrf-token']").first["content"]
+    assert_select "form[action='#{toggle}'] input[name=authenticity_token]"
+    post toggle, params: { authenticity_token: token }
+    assert_response :see_other
+    refute modifier.reload.available?
+
+    # (Devise signs everyone out of a session that sends a bad token)
+    post toggle
+    assert_response :unprocessable_content
+    refute modifier.reload.available?
+  ensure
+    ActionController::Base.allow_forgery_protection = forgery_was
+  end
+
+  test "every pizza kitchen controller with a write route verifies the CSRF token" do
+    controllers = Rails.application.routes.routes.filter_map do |route|
+      name = route.defaults[:controller]
+      name if name&.start_with?("pizza/") && route.verb != "GET"
+    end.uniq
+    assert_operator controllers.size, :>=, 5
+
+    unprotected = controllers.reject do |name|
+      "#{name.camelize}Controller".constantize._process_action_callbacks.any? do |cb|
+        cb.kind == :before && cb.filter == :verify_authenticity_token
+      end
+    end
+    assert_empty unprotected
+  end
+
+  # --- This week ---
+
+  test "This week shows the next pizza week with its nights, pizzas and toppings" do
+    sign_in @chef
+    get "/pizza/admin"
+    assert_response :success
+
+    assert_select ".pk-brand", "Pizza Mazone"
+    assert_select ".pk-display", "Week of Dec 7"
+    assert_select ".pk-stamp", "Live"
+    assert_select "#days", /Thursday, Dec 10/
+    assert_select "#days", /6:00–8:30p/
+    assert_select "#days", /Thu 4p/
+    assert_select "#days", /15 pickup times · room for 30 pies/
+    assert_select "#pizzas", /Plain Red Pizza/
+    assert_select "#pizzas .pk-tag", "Vegan"
+    assert_select "#pizzas", /30 a night/
+    assert_select "#toppings", /Pepperoni/
+    assert_select "#toppings", /Limit: 3 per night · Thu 3 left/
+    assert_select "#toppings", /On: Plain Red Pizza/
+    assert_select "#toppings", /On: All pizzas/
+  end
+
+  test "the week card says Draft until the weekly menu is emailed, and Closed after the last deadline" do
+    sign_in @chef
+    @weekly.update!(emailed_at: nil)
+    get "/pizza/admin/weeks/#{@menu.id}"
+    assert_select ".pk-stamp", "Draft"
+    assert_match "Goes live on its own when Motzi sends this week's menu. Have it ready by Saturday 2pm.", response.body
+
+    @weekly.update!(emailed_at: Time.zone.now)
+    travel_to at("17:00")
+    get "/pizza/admin/weeks/#{@menu.id}"
+    assert_select ".pk-stamp", "Closed"
+  end
+
+  test "create next week and copy last week into it" do
+    sign_in @chef
+    get "/pizza/admin/weeks/new"
+    assert_select "input[name='week[week_id]'][value='26w51']"
+    assert_select "input[name='week[name]'][value='Pizza Mazone']"
+
+    post "/pizza/admin/weeks", params: { week: { week_id: "26w51", name: "Pizza Mazone" } }
+    week = Menu.unscoped.preorder.find_by!(week_id: "26w51")
+    assert_redirected_to "/pizza/admin/weeks/#{week.id}"
+    follow_redirect!
+    assert_select ".pk-stamp", "Draft"
+    assert_select "form[action='/pizza/admin/weeks/#{week.id}/copy_last_week'] button", /Copy last week \(Dec 10\)/
+
+    modifiers(:pepperoni).update!(available: false) # 86'd last week; a new week starts fresh
+    post "/pizza/admin/weeks/#{week.id}/copy_last_week"
+    assert_redirected_to "/pizza/admin/weeks/#{week.id}"
+
+    week.reload
+    assert_equal [ "Plain Red Pizza", "Sweet & Spicy Pizza" ], week.sorted_menu_items.map { |mi| mi.item.name }
+    assert week.menu_items.all? { |mi| !mi.pay_what_you_can && mi.available }
+
+    day = week.pickup_days.sole
+    assert_equal [ at("18:00", "2026-12-17"), at("20:30", "2026-12-17"), at("16:00", "2026-12-17"), 10, 2 ],
+                 [ day.pickup_at, day.pickup_end_at, day.order_deadline_at, day.slot_minutes, day.slot_capacity ]
+
+    pepperoni = week.modifiers.find_by!(name: "Pepperoni")
+    assert_equal [ 3, "night", true ], [ pepperoni.limit, pepperoni.limit_period, pepperoni.available ]
+    assert_equal [ "Plain Red Pizza" ], pepperoni.menu_items.map { |mi| mi.item.name }
+    basil = week.modifiers.find_by!(name: "Extra basil")
+    assert_equal 2, basil.menu_items.count
+    assert_equal week.id, pepperoni.menu_items.first.menu_id
+
+    assert_no_difference "MenuItem.count" do
+      post "/pizza/admin/weeks/#{week.id}/copy_last_week"
+    end
+    assert_equal "This week already has pizzas or toppings, so there's nothing to copy into.", flash[:alert]
+  end
+
+  test "a new week needs a week id like 26w51 that isn't taken" do
+    sign_in @chef
+    assert_no_difference "Menu.count" do
+      post "/pizza/admin/weeks", params: { week: { week_id: "next week", name: "Pizza" } }
+      assert_response :unprocessable_content
+      post "/pizza/admin/weeks", params: { week: { week_id: "26w50", name: "Pizza" } }
+      assert_response :unprocessable_content
+    end
+  end
+
+  # --- Days & times ---
+
+  test "add, edit and remove a night" do
+    sign_in @chef
+    get "/pizza/admin/weeks/#{@menu.id}/days/new"
+    assert_select "input[name='day[date]'][value='2026-12-12']", 1, "defaults to two days after the last night"
+    assert_select "input[name='day[slot_minutes]'][value='10']"
+    assert_select "input[name='day[slot_capacity]'][value='2']"
+
+    assert_difference "@menu.pickup_days.count", 1 do
+      post "/pizza/admin/weeks/#{@menu.id}/days", params: { day: {
+        date: "2026-12-12", start_time: "17:00", end_time: "19:00", close_time: "15:00", close_days_before: "0",
+        slot_minutes: "10", slot_capacity: "2"
+      } }
+    end
+    saturday = @menu.pickup_days.last
+    assert_equal [ at("17:00", "2026-12-12"), at("19:00", "2026-12-12"), at("15:00", "2026-12-12") ],
+                 [ saturday.pickup_at, saturday.pickup_end_at, saturday.order_deadline_at ]
+    follow_redirect!
+    assert_select "#days", /12 pickup times · room for 24 pies/
+
+    get "/pizza/admin/weeks/#{@menu.id}/days/#{saturday.id}/edit"
+    assert_select "input[name='day[start_time]'][value='17:00']"
+
+    patch "/pizza/admin/weeks/#{@menu.id}/days/#{saturday.id}", params: { day: {
+      date: "2026-12-12", start_time: "17:00", end_time: "20:00", close_time: "18:00", close_days_before: "1",
+      slot_minutes: "15", slot_capacity: "3"
+    } }
+    saturday.reload
+    assert_equal [ at("20:00", "2026-12-12"), at("18:00", "2026-12-11"), 15, 3 ],
+                 [ saturday.pickup_end_at, saturday.order_deadline_at, saturday.slot_minutes, saturday.slot_capacity ]
+
+    patch "/pizza/admin/weeks/#{@menu.id}/days/#{saturday.id}", params: { day: {
+      date: "2026-12-12", start_time: "19:00", end_time: "18:00", close_time: "15:00", close_days_before: "0",
+      slot_minutes: "10", slot_capacity: "2"
+    } }
+    assert_response :unprocessable_content
+    assert_match "End time must be after the start", response.body
+    assert_equal at("17:00", "2026-12-12"), saturday.reload.pickup_at
+
+    assert_difference "@menu.pickup_days.count", -1 do
+      delete "/pizza/admin/weeks/#{@menu.id}/days/#{saturday.id}"
+    end
+  end
+
+  test "a night with orders can't be removed" do
+    place_order!(user: users(:ljf), time: "18:10", lines: [ [ :plain_red, [] ] ])
+    sign_in @chef
+    assert_no_difference "PickupDay.count" do
+      delete "/pizza/admin/weeks/#{@menu.id}/days/#{@day.id}"
+    end
+    assert_match(/Can't delete/, flash[:alert])
+  end
+
+  # --- Pizzas ---
+
+  test "add and edit a pizza" do
+    sign_in @chef
+    get "/pizza/admin/weeks/#{@menu.id}/pizzas/new"
+    assert_select "input[name='pizza[credits]'][value='4']"
+    assert_select "input[name='pizza[modifier_ids][]'][type=checkbox][checked]", 2, "every topping, to start"
+
+    assert_difference [ "Item.count", "@menu.menu_items.count" ], 1 do
+      post "/pizza/admin/weeks/#{@menu.id}/pizzas", params: { pizza: {
+        name: "Carrot Cream", description: "Carrot, cream", price: "32", credits: "4", vegan: "1",
+        modifier_ids: [ "", modifiers(:basil).id.to_s ]
+      } }
+    end
+    item = Item.find_by!(name: "Carrot Cream")
+    menu_item = @menu.menu_items.find_by!(item: item)
+    assert_equal [ 32, 4, true ], [ item.price, item.credits, item.vegan ]
+    refute menu_item.pay_what_you_can
+    assert menu_item.available
+    assert_equal [ modifiers(:basil) ], menu_item.modifiers.to_a
+
+    patch "/pizza/admin/weeks/#{@menu.id}/pizzas/#{menu_item.id}", params: { pizza: {
+      name: "Carrot Cream", price: "34", credits: "5", vegan: "0", modifier_ids: [ "" ]
+    } }
+    assert_equal [ 34, 5, false ], [ item.reload.price, item.credits, item.vegan ]
+    assert_empty menu_item.reload.modifiers
+
+    assert_no_difference "Item.count" do
+      post "/pizza/admin/weeks/#{@menu.id}/pizzas", params: { pizza: { name: "", price: "30", credits: "4" } }
+    end
+    assert_response :unprocessable_content
+    assert_match "Name is needed", response.body
+  end
+
+  test "switch a pizza off and on" do
+    sign_in @chef
+    menu_item = menu_items(:pizza_sweet_spicy)
+    post "/pizza/admin/weeks/#{@menu.id}/pizzas/#{menu_item.id}/toggle"
+    assert_redirected_to "/pizza/admin/weeks/#{@menu.id}#pizzas"
+    refute menu_item.reload.available
+    follow_redirect!
+    assert_select "#pizzas button[role=switch][aria-checked=false][aria-label='Offer Sweet & Spicy Pizza this week']"
+
+    post "/pizza/admin/weeks/#{@menu.id}/pizzas/#{menu_item.id}/toggle"
+    assert menu_item.reload.available
+  end
+
+  # --- Toppings ---
+
+  test "add a topping for some pizzas, with a weekly limit" do
+    sign_in @chef
+    get "/pizza/admin/weeks/#{@menu.id}/toppings/new"
+    assert_equal [ "No limit", "Per night", "Per week" ],
+                 css_select("select[name='topping[limit_period]'] option").map { |o| o.text.strip }
+    assert_select "select[name='topping[limit_period]'] option[selected]", "No limit"
+
+    post "/pizza/admin/weeks/#{@menu.id}/toppings", params: { topping: {
+      name: "Hot honey", price: "2", limit_period: "week", limit: "8",
+      menu_item_ids: [ "", menu_items(:pizza_plain_red).id.to_s ]
+    } }
+    assert_redirected_to "/pizza/admin/weeks/#{@menu.id}#toppings"
+    honey = @menu.modifiers.find_by!(name: "Hot honey")
+    assert_equal [ 8, "week", true ], [ honey.limit, honey.limit_period, honey.available ]
+    assert_equal [ menu_items(:pizza_plain_red) ], honey.menu_items.to_a
+    follow_redirect!
+    assert_select "#toppings", /Limit: 8 per week · 8 left this week/
+  end
+
+  test "a limited topping needs a number; No limit drops it" do
+    sign_in @chef
+    pepperoni = modifiers(:pepperoni)
+
+    patch "/pizza/admin/weeks/#{@menu.id}/toppings/#{pepperoni.id}", params: { topping: {
+      name: "Pepperoni", price: "3", limit_period: "night", limit: "", menu_item_ids: [ menu_items(:pizza_sweet_spicy).id ]
+    } }
+    assert_response :unprocessable_content
+    assert_match "must be more than 0 for a per-night limit", response.body
+    pepperoni.reload
+    assert_equal [ 3, "night" ], [ pepperoni.limit, pepperoni.limit_period ]
+    assert_equal [ menu_items(:pizza_plain_red) ], pepperoni.menu_items.to_a, "its pizzas didn't change either"
+
+    patch "/pizza/admin/weeks/#{@menu.id}/toppings/#{pepperoni.id}", params: { topping: {
+      name: "Pepperoni", price: "3.5", limit_period: "", limit: "7", menu_item_ids: [ menu_items(:pizza_plain_red).id ]
+    } }
+    pepperoni.reload
+    assert_equal [ nil, nil, 3.5 ], [ pepperoni.limit, pepperoni.limit_period, pepperoni.price ]
+  end
+
+  test "a topping on an order can't be removed" do
+    place_order!(user: users(:ljf), time: "18:10", lines: [ [ :plain_red, [ :pepperoni ] ] ])
+    sign_in @chef
+    assert_no_difference "Modifier.count" do
+      delete "/pizza/admin/weeks/#{@menu.id}/toppings/#{modifiers(:pepperoni).id}"
+    end
+    assert_match "Switch it off to 86 it instead", flash[:alert]
+
+    assert_difference "Modifier.count", -1 do
+      delete "/pizza/admin/weeks/#{@menu.id}/toppings/#{modifiers(:basil).id}"
+    end
+  end
+
+  # --- Tonight ---
+
+  test "Tonight lists pickups by time with pies, notes, phone and how they paid" do
+    place_order!(user: users(:ljf), time: "18:10", lines: [ [ :plain_red, [ :pepperoni ], 1 ], [ :sweet_spicy, [], 1 ] ],
+                 comments: "no basil please", card: 63)
+    place_order!(user: users(:kyle), time: "18:30", lines: [ [ :plain_red, [], 1 ] ], card: nil)
+
+    sign_in @chef
+    get "/pizza/admin/tonight"
+    assert_response :success
+    assert_select "h1", "Thursday, Dec 10"
+    assert_select ".pk-stat", /3\s+pies booked of 30/
+    assert_select ".pk-stat", /4p\s+online orders close/
+    assert_select "a[href=?]", "/pizza/admin/labels?day=#{@day.id}", text: "Print labels (3 pies)"
+
+    slots = css_select(".pk-slot")
+    assert_equal 15, slots.size
+    assert_match(/6:00p.*0 of 2.*Open: walk-ins can take it/m, slots[0].text)
+    assert_match(/6:10p.*2 of 2.*Laura Flamm.*Plain Red Pizza \+ Pepperoni.*Sweet & Spicy Pizza.*Note: no basil please.*Paid by card \$63\.00/m, slots[1].text)
+    assert_match(/6:30p.*1 of 2.*Kyle Fritz.*Paid with 4 credits/m, slots[3].text)
+    assert_select "a[href='tel:5551234567']", "555-123-4567"
+
+    assert_select "#stock", /Pepperoni\s+2 of 3 left tonight/
+    assert_select "#stock", /Extra basil\s+No limit/
+    assert_select "#stock", /Plain Red Pizza\s+2 booked tonight/
+  end
+
+  test "Picked up toggles" do
+    order = place_order!(user: users(:ljf), time: "18:10", lines: [ [ :plain_red, [], 2 ] ])
+    sign_in @chef
+
+    post "/pizza/admin/orders/#{order.id}/picked_up", params: { day_id: @day.id }
+    assert_redirected_to "/pizza/admin/tonight?day=#{@day.id}#order-#{order.id}"
+    assert_equal Time.zone.now, order.reload.picked_up_at
+    follow_redirect!
+    assert_select ".pk-stat", /2\s+picked up/
+    assert_select "#order-#{order.id} button[aria-pressed=true]", "✓ Picked up"
+
+    post "/pizza/admin/orders/#{order.id}/picked_up", params: { day_id: @day.id }
+    assert_nil order.reload.picked_up_at
+  end
+
+  test "86 from Tonight goes back to Tonight" do
+    sign_in @chef
+    pepperoni = modifiers(:pepperoni)
+    post "/pizza/admin/weeks/#{@menu.id}/toppings/#{pepperoni.id}/toggle", params: { day_id: @day.id }
+    assert_redirected_to "/pizza/admin/tonight?day=#{@day.id}#stock"
+    refute pepperoni.reload.available
+    follow_redirect!
+    assert_select "#stock", /Pepperoni\s+86’d · shows as out/
+  end
+
+  test "a regular menu's order can't be marked picked up here" do
+    sign_in @chef
+    order = orders(:kyle_week1)
+    post "/pizza/admin/orders/#{order.id}/picked_up"
+    assert_response :not_found
+  end
+
+  # --- Labels ---
+
+  test "labels: one per pie, on each sheet size" do
+    place_order!(user: users(:ljf), time: "18:10", lines: [ [ :plain_red, [ :pepperoni, :basil ], 2 ] ], comments: "extra crispy")
+    place_order!(user: users(:jess), time: "18:40", lines: [ [ :sweet_spicy, [], 1 ] ])
+    sign_in @chef
+
+    { nil => [ "5163", 10 ], "5163" => [ "5163", 10 ], "5164" => [ "5164", 6 ], "5162" => [ "5162", 14 ], "9999" => [ "5163", 10 ] }.each do |sheet, (id, _per)|
+      get "/pizza/admin/labels", params: { day: @day.id, sheet: sheet }.compact
+      assert_response :success
+      assert_select ".pk-sheet.pk-sheet-#{id}", 1
+      assert_select ".pk-label", 3
+    end
+
+    get "/pizza/admin/labels", params: { day: @day.id }
+    labels = css_select(".pk-label").map { |l| l.text.squish }
+    assert_equal "6:10p Thu 12/10 Laura F. Plain Red Pizza + Pepperoni, Extra basil Note: extra crispy Pie 1 of 2", labels[0]
+    assert_match "Pie 2 of 2", labels[1]
+    assert_equal "6:40p Thu 12/10 Jess S. Sweet & Spicy Pizza No toppings Pie 1 of 1", labels[2]
+
+    assert_equal [ "Avery 5163 (2 × 4 in, 10/sheet)", "Avery 5164 (3⅓ × 4 in, 6/sheet)", "Avery 5162 (1⅓ × 4 in, 14/sheet)" ],
+                 css_select("select[name=sheet] option").map { |o| o.text.strip }
+    assert_select "select[name=sheet] option[selected]", "Avery 5163 (2 × 4 in, 10/sheet)"
+    assert_match "Using a different label sheet? Ask Kyle to add it.", response.body
+    assert_match "grid-auto-rows: 2.0in", response.body
+    assert_match "column-gap: 0.1875in", response.body
+  end
+
+  test "labels fill a new sheet after the last one is full" do
+    6.times { |i| place_order!(user: users(:ljf), time: "18:#{i}0", lines: [ [ :plain_red, [], 2 ] ]) }
+    sign_in @chef
+    get "/pizza/admin/labels", params: { day: @day.id, sheet: "5164" }
+    assert_select ".pk-sheet", 2
+    assert_select ".pk-label", 12
+  end
+
+  # --- Past weeks ---
+
+  test "past weeks total pies, toppings, credits and card" do
+    place_order!(user: users(:ljf), time: "18:10", lines: [ [ :plain_red, [ :pepperoni ], 1 ] ], card: 33)
+    place_order!(user: users(:kyle), time: "18:30", lines: [ [ :sweet_spicy, [], 2 ] ], card: nil)
+    travel_to at("21:00")
+
+    sign_in @chef
+    get "/pizza/admin/past"
+    assert_response :success
+    row = css_select(".pk-table tbody tr").sole.text.squish
+    assert_equal "Dec 7 26w50 2 3 Plain Red Pizza 1Sweet & Spicy Pizza 2 Pepperoni 1 8 $33.00", row
+
+    summary = PizzaKitchen.summary(@menu)
+    assert_equal [ 2, 3, 8, 33 ], [ summary.orders, summary.pies, summary.credits, summary.card ]
+    assert_equal({ "Plain Red Pizza" => 1, "Sweet & Spicy Pizza" => 2 }, summary.pies_by_pizza)
+    assert_equal({ "Pepperoni" => 1 }, summary.toppings)
+  end
+
+  # --- /admin ---
+
+  test "an admin grants pizza chef in ActiveAdmin and finds the kitchen from the menu" do
+    sign_in users(:kyle)
+    user = users(:ljf)
+    get "/admin/users/#{user.id}/edit"
+    assert_select "input[type=checkbox][name='user[pizza_chef]']"
+
+    patch "/admin/users/#{user.id}", params: { user: { pizza_chef: "1" } }
+    assert user.reload.pizza_chef?
+
+    get "/admin/users/#{user.id}"
+    assert_select ".status_tag", /pizza chef/i
+
+    get "/admin/menus/#{@menu.id}"
+    assert_select "a#pizza-kitchen-link[href='/pizza/admin/weeks/#{@menu.id}']"
+  end
+end

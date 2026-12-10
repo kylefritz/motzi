@@ -1,0 +1,202 @@
+# Ezra's pizza kitchen at /pizza/admin (#489): which pizza week to show, its
+# status, copying last week, tonight's pickups, box labels and past weeks.
+# A pizza week is a pre-order Menu; its pickup days are the nights.
+module PizzaKitchen
+  module_function
+
+  def menus
+    Menu.unscoped.preorder
+  end
+
+  # Newest week first
+  def menus_newest_first
+    menus.order(Arel.sql("LOWER(menus.week_id) DESC"))
+  end
+
+  # The week Ezra is working on: the pizza menu with the next pickup day that
+  # hasn't ended, else an upcoming one with no days yet (just created), else
+  # the newest.
+  def default_menu
+    Menu.current_preorder ||
+      menus.where.missing(:pickup_days)
+           .where("LOWER(menus.week_id) >= ?", Time.zone.now.week_id)
+           .order(Arel.sql("LOWER(menus.week_id)")).first ||
+      menus_newest_first.first
+  end
+
+  # The pizza week before this one, to copy from.
+  def previous_menu(menu)
+    menus_newest_first.where("LOWER(menus.week_id) < ?", menu.week_id.downcase).first
+  end
+
+  # :draft until the week's regular menu is emailed (or while it has no
+  # nights), :live while any night still takes orders, then :closed.
+  def status(menu)
+    return :draft if menu.pickup_days.none?
+    return :closed if menu.ordering_closed?
+    return :draft if menu.not_open_yet?
+    :live
+  end
+
+  # "Week of Dec 14" (the Monday)
+  def week_label(menu)
+    "Week of #{(Time.zone.from_week_id(menu.pickup_week_id || menu.week_id) + 1.day).strftime('%b %-d')}"
+  end
+
+  # The week id after the newest pizza week (or after this week)
+  def next_week_id
+    newest = menus_newest_first.first
+    after = newest ? Time.zone.from_week_id(newest.week_id) : Time.zone.now - 7.days
+    (after + 7.days).week_id
+  end
+
+  class CopyError < StandardError; end
+
+  # Copies last week's pizzas, toppings (with their pizzas, limits and
+  # periods) and nights (moved into this week, with their pickup times) onto
+  # an empty week. Menu#copy_from does the work, as it does for /admin.
+  def copy_last_week!(menu)
+    previous = previous_menu(menu)
+    raise CopyError, "There's no earlier pizza week to copy." unless previous
+    if menu.menu_items.exists? || menu.modifiers.exists?
+      raise CopyError, "This week already has pizzas or toppings, so there's nothing to copy into."
+    end
+
+    menu.transaction do
+      menu.copy_from(previous, copy_menu_note: true)
+      menu.update!(max_per_order: previous.max_per_order) if menu.max_per_order.nil? && previous.max_per_order
+    end
+    previous
+  end
+
+  # "15 pickup times · room for 30 pies"
+  def day_math(day)
+    return "No pickup times: set an end time, minutes and pies per time" unless day.slotted?
+    times = day.slot_times.size
+    "#{times} pickup #{'time'.pluralize(times)} · room for #{times * day.slot_capacity} pies"
+  end
+
+  def day_room(day)
+    day.slotted? ? day.slot_times.size * day.slot_capacity : nil
+  end
+
+  # "6:00p", "6:10p"
+  def short_time(time)
+    time.strftime("%-l:%M%P").delete_suffix("m")
+  end
+
+  # "6:00–8:30p"
+  def window(day)
+    start = short_time(day.pickup_at)
+    return start unless day.pickup_end_at
+    finish = short_time(day.pickup_end_at)
+    start = start.delete_suffix("p").delete_suffix("a") if start[-1] == finish[-1]
+    "#{start}–#{finish}"
+  end
+
+  # "Thu 4p"
+  def close_label(day)
+    "#{day.order_deadline_at.strftime('%a')} #{short_time(day.order_deadline_at).sub(':00', '')}"
+  end
+
+  # --- Tonight ---
+
+  # Today's pizza night, else the next one, else the last one.
+  def default_day
+    days = PickupDay.unscoped.joins(:menu).where(menus: { menu_type: "preorder" })
+    days.where("pickup_days.pickup_at >= ?", Time.zone.now.beginning_of_day).order(:pickup_at).first ||
+      days.order(pickup_at: :desc).first
+  end
+
+  # Orders with pies on this night, by pickup time
+  def orders_for(day)
+    Order.where(menu_id: day.menu_id)
+         .where(id: OrderItem.where(pickup_day_id: day.id).select(:order_id))
+         .includes(:user, order_items: :item)
+         .order(:pickup_slot_at, :id)
+         .to_a
+  end
+
+  def pies_for(order, day)
+    order.order_items.select { |oi| oi.pickup_day_id == day.id }
+  end
+
+  def pie_count(order, day)
+    pies_for(order, day).sum(&:quantity)
+  end
+
+  Slot = Struct.new(:at, :orders, :pies, :capacity, keyword_init: true)
+
+  # Every pickup time of the night with its orders; orders at a time that
+  # isn't one of the night's (or with none) come last with at: nil.
+  def slots_for(day, orders)
+    by_time = orders.group_by { |order| order.pickup_slot_at&.to_i }
+    slots = day.slot_times.map do |t|
+      at_time = by_time.delete(t.to_i) || []
+      Slot.new(at: t, orders: at_time, pies: at_time.sum { |o| pie_count(o, day) }, capacity: day.slot_capacity)
+    end
+    others = by_time.values.flatten
+    slots << Slot.new(at: nil, orders: others, pies: others.sum { |o| pie_count(o, day) }, capacity: nil) if others.any?
+    slots
+  end
+
+  # "Sam P."
+  def short_name(user)
+    return user.email if user.first_name.blank?
+    [ user.first_name, user.last_name.to_s.first ].compact_blank.join(" ") + (user.last_name.present? ? "." : "")
+  end
+
+  # --- Labels ---
+
+  # Avery sheets, US letter, in inches: label size, columns x rows, page
+  # margins and the distance from one label to the next (pitch).
+  SHEETS = {
+    "5163" => { name: "Avery 5163", size: "2 × 4 in", per_sheet: 10, width: 4.0, height: 2.0, cols: 2, rows: 5,
+                top: 0.5, left: 0.15625, h_pitch: 4.1875, v_pitch: 2.0 },
+    "5164" => { name: "Avery 5164", size: "3⅓ × 4 in", per_sheet: 6, width: 4.0, height: 3.3333, cols: 2, rows: 3,
+                top: 0.5, left: 0.15625, h_pitch: 4.1875, v_pitch: 3.3333 },
+    "5162" => { name: "Avery 5162", size: "1⅓ × 4 in", per_sheet: 14, width: 4.0, height: 1.3333, cols: 2, rows: 7,
+                top: 0.8333, left: 0.15625, h_pitch: 4.1875, v_pitch: 1.3333 }
+  }.freeze
+  DEFAULT_SHEET = "5163".freeze
+
+  Label = Struct.new(:time, :day, :name, :pizza, :toppings, :note, :count, keyword_init: true)
+
+  # One label per pie: an order item with quantity 2 is two labels.
+  def labels_for(day)
+    orders_for(day).flat_map do |order|
+      pies = pies_for(order, day).flat_map { |oi| [ oi ] * oi.quantity }
+      pies.each_with_index.map do |oi, i|
+        Label.new(
+          time: order.pickup_slot_at ? short_time(order.pickup_slot_at) : short_time(day.pickup_at),
+          day: day.pickup_at.strftime("%a %-m/%-d"),
+          name: short_name(order.user),
+          pizza: oi.item.name,
+          toppings: oi.modifier_names.present? ? "+ #{oi.modifier_names}" : "No toppings",
+          note: order.comments.presence,
+          count: "Pie #{i + 1} of #{pies.size}"
+        )
+      end
+    end
+  end
+
+  # --- Past weeks ---
+
+  Summary = Struct.new(:menu, :orders, :pies, :pies_by_pizza, :toppings, :credits, :card, keyword_init: true)
+
+  def summary(menu)
+    items = OrderItem.joins(:order).where(orders: { menu_id: menu.id })
+    Summary.new(
+      menu: menu,
+      orders: menu.orders.count,
+      pies: items.sum(:quantity),
+      pies_by_pizza: items.joins(:item).group("items.name").order("items.name").sum(:quantity),
+      toppings: OrderItemModifier.joins(:modifier, order_item: :order)
+                                 .where(orders: { menu_id: menu.id })
+                                 .group("modifiers.name").order("modifiers.name")
+                                 .sum("order_items.quantity"),
+      credits: items.where(orders: { stripe_charge_amount: nil }).sum("order_items.credits * order_items.quantity"),
+      card: menu.orders.marketplace.sum(:stripe_charge_amount)
+    )
+  end
+end

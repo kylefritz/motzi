@@ -2,7 +2,7 @@ ActiveAdmin.register User do
   menu priority: 5
   permit_params :first_name, :last_name, :email, :additional_email, :is_admin, \
     :receive_weekly_menu, :receive_havent_ordered_reminder, :receive_day_of_reminder, \
-    :mailing_list, :phone, :password
+    :mailing_list, :phone, :password, :pizza_chef
   config.sort_order = "LOWER(first_name), LOWER(last_name)"
 
   filter :first_name
@@ -81,6 +81,10 @@ ActiveAdmin.register User do
       input :receive_havent_ordered_reminder
       input :receive_day_of_reminder
     end
+    inputs "Pizza kitchen" do
+      input :pizza_chef, label: "Pizza chef",
+            hint: "Opens the pizza kitchen at /pizza/admin (This week, Tonight, labels). Not /admin."
+    end
     inputs "Danger Zone" do
       input :password
       input :is_admin
@@ -94,6 +98,7 @@ ActiveAdmin.register User do
         row :name do
           strong user.name
           status_tag "admin", class: "yes", style: "margin-left: 6px" if user.is_admin?
+          status_tag "pizza chef", class: "yes", style: "margin-left: 6px" if user.pizza_chef?
         end
         row :email do
           div user.email

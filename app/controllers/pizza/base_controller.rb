@@ -1,0 +1,35 @@
+# Ezra's pizza kitchen at /pizza/admin (#489): server-rendered pages for a
+# pizza chef (users.pizza_chef) or an admin. Not ActiveAdmin: a pizza chef
+# never gets /admin.
+class Pizza::BaseController < ApplicationController
+  # ApplicationController skips the CSRF check for the member site; these
+  # pages change menus and orders, so it's back on (as for /admin).
+  protect_from_forgery with: :exception, prepend: true
+
+  before_action :redirect_unless_pizza_kitchen!
+
+  layout "pizza_kitchen"
+
+  private
+
+  # The pizza week in the URL (:week_id), only ever a pre-order menu
+  def load_menu
+    @menu = PizzaKitchen.menus.find(params[:week_id] || params[:id])
+  end
+
+  # The header shows the week's name (Pizza Mazone)
+  def kitchen_title
+    @menu&.name.presence || PizzaKitchen.default_menu&.name.presence || "Pizza night"
+  end
+  helper_method :kitchen_title
+
+  # After a switch on the Tonight page, go back there; otherwise to the week.
+  def back_to_week_or_tonight(anchor:)
+    day = @menu.pickup_days.find_by(id: params[:day_id]) if params[:day_id].present?
+    if day
+      redirect_to pizza_kitchen_tonight_path(day: day.id, anchor: "stock"), status: :see_other
+    else
+      redirect_to pizza_kitchen_week_path(@menu, anchor: anchor), status: :see_other
+    end
+  end
+end
