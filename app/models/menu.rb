@@ -105,9 +105,34 @@ class Menu < ApplicationRecord
   end
 
   # A pre-order menu opens for orders once the same week's regular menu has
-  # been emailed (#489); until then it takes none (admins excepted).
+  # been emailed (#489), or, in a week with no regular menu, once the pizza
+  # menu itself has been emailed; until then it takes none (admins excepted).
   def not_open_yet?
-    preorder? && weekly_menu&.emailed_at.blank?
+    return false unless preorder?
+    return false if emailed_at.present?
+    weekly_menu&.emailed_at.blank?
+  end
+
+  # A pizza week with no bread menu (a closure, or the baker is away) goes out
+  # in its own email instead of riding along in the weekly one.
+  def emails_on_its_own?
+    preorder? && weekly_menu.nil?
+  end
+
+  # Why this pre-order menu can't be emailed to subscribers right now, or nil.
+  def preorder_publish_error
+    return unless preorder?
+    if (bread = weekly_menu)
+      "Pizza goes out in #{bread.name}'s email. Send that menu instead."
+    elsif !Setting.preorders_public?
+      "Turn on pizza for customers first."
+    elsif !can_publish?
+      if pickup_days.none?
+        "Add a pizza night before emailing this menu."
+      else
+        "Online ordering for this pizza menu has closed."
+      end
+    end
   end
 
   # A preorder menu goes live by itself, so there's nothing to make current.
@@ -207,9 +232,12 @@ class Menu < ApplicationRecord
   # while the first batch is still going out would email everyone again.
   RESEND_WAIT = 15.minutes
 
+  # Makes a regular menu current and emails it. A pre-order menu is emailed
+  # only in a week with no regular menu (emails_on_its_own?); it isn't made
+  # current, it opens because its own emailed_at is set (not_open_yet?).
   def publish_to_subscribers!
-    if preorder?
-      raise PublishError, "Pre-order menus aren't emailed. They show up in the weekly menu email and at /pizza on their own."
+    if preorder? && (error = preorder_publish_error)
+      raise PublishError, error
     end
     if holiday?
       raise PublishError, "Holiday menus aren't emailed to subscribers. Open it for orders and announce it in the regular menu's subscriber note."
@@ -228,7 +256,7 @@ class Menu < ApplicationRecord
         raise PublishError, "This menu was emailed #{ago} ago and those emails may still be going out. " \
                             "Wait #{RESEND_WAIT.inspect} after a send before sending again."
       end
-      self.make_current!
+      self.make_current! unless preorder?
       self.touch :emailed_at # create audit that email was sent
     end
 
@@ -236,6 +264,21 @@ class Menu < ApplicationRecord
       # Pass the specific menu ID to the job
       SendWeeklyMenuJob.perform_later(id)
     end
+  end
+
+  # The admin comment and activity feed entry for a send, from /admin or
+  # /pizza/admin.
+  def record_publish!(num_emails, by:)
+    notice = "Menu '#{name}' was emailed to #{num_emails} subscribers"
+    ActiveAdmin::Comment.create(body: notice, namespace: "admin", resource: self, author: by)
+    ActivityEvent.log(
+      action: "menu_published",
+      week_id: week_id,
+      description: notice,
+      metadata: { menu_id: id, count: num_emails },
+      user: by
+    )
+    notice
   end
 
   def ordering_closed?
@@ -246,7 +289,11 @@ class Menu < ApplicationRecord
   # Several days are joined: "Thursday 12/10, pickup 6:00pm–8:30pm and
   # Saturday 12/12, pickup 5:00pm–7:00pm." For the weekly menu email, the
   # /menu banner and the /pizza preview card.
-  def preorder_summary
+  #
+  # as_sent: the text of an email that opens ordering itself (a pizza menu
+  # in a week with no bread menu), so a test send or preview before it goes
+  # out doesn't say orders open later.
+  def preorder_summary(as_sent: false)
     days = pickup_days.to_a
     return "" if days.empty?
 
@@ -256,7 +303,7 @@ class Menu < ApplicationRecord
       "#{day.long_name}, pickup #{times}"
     end.to_sentence + "."
     next_deadline = days.map(&:order_deadline_at).select { |at| at > Time.zone.now }.min
-    if not_open_yet?
+    if not_open_yet? && !as_sent
       text + " Orders open when this week's menu goes out."
     elsif next_deadline
       text + " Order by #{next_deadline.strftime('%a %-m/%-d at %-l:%M%P')}."

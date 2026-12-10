@@ -5,7 +5,10 @@ import { render } from "@testing-library/react";
 import Marketplace from "menu/Marketplace";
 import mockMenuJson, { type MockMenuOptions } from "./mockMenuJson";
 import { SettingsContext } from "menu/Contexts";
-import type { MarketplaceOrderRequest } from "../../../app/javascript/types/api";
+import type {
+  MarketplaceOrderRequest,
+  SaveOrder,
+} from "../../../app/javascript/types/api";
 
 export default function renderMenu(menuJsonOptions?: MockMenuOptions) {
   window.gon = { stripeApiKey: "no-such-key" };
@@ -18,7 +21,8 @@ export default function renderMenu(menuJsonOptions?: MockMenuOptions) {
     <SettingsContext.Provider value={{}}>
       <Marketplace
         {...mockMenuJson(menuJsonOptions)}
-        onCreateOrder={onCreateOrder}
+        // checkout only ever sends a MarketplaceOrderRequest
+        onCreateOrder={onCreateOrder as SaveOrder}
       />
     </SettingsContext.Provider>
   );

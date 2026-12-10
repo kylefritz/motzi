@@ -62,9 +62,10 @@ production: &default
     class: UptimeCheckJob
     schedule: every 5 minutes
 
+  # pg_dump → s3://motzi/backups/postgres/ (DbBackup keeps 14 daily + 12 monthly).
   capture_db_backup:
     class: CaptureDbBackupJob
-    schedule: every Sunday at 3:07am America/New_York
+    schedule: every day at 3:07am America/New_York
 
 development:
   <<: *default

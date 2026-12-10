@@ -9,7 +9,9 @@
     "items",
     "myOrders",
     "member",
-    "placedOrder"
+    "placedOrder",
+    "cancelledOrderId",
+    "contactEmail"
   ],
   "properties": {
     "menu": {
@@ -250,7 +252,9 @@
           "pickupDayId",
           "paidWith",
           "credits",
-          "items"
+          "items",
+          "editable",
+          "cancellable"
         ],
         "properties": {
           "id": {
@@ -279,19 +283,40 @@
             "type": "array",
             "items": {
               "type": "object",
-              "required": ["name", "quantity", "price"],
+              "required": [
+                "name",
+                "itemId",
+                "quantity",
+                "price",
+                "modifierIds"
+              ],
               "properties": {
                 "name": {
                   "type": "string"
+                },
+                "itemId": {
+                  "type": "integer"
                 },
                 "quantity": {
                   "type": "integer"
                 },
                 "price": {
                   "type": "number"
+                },
+                "modifierIds": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer"
+                  }
                 }
               }
             }
+          },
+          "editable": {
+            "type": "boolean"
+          },
+          "cancellable": {
+            "type": "boolean"
           }
         }
       }
@@ -384,6 +409,12 @@
           "type": "integer"
         }
       }
+    },
+    "cancelledOrderId": {
+      "type": ["null", "integer"]
+    },
+    "contactEmail": {
+      "type": "string"
     }
   }
 }

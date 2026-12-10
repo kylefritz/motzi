@@ -251,9 +251,13 @@ export type PreorderResponse = {
     credits: number;
     items: Array<{
       name: string;
+      itemId: number;
       quantity: number;
       price: number;
+      modifierIds: Array<number>;
     }>;
+    editable: boolean;
+    cancellable: boolean;
   }>;
   member: {
     firstName: null | string;
@@ -278,4 +282,6 @@ export type PreorderResponse = {
     paidWith: "credits" | "card";
     credits: number;
   } | null;
+  cancelledOrderId: null | number;
+  contactEmail: string;
 };

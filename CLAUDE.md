@@ -108,6 +108,11 @@ Older PRs load their images from `refs/uploads/*`; never delete those refs. To g
 
 Heroku app `motzibread` auto-deploys from `master` when CI passes. Heroku Postgres 18 (essential-1), **not** Neon. No Redis — everything runs on Postgres via Solid Queue (jobs), Solid Cable (ActionCable), and Solid Cache. To pull prod data locally: `bin/seed_local` (uses `heroku pg:pull`).
 
+**Host redirects** (`config/initializers/canonical_host.rb`):
+- `CANONICAL_HOST=motzibread.com` is for the live app: other hostnames redirect to motzibread.com, but health checks and webhooks are still served.
+- `MOVED_TO=motzibread.com` is for a retired deployment (Heroku after the Railway move, #487). It redirects every request: 301 for page loads, 308 for writes. It runs before any other middleware, so it never touches the database.
+- On Heroku at cutover, in this order: scale `worker=0`, `heroku config:set MOVED_TO=motzibread.com`, take Heroku out of maintenance mode. Only one web dyno is needed after that, and the Postgres add-on can go once a backup is safe elsewhere.
+
 ## Analysis Replies (email ingress)
 
 The nightly anomaly report emails have a `Reply-To` of `motzi-analysis-replies@thepuff.co` and a `Message-ID` of `analysis-{id}@motzibread.herokuapp.com`. A Cloudflare Email Worker (`cloudflare/workers/reply-ingress/`) receives replies, reads the analysis id from the `In-Reply-To` header, and POSTs them to `/reply_ingress` on Motzi, where they get stored as `AnalysisReply` records and fed into later prompts.
@@ -194,7 +199,13 @@ bin/prod-logs --since 6h                  # 30m, 6h, 2d, or an ISO time
 bin/prod-logs --since 2d -q "status=5"    # filter (case-insensitive)
 ```
 
-`LogDrain.fetch(since:)` reads it from Ruby; `CaptureDynoMetricsJob` uses it. **Env vars on Heroku:** `LOG_DRAIN_URL` (`https://logs.thepuff.co/motzi`) and `LOG_DRAIN_READ_TOKEN`. The Heroku drain URL carries the write token (`DRAIN_TOKEN`) as basic auth. Both tokens are worker secrets; see the worker's README to rotate them.
+`LogDrain.fetch(since:)` reads it from Ruby; `CaptureDynoMetricsJob` uses it. Both tokens (`DRAIN_TOKEN` to write, `READ_TOKEN` to read) are worker secrets; see the worker's README to rotate them.
+
+How logs get there depends on the platform:
+- **Heroku:** Heroku's logplex drain POSTs to `/motzi/drain`; the drain URL carries `DRAIN_TOKEN` as basic auth. The app ships nothing itself.
+- **Railway** (no log drain feature): the app ships its own Rails log. `LogShipper` (`lib/log_shipper.rb`) tees the production logger's stdout lines into a bounded queue (10k lines; drops and counts when full) and a background thread POSTs batches (500 lines or every 2s) as JSON to `/motzi/ingest` with `Authorization: Bearer <DRAIN_TOKEN>`. Stdout is unchanged, so Railway's own log view still works. Lines read back as `app[web]: …` (Heroku's are `app[web.1]: …`). Only Rails logger output is shipped, not Puma's own stdout.
+
+**Env vars:** both platforms read with `LOG_DRAIN_URL` (`https://logs.thepuff.co/motzi`) and `LOG_DRAIN_READ_TOKEN`. Railway also needs `LOG_SHIP_URL` (same URL) and `LOG_SHIP_TOKEN` (the worker's `DRAIN_TOKEN`); optional `LOG_SHIP_PROCESS` (default `web`). The shipper never runs when `DYNO` is set (Heroku).
 
 ## Email log archive
 
@@ -203,6 +214,10 @@ bin/prod-logs --since 2d -q "status=5"    # filter (case-insensitive)
 - **DuckDB is optional**: `gem "duckdb"` is in the `email_archive` Gemfile group and compiles against libduckdb. Mac: `brew install duckdb`, then `bundle config set --local build.duckdb "--with-duckdb-include=/opt/homebrew/opt/duckdb/include --with-duckdb-lib=/opt/homebrew/opt/duckdb/lib"` and `bundle install`. The Dockerfile and CI install a checksum-pinned libduckdb; bump version + checksums together with the gem. Heroku can't build it (`BUNDLE_WITHOUT=development:test:email_archive`), so there `EmailArchive.available?` is false and nothing is archived.
 - Development and test use a local folder (`tmp/email_archive_store`), never S3.
 - The anomaly eval only replays weeks whose email log is still in Postgres (the week and the 4 before it newer than the cutoff); `rake ai:eval` prints the weeks it skips.
+
+## Database backups
+
+`CaptureDbBackupJob` runs nightly at 3:07am ET: `DbBackup` runs `pg_dump -Fc` of `DATABASE_URL` and uploads it to the private `s3://motzi/backups/postgres/<YYYY-MM-DD>.dump` (checked by size), then keeps the 14 newest dumps plus the earliest of each of the 12 newest months. The same code runs on Heroku (its stack ships pg_dump 18) and Railway (the Dockerfile installs `postgresql-client-18`). A failure goes to error tracking and emails Kyle (`BackupAlertMailer`). To restore: `aws s3 cp s3://motzi/backups/postgres/<date>.dump .`, then `pg_restore --clean --if-exists --no-owner --no-acl -d <database url> <date>.dump` (use `-l` first to list its contents; restore into a scratch database before touching production).
 
 ## Memory monitoring
 

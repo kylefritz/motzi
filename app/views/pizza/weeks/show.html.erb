@@ -22,13 +22,32 @@
   <p class="pk-soft">
     <% case @status %>
     <% when :draft %>
-      Goes live on its own when Motzi sends this week's menu. Have it ready by Saturday 2pm.
+      <% if @own_email %>
+        No bread menu this week. Goes live when it's emailed to subscribers.
+      <% else %>
+        Goes live on its own when Motzi sends this week's menu. Have it ready by Saturday 2pm.
+      <% end %>
     <% when :live %>
       Taking orders now. Each night closes online at its own time.
     <% else %>
       Online orders are closed for this week.
     <% end %>
   </p>
+  <% if @own_email && @menu.emailed_at %>
+    <p class="pk-small pk-soft" id="pizza-sent">Emailed to subscribers <%= @menu.emailed_at.strftime("%a %-m/%-d at %-l:%M%P") %>.</p>
+  <% elsif @own_email && @status != :closed %>
+    <% if !current_user.is_admin? %>
+      <p class="pk-small pk-soft" id="pizza-send-note">Motzi sends the pizza menu out.</p>
+    <% elsif (blocked = @menu.preorder_publish_error) %>
+      <p class="pk-small pk-warn" id="pizza-send-note"><%= blocked %></p>
+    <% else %>
+      <% subscribers = SendWeeklyMenuJob.users_to_email_count(@menu) %>
+      <%= button_to "Email pizza menu to subscribers", send_pizza_kitchen_week_path(@menu),
+                    class: "pk-btn pk-btn-primary pk-btn-block",
+                    form: { id: "pizza-send", onsubmit: "return confirm('Email this pizza menu to #{subscribers} subscribers?')" } %>
+      <p class="pk-small pk-soft">Sends this week's pizzas and nights to everyone on the menu email list, and opens ordering.</p>
+    <% end %>
+  <% end %>
   <% if @previous && @menu.menu_items.none? && @modifiers.none? %>
     <%= button_to "Copy last week (#{(@previous.first_pickup_at || Time.zone.from_week_id(@previous.week_id)).strftime('%b %-d')})",
                   copy_last_week_pizza_kitchen_week_path(@menu), class: "pk-btn pk-btn-outline pk-btn-block" %>

@@ -3,7 +3,7 @@ import _ from "lodash";
 import { formatMoney } from "accounting";
 
 import BakersNote from "./BakersNote";
-import Cart, { useCart, type AddToCartPayload } from "./Cart";
+import Cart, { cartTotal, useCart, type AddToCartPayload } from "./Cart";
 import Title from "./Title";
 import Account from "./Account";
 import Items from "./Items";
@@ -18,7 +18,9 @@ import type {
   CartItem,
   MarketplaceOrderRequest,
   Menu as MenuType,
+  MenuOrder,
   PaymentSubmission,
+  SaveOrder,
 } from "../../types/api";
 
 type AccountInfo = Pick<
@@ -28,16 +30,29 @@ type AccountInfo = Pick<
 
 type MarketplaceProps = {
   menu: MenuType;
-  onCreateOrder: (order: MarketplaceOrderRequest) => Promise<unknown>;
+  onCreateOrder: SaveOrder;
+  // a card-paid order being changed (#489): no payment, and the new cart
+  // may cost no more than the old one
+  editingOrder?: MenuOrder | null;
+  onStopEditing?: () => void;
 };
 
-export default function Marketplace({ menu, onCreateOrder }: MarketplaceProps) {
+export default function Marketplace({
+  menu,
+  onCreateOrder,
+  editingOrder = null,
+  onStopEditing,
+}: MarketplaceProps) {
   const { cart, addToCart, rmCartItem, total, marketplaceItems, payItForward } =
     useCart({
+      order: editingOrder,
       items: menu.items,
     });
   const [submitting, setSubmitting] = useState(false);
-  const [comments, setComments] = useState<string | null>(null);
+  const [comments, setComments] = useState<string | null>(
+    editingOrder?.comments ?? null
+  );
+  const [editError, setEditError] = useState<string | null>(null);
   const [account, setAccount] = useState<AccountInfo>({
     firstName: "",
     lastName: "",
@@ -77,6 +92,26 @@ export default function Marketplace({ menu, onCreateOrder }: MarketplaceProps) {
       price: finalPrice,
       ...payment,
     }).finally(() => setSubmitting(false));
+  };
+
+  // The cart before this edit, at today's prices; the server checks it
+  // against what was paid (OrdersController#reject_adding_to_paid_order!)
+  const paidFor = editingOrder
+    ? (cartTotal({ cart: editingOrder.items, items: menu.items }).price ?? 0)
+    : 0;
+  const cardOrder = editingOrder?.stripeChargeAmount != null;
+  const overPaid = cardOrder && (total.price ?? 0) > paidFor;
+
+  const handleSaveEdit = () => {
+    if (_.isEmpty(cart)) {
+      setEditError("Your order is empty. Add something back to save it.");
+      return;
+    }
+    setSubmitting(true);
+    setEditError(null);
+    onCreateOrder({ comments, cart }, { throwErrors: true })
+      .catch((err: Error) => setEditError(err.message))
+      .finally(() => setSubmitting(false));
   };
 
   const handleAddToCart = (item: AddToCartPayload) => {
@@ -146,36 +181,78 @@ export default function Marketplace({ menu, onCreateOrder }: MarketplaceProps) {
 
       <Cart {...{ cart, menu, rmCartItem: handleRemoveFromCart }} />
 
-      <div className="mt-3">
-        <Account onChange={setAccount} disabled={disabled} />
-      </div>
-      {enablePayWhatYouCan ? (
-        <PayWhatYouCan
-          price={price}
-          onPricedChanged={setPrice}
-          disabled={disabled}
-          tip={tip}
-          onTip={setTip}
-          pricing={pricing}
-        />
+      {editingOrder ? (
+        <div className="mt-3" data-testid="card-order-edit">
+          {cardOrder && (
+            <p className="text-muted">
+              Card orders can be changed as long as the total doesn't go up.
+            </p>
+          )}
+          {(editError || overPaid) && (
+            <p className="text-danger" role="alert">
+              {editError ??
+                "This costs more than your order did. Take something off, or email us to add to a card order."}
+            </p>
+          )}
+          <button
+            type="button"
+            className="btn btn-primary btn-block"
+            disabled={submitting || overPaid || disabled}
+            onClick={handleSaveEdit}
+          >
+            {submitting ? "Saving..." : "Save changes"}
+          </button>
+          <button
+            type="button"
+            className="btn btn-link btn-block"
+            disabled={submitting}
+            onClick={onStopEditing}
+          >
+            Keep my order as is
+          </button>
+          <FeedbackForm />
+        </div>
       ) : (
-        <br />
+        checkout()
       )}
-      <Payment
-        price={_.isEmpty(cart) ? null : totalPrice}
-        stripeApiKey={stripeApiKey}
-        onPay={handlePay}
-        canPay={canPay}
-        maxPrice={pricing.minimum + MAX_ABOVE_MINIMUM}
-        submitting={submitting}
-        disabled={disabled}
-        blockedText={
-          !_.isEmpty(cart) && belowMinimum
-            ? `Enter at least ${formatMoney(pricing.minimum)}`
-            : null
-        }
-      />
-      <FeedbackForm />
     </>
   );
+
+  // paying: who you are, pay what you can, the card (not when editing)
+  function checkout() {
+    return (
+      <>
+        <div className="mt-3">
+          <Account onChange={setAccount} disabled={disabled} />
+        </div>
+        {enablePayWhatYouCan ? (
+          <PayWhatYouCan
+            price={price}
+            onPricedChanged={setPrice}
+            disabled={disabled}
+            tip={tip}
+            onTip={setTip}
+            pricing={pricing}
+          />
+        ) : (
+          <br />
+        )}
+        <Payment
+          price={_.isEmpty(cart) ? null : totalPrice}
+          stripeApiKey={stripeApiKey}
+          onPay={handlePay}
+          canPay={canPay}
+          maxPrice={pricing.minimum + MAX_ABOVE_MINIMUM}
+          submitting={submitting}
+          disabled={disabled}
+          blockedText={
+            !_.isEmpty(cart) && belowMinimum
+              ? `Enter at least ${formatMoney(pricing.minimum)}`
+              : null
+          }
+        />
+        <FeedbackForm />
+      </>
+    );
+  }
 }

@@ -4,7 +4,20 @@ import { parse, shortDate, shortTime } from "../../lib/dates";
 import { useDeadlineContext } from "./Contexts";
 import type { MenuPickupDay } from "../../types/api";
 
-function PickupSchedule({ pickupDays }: { pickupDays: MenuPickupDay[] }) {
+// What the schedule reads from a pickup day: a menu's or a pizza menu's
+// (PreorderPickupDay has these too).
+export type ScheduleDay = Pick<
+  MenuPickupDay,
+  "id" | "pickupAt" | "orderDeadlineAt"
+>;
+
+function PickupSchedule({
+  pickupDays,
+  band = false,
+}: {
+  pickupDays: ScheduleDay[];
+  band?: boolean;
+}) {
   if (!pickupDays || pickupDays.length === 0) return null;
 
   return (
@@ -26,7 +39,8 @@ function PickupSchedule({ pickupDays }: { pickupDays: MenuPickupDay[] }) {
             <br />
             <span>pickup after {shortTime(pickup)}</span>
             <br />
-            <span style={{ fontSize: "0.85em", opacity: 0.7 }}>
+            {/* white on purple needs more than 0.7 to stay easy to read */}
+            <span style={{ fontSize: "0.85em", opacity: band ? 0.85 : 0.7 }}>
               order by {shortDate(deadline)} at {shortTime(deadline)}
             </span>
           </div>
@@ -39,30 +53,43 @@ function PickupSchedule({ pickupDays }: { pickupDays: MenuPickupDay[] }) {
 type TitleProps = {
   menu: {
     name: string;
-    pickupDays: MenuPickupDay[];
+    pickupDays: ScheduleDay[];
   };
+  // the Pizza tab's panel stays mounted next to the Bread tab's, so it needs
+  // its own id (pizza-menu-name)
+  headingId?: string;
+  // "band": inside the Pizza tab's purple band (pizza/styles Band), which
+  // sets the white text; the closed box sits a little tighter
+  variant?: "plain" | "band";
 };
 
-export default function Title({ menu }: TitleProps) {
+export default function Title({
+  menu,
+  headingId = "menu-name",
+  variant = "plain",
+}: TitleProps) {
+  const band = variant === "band";
   const { name, pickupDays } = menu;
   const isClosed = useDeadlineContext().allClosed(menu);
+  // "pizza-menu-name" → "pizza-deadline"; the bread menu keeps "deadline"
+  const prefix = headingId.replace(/menu-name$/, "");
 
   return (
     <>
-      <h2 id="menu-name">{name}</h2>
+      <h2 id={headingId}>{name}</h2>
       {isClosed ? (
         <div
-          id="past-deadline"
-          className="alert alert-secondary text-center py-3 my-4"
+          id={`${prefix}past-deadline`}
+          className={`alert alert-secondary text-center py-3 ${band ? "mt-2 mb-0" : "my-4"}`}
           role="alert"
         >
           <h6 className="alert-heading">Ordering is closed for this menu</h6>
-          <PickupSchedule pickupDays={pickupDays} />
+          <PickupSchedule pickupDays={pickupDays} band={band} />
         </div>
       ) : (
-        <div id="deadline">
+        <div id={`${prefix}deadline`}>
           <small>
-            <PickupSchedule pickupDays={pickupDays} />
+            <PickupSchedule pickupDays={pickupDays} band={band} />
           </small>
         </div>
       )}

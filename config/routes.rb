@@ -82,6 +82,8 @@ Rails.application.routes.draw do
   scope "/pizza/admin", module: :pizza, as: :pizza_kitchen do
     resources :weeks, only: [ :show, :new, :create ] do
       post :copy_last_week, on: :member
+      # admins only: email the pizza menu in a week with no bread menu
+      post :send, on: :member, action: :send_menu, as: :send
       resources :days, only: [ :new, :create, :edit, :update, :destroy ]
       resources :pizzas, only: [ :new, :create, :edit, :update, :destroy ] do
         post :toggle, on: :member

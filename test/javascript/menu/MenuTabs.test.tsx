@@ -34,7 +34,9 @@ function renderMenuTabs({
   regularMenu = true,
   holiday = true,
   pizza = false,
+  guest = false,
 }: {
+  guest?: boolean;
   holidayOrder?: any;
   initialTab?: string;
   regularMenu?: boolean;
@@ -58,7 +60,7 @@ function renderMenuTabs({
         regularMenu={regularMenu ? data.menu : null}
         regularOrder={null}
         setIsEditingOrder={mock(() => {})}
-        user={data.user}
+        user={guest ? null : data.user}
         initialTab={initialTab}
         pizza={
           pizza ? { data: pizzaData, panel: <p>The pizza panel</p> } : null
@@ -234,4 +236,46 @@ test("a hash change to #pizza switches to the Pizza tab", () => {
     window.dispatchEvent(new window.Event("hashchange"));
   });
   expect(selected(/Pizza Mazone/)).toBe("true");
+});
+
+// "all menus should show the subscriber and credits header": once, above
+// whichever tab is open, for a member (or a uid link); never for a guest.
+const headers = () => screen.queryAllByRole("heading", { name: "Subscriber" });
+
+test("a member sees the subscriber and credits header once on every tab", async () => {
+  const user = userEvent.setup();
+  renderMenuTabs({ pizza: true });
+
+  for (const tab of [/week 5/, /Passover/, /Pizza Mazone/]) {
+    const button = screen
+      .getAllByRole("tab")
+      .find((t) => tab.test(t.textContent || ""))!;
+    await user.click(button);
+    expect(button.getAttribute("aria-selected")).toBe("true");
+    expect(headers()).toHaveLength(1);
+    expect(screen.getByText("Kyle Fritz")).toBeTruthy();
+    expect(screen.getAllByRole("heading", { name: "Credits" })).toHaveLength(1);
+    expect(screen.getByText("Not you?")).toBeTruthy();
+  }
+});
+
+test("Email settings works from the Pizza tab", async () => {
+  const user = userEvent.setup();
+  window.history.replaceState({}, "", "/menu#pizza");
+  renderMenuTabs({ pizza: true });
+  expect(selected(/Pizza Mazone/)).toBe("true");
+
+  await user.click(screen.getByText("Email settings"));
+  expect(screen.getByText("Email Settings")).toBeTruthy();
+  await user.click(screen.getByText(/Back to menu/));
+  expect(headers()).toHaveLength(1);
+});
+
+test("a guest sees no subscriber header on any tab", async () => {
+  const user = userEvent.setup();
+  renderMenuTabs({ pizza: true, guest: true });
+  for (const button of screen.getAllByRole("tab")) {
+    await user.click(button);
+    expect(headers()).toHaveLength(0);
+  }
 });

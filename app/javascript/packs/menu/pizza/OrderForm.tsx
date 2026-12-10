@@ -2,6 +2,12 @@
 // 2 · pick pies (as many as the time has room for) and their toppings,
 // 3 · pay with credits or a card. One order is one time; feeding more people
 // is a second order for another time.
+//
+// With `editing`, the same form changes a booked order instead (#489): it
+// starts filled in, its own room and toppings count as free (freeUp), and
+// "Save changes" sends the new cart to PUT /orders/:id. Nothing is charged:
+// a credit order is repriced in credits, a card order may not cost more
+// than was paid.
 import React, { useState } from "react";
 import axios from "axios";
 import { formatMoney } from "accounting";
@@ -14,7 +20,9 @@ import { reportException } from "../../../lib/errorReporter";
 import { httpErrorContext } from "../../../lib/httpErrorContext";
 import type {
   MarketplaceOrderRequest,
+  MyPreorder,
   PaymentSubmission,
+  PreorderEditRequest,
   PreorderResponse,
 } from "../../../types/api";
 import {
@@ -25,6 +33,7 @@ import {
   orderTotals,
   type PayWith,
   type Pie,
+  piesOf,
   shortDay,
   slotLabel,
   slotRoom,
@@ -42,9 +51,27 @@ type Props = {
   data: PreorderResponse;
   uid?: string;
   onPlaced: (data: PreorderResponse) => void;
+  // the booked order being changed; data is already freeUp'd for it
+  editing?: MyPreorder;
+  onStopEditing?: () => void;
 };
 
-export default function OrderForm({ data, uid, onPlaced }: Props) {
+// The slot that is the order's time (the server's strings can differ in
+// format, so compare instants)
+const slotFor = (data: PreorderResponse, order: MyPreorder) => {
+  const day = data.pickupDays.find((d) => d.id === order.pickupDayId);
+  if (!order.pickupSlotAt) return null;
+  const at = parse(order.pickupSlotAt).toMillis();
+  return day?.slots.find((s) => parse(s.at).toMillis() === at)?.at ?? null;
+};
+
+export default function OrderForm({
+  data,
+  uid,
+  onPlaced,
+  editing,
+  onStopEditing,
+}: Props) {
   const menu = data.menu!;
   const { items, modifiers, member, pickupDays } = data;
   const admin = menu.adminCanOrder;
@@ -53,16 +80,25 @@ export default function OrderForm({ data, uid, onPlaced }: Props) {
   const dayOpen = (d: (typeof pickupDays)[number]) =>
     admin || !d.orderingClosed;
   const [dayId, setDayId] = useState<number | undefined>(
-    () => (pickupDays.find(dayOpen) ?? pickupDays[0])?.id
+    () =>
+      editing?.pickupDayId ?? (pickupDays.find(dayOpen) ?? pickupDays[0])?.id
   );
-  const [slotAt, setSlotAt] = useState<string | null>(null);
-  const [pies, setPies] = useState<Pie[]>([]);
-  const [nextKey, setNextKey] = useState(1);
+  const [slotAt, setSlotAt] = useState<string | null>(() =>
+    editing ? slotFor(data, editing) : null
+  );
+  const [pies, setPies] = useState<Pie[]>(() =>
+    editing ? piesOf(editing) : []
+  );
+  const [nextKey, setNextKey] = useState(() => pies.length + 1);
   const canUseCredits = !!member?.canPayWithCredits;
-  const [payWith, setPayWith] = useState<PayWith>(
-    canUseCredits && member!.credits > 0 ? "credits" : "card"
+  const [payWith, setPayWith] = useState<PayWith>(() =>
+    editing
+      ? editing.paidWith
+      : canUseCredits && member!.credits > 0
+        ? "credits"
+        : "card"
   );
-  const [comments, setComments] = useState("");
+  const [comments, setComments] = useState(editing?.comments ?? "");
   const [account, setAccount] = useState<AccountInfo>({
     firstName: "",
     lastName: "",
@@ -80,10 +116,17 @@ export default function OrderForm({ data, uid, onPlaced }: Props) {
   const room = chosen ? slotRoom(chosen, maxPerOrder) : 0;
   const perOrder = maxPerOrder ?? day?.slotCapacity ?? 2;
   const { dollars: total, credits } = orderTotals(pies, items, modifiers);
-  const memberCredits = member?.credits ?? 0;
+  // an edit spends the credits the order already holds too
+  const heldCredits = editing?.paidWith === "credits" ? editing.credits : 0;
+  const memberCredits = (member?.credits ?? 0) + heldCredits;
   // a pizza without a credit price can only be paid for by card
-  const payingCredits =
-    canUseCredits && payWith === "credits" && credits !== null;
+  const payingCredits = editing
+    ? editing.paidWith === "credits"
+    : canUseCredits && payWith === "credits" && credits !== null;
+  // a card order can't go above what was paid
+  const paid = editing?.stripeChargeAmount ?? null;
+  const overPaid =
+    !!editing && editing.paidWith === "card" && paid !== null && total > paid;
   const timeLabel =
     day && chosen ? `${shortDay(day.pickupAt)} ${slotTime(chosen)}` : "";
   const needsPhone = member ? !member.hasPhone : false;
@@ -91,7 +134,7 @@ export default function OrderForm({ data, uid, onPlaced }: Props) {
   const chooseDay = (id: number) => {
     setDayId(id);
     setSlotAt(null);
-    setPies([]);
+    if (!editing) setPies([]); // an edit keeps its pies for the new time
   };
   // a time with less room drops the pies past it
   const chooseSlot = (at: string) => {
@@ -190,12 +233,54 @@ export default function OrderForm({ data, uid, onPlaced }: Props) {
     if (canPay()) send({});
   };
 
+  const save = () => {
+    if (!editing || !day || !chosen) return;
+    setSubmitting(true);
+    setError(null);
+    const changes: PreorderEditRequest = {
+      ...(uid ? { uid } : {}),
+      pickupSlotAt: chosen.at,
+      comments: comments.trim() || null,
+      cart: pies.map((p) => ({
+        itemId: p.itemId,
+        quantity: 1,
+        pickupDayId: day.id,
+        modifierIds: p.modifierIds,
+      })),
+    };
+    console.debug("changing pizza order", editing.id, changes);
+    axios
+      .put(`/orders/${editing.id}.json`, changes)
+      .then(({ data: newData }) => {
+        console.log("pizza order changed", newData);
+        onPlaced(newData as PreorderResponse);
+      })
+      .catch((err) => {
+        const { message } = err.response?.data || {};
+        console.error("Couldn't change pizza order", err, err.response?.data);
+        if (!err.response || err.response.status >= 500) {
+          reportException(err, httpErrorContext("edit_pizza_order", err));
+        }
+        setError(
+          message || `Couldn't save your changes: ${err.message || err}`
+        );
+      })
+      .finally(() => setSubmitting(false));
+  };
+
   const blockedText = !chosen
     ? "Pick a time"
     : pies.length === 0
       ? "Pick your pies"
       : null;
   const shortOfCredits = payingCredits && (credits ?? 0) > memberCredits;
+  // "5 credits (1 more)", for Save changes
+  const creditChange = (() => {
+    if (!editing || !payingCredits || credits === null) return "";
+    const diff = credits - heldCredits;
+    if (diff === 0) return " (no change)";
+    return diff > 0 ? ` (${diff} more)` : ` (${-diff} back to you)`;
+  })();
   // spots per time, drawn as circles on each time (empty open, filled booked)
   const capacity = day?.slotCapacity ?? null;
   const allFull = slots.length > 0 && slots.every((s) => s.remaining < 1);
@@ -380,9 +465,20 @@ export default function OrderForm({ data, uid, onPlaced }: Props) {
 
       <S.Section aria-labelledby="pizza-step-3">
         <S.Title id="pizza-step-3" $muted={!pies.length}>
-          3 · Pay
+          {editing ? "3 · Your note" : "3 · Pay"}
         </S.Title>
-        {canUseCredits && (
+        {editing && editing.paidWith === "card" && (
+          <S.Small $soft data-testid="pizza-card-edit-note">
+            Card orders can be changed as long as the total doesn't go up. You
+            paid {formatMoney(paid ?? 0)}.
+          </S.Small>
+        )}
+        {editing && editing.paidWith === "credits" && (
+          <S.Small $soft>
+            Paid with credits. Changes take or give back the difference.
+          </S.Small>
+        )}
+        {!editing && canUseCredits && (
           <S.PayOptions role="radiogroup" aria-label="Pay with">
             <S.PayOption
               type="button"
@@ -417,8 +513,8 @@ export default function OrderForm({ data, uid, onPlaced }: Props) {
           />
           <small>Allergies, or leave off the basil.</small>
         </S.Field>
-        {!member && <Account onChange={setAccount} />}
-        {needsPhone && (
+        {!member && !editing && <Account onChange={setAccount} />}
+        {needsPhone && !editing && (
           <S.Field>
             Phone
             <input
@@ -450,7 +546,39 @@ export default function OrderForm({ data, uid, onPlaced }: Props) {
             {error}
           </S.ErrorText>
         )}
-        {blockedText || payingCredits ? (
+        {overPaid && !error && (
+          <S.ErrorText role="alert" data-testid="pizza-over-paid">
+            This would cost more than you paid. Email us at {data.contactEmail}{" "}
+            to add to a card order.
+          </S.ErrorText>
+        )}
+        {editing ? (
+          <>
+            <S.ActionButton
+              type="button"
+              disabled={
+                !!blockedText || shortOfCredits || overPaid || submitting
+              }
+              onClick={save}
+            >
+              {blockedText ??
+                (shortOfCredits
+                  ? "Not enough credits"
+                  : overPaid
+                    ? "Costs more than you paid"
+                    : submitting
+                      ? "Saving..."
+                      : `Save changes${creditChange}`)}
+            </S.ActionButton>
+            <S.SecondaryButton
+              type="button"
+              onClick={onStopEditing}
+              disabled={submitting}
+            >
+              Keep my order as is
+            </S.SecondaryButton>
+          </>
+        ) : blockedText || payingCredits ? (
           <S.ActionButton
             type="button"
             disabled={!!blockedText || shortOfCredits || submitting}

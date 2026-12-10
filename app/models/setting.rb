@@ -1,6 +1,6 @@
 # RailsSettings Model
 class Setting < RailsSettings::Base
-  has_paper_trail
+  # Versioned through RailsSettings::Base (config/initializers/paper_trail.rb).
 
   field :menu_id, type: :integer, default: nil
   field :holiday_menu_id, type: :integer, default: nil

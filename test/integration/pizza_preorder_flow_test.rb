@@ -301,15 +301,6 @@ class PizzaPreorderFlowTest < ActionDispatch::IntegrationTest
     assert_equal 2, User.find_by(email: "pizza.fan@example.com").orders.where(menu: @menu).count
   end
 
-  test "customers can't edit a pre-order" do
-    place order_params([ pizza(:plain_red) ])
-    order = Order.last
-    sign_in order.user
-    put "/orders/#{order.id}.json", params: { cart: [ pizza(:plain_red, quantity: 2) ] }, as: :json
-    assert_response :unprocessable_content
-    assert_match "To change a pre-order", JSON.parse(response.body)["message"]
-  end
-
   test "copying a pre-order menu brings toppings, allowed pairs and slots" do
     next_week = Menu.create!(name: "Pizza Mazone", week_id: "26w51", menu_type: "preorder")
     next_week.copy_from(@menu)

@@ -98,7 +98,7 @@
           <% user = order.user %>
           <div class="pk-order <%= "pk-picked" if order.picked_up_at %>" id="order-<%= order.id %>">
             <div class="pk-stack">
-              <span class="pk-heading"><%= user.name %></span>
+              <span class="pk-heading"><%= user.name %><% if order.edited? %> <span class="pk-tag" data-testid="pk-edited">Edited</span><% end %></span>
               <% PizzaKitchen.pies_for(order, @day).each do |order_item| %>
                 <span class="pk-small"><%= "#{order_item.quantity}× " if order_item.quantity > 1 %><%= order_item.display_name %></span>
               <% end %>

@@ -62,7 +62,8 @@ test("Edit Order opens the order form", async () => {
   // Step 2: Click edit to enter editing mode
   await user.click(screen.getByRole("button", { name: "Edit Order" }));
 
-  // Now the marketplace form should be showing (card payment)
+  // Now the order form shows, filled in; saving a change never takes a card
   expect(screen.queryByText("We've got your order!")).toBeNull();
-  expect(screen.getByTestId("payment-element")).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Save changes" })).toBeTruthy();
+  expect(screen.queryByTestId("payment-element")).toBeNull();
 });

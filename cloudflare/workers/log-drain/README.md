@@ -9,6 +9,14 @@ Heroku HTTPS log drain → R2, with 30-day retention. Heroku keeps only the last
   per minute (or per 1MB) under `<app>/YYYY/MM/DD/HH/`. A batch whose frame
   count doesn't match `Logplex-Msg-Count` (truncated or malformed) gets a 400
   so Logplex retries it, and a retried `Logplex-Frame-Id` is stored only once.
+- `POST https://logs.thepuff.co/<app>/ingest`: for an app with no platform
+  drain (Railway), which ships its own log (`LogShipper` in the Rails app).
+  `Authorization: Bearer <DRAIN_TOKEN>`; body
+  `{"lines":[{"t":"<iso time>","source":"app","proc":"web","msg":"…"}]}`
+  (at most 5,000 lines / 1MB). Each record becomes
+  `<t> <source>[<proc>]: <msg>`, one line per row of a multi-line `msg`, and
+  goes through the same buffer and R2 layout as the drain, so reads don't
+  change. An optional `X-Batch-Id` header makes a retried batch store once.
 - `GET https://logs.thepuff.co/<app>/logs?since=30m&until=<iso>&q=<text>`:
   reads them back, oldest first, including the not-yet-flushed buffer.
   `Authorization: Bearer <READ_TOKEN>`. Long windows are paged: repeat the
@@ -43,4 +51,4 @@ secret and update the Heroku config var.
 
 ## Tests
 
-`bun test` (logplex parsing, keys, filters) and `bun run typecheck`.
+`bun test` (logplex and ingest parsing, keys, filters) and `bun run typecheck`.

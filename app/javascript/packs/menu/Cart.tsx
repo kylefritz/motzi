@@ -226,7 +226,7 @@ export default function CartWrapper({
 
 type CartTotal = { price: number | null; credits: number };
 
-function cartTotal({
+export function cartTotal({
   cart,
   items,
 }: {

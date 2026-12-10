@@ -209,7 +209,9 @@ ActiveAdmin.register Menu do
         render "builder"
       end
       row :send_test_email do
-        if menu.preorder?
+        if menu.preorder? && menu.emails_on_its_own?
+          button_to("Send yourself a test pizza email", test_email_admin_menu_path(menu), method: :post)
+        elsif menu.preorder?
           em "Pre-order menus don't send their own email: they're added to the weekly menu email for their week."
         elsif menu.holiday?
           em "Holiday menus don't send emails — announce in the regular weekly menu's subscriber note."
@@ -301,23 +303,13 @@ ActiveAdmin.register Menu do
   #
   # action to make this menu "current" & email it to subscribers
   #
+  # A pre-order menu is emailed only in a week with no regular menu
+  # (Menu#emails_on_its_own?); it stays on its own page afterwards.
   member_action :email_menu, method: :post do
     num_emails = resource.publish_to_subscribers!
-    notice = "Menu '#{resource.name}' was emailed to #{num_emails} subscribers"
-    ActiveAdmin::Comment.create(body: notice,
-                                namespace: "admin",
-                                resource: resource,
-                                author: current_admin_user)
+    notice = resource.record_publish!(num_emails, by: current_admin_user)
 
-    ActivityEvent.log(
-      action: "menu_published",
-      week_id: resource.week_id,
-      description: notice,
-      metadata: { menu_id: resource.id, count: num_emails },
-      user: current_admin_user
-    )
-
-    redirect_to collection_path, notice: notice
+    redirect_to(resource.preorder? ? resource_path : collection_path, notice: notice)
   rescue Menu::PublishError => e
     redirect_to resource_path, alert: e.message
   end

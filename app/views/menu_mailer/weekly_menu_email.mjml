@@ -18,6 +18,26 @@
 
         <mj-divider border-color="#352C63" border-width="2px" padding-top="0" padding-bottom="24px" />
 
+        <% if @menu.preorder? %>
+        <%# ── Pizza-only email: a week with no bread menu ── %>
+        <% if @note_html.present? %>
+        <mj-text font-size="17px" line-height="1.7" color="#2E2927" font-weight="300" padding-bottom="28px">
+          <%= @note_html %>
+        </mj-text>
+        <% end %>
+
+        <%= render partial: "menu_mailer/preorder_block", locals: { preorder: @menu, details: true }, formats: [:html] %>
+        <mj-spacer height="16px" />
+
+        <mj-button background-color="#D5482C" color="#ffffff" font-size="18px" inner-padding="16px 32px" href="<%= current_menu_url(uid: @user.hashid, anchor: "pizza") %>" padding-bottom="28px">
+          Order Pizza
+        </mj-button>
+
+        <mj-divider border-color="#FFECD6" border-width="1px" padding-bottom="16px" />
+
+        <%# ── Credits pay for pizza too (#489) ── %>
+        <%= render partial: "menu_mailer/credits_remaining", formats: [:html] %>
+        <% else %>
         <%# ── Baker's note ── %>
         <mj-text font-size="17px" line-height="1.7" color="#2E2927" font-weight="300" padding-bottom="28px">
           <%= @menu.subscriber_note_html %>
@@ -30,12 +50,7 @@
 
         <%# ── Pizza night or another pre-order that week (#449) ── %>
         <% if @preorder %>
-        <mj-text padding="16px 20px" container-background-color="#F7E4C6" font-size="15px" line-height="1.6" color="#2E2927" padding-bottom="16px">
-          <span style="color: #B8793A; font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase;">Pre-order</span><br />
-          <strong style="color: #352C63; font-size: 18px;"><%= @preorder.name %></strong><br />
-          <%= @preorder.preorder_summary %><br />
-          <a href="<%= preorder_url %>" style="color: #352C63; font-weight: 700;">Pre-order at <%= preorder_url.sub(%r{\Ahttps?://}, "") %></a>
-        </mj-text>
+        <%= render partial: "menu_mailer/preorder_block", locals: { preorder: @preorder, link: preorder_url }, formats: [:html] %>
         <mj-spacer height="16px" />
         <% end %>
 
@@ -48,6 +63,7 @@
 
         <%# ── Credits remaining ── %>
         <%= render partial: "menu_mailer/credits_remaining", formats: [:html] %>
+        <% end %>
       </mj-column>
     </mj-section>
 

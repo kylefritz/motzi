@@ -1,11 +1,15 @@
 // The Pizza tab's read-only pieces (#489): the week's pies, the Bread tab's
 // card, the member's booked orders and the confirmation.
-import React from "react";
+import React, { useState } from "react";
 import styled from "styled-components";
 import { formatMoney } from "accounting";
 
 import { parse } from "../../../lib/dates";
-import type { PlacedPreorder, PreorderResponse } from "../../../types/api";
+import type {
+  MyPreorder,
+  PlacedPreorder,
+  PreorderResponse,
+} from "../../../types/api";
 import { dollars, joinAnd, longDay, shortDay, slotTime } from "./logic";
 import * as S from "./styles";
 
@@ -190,17 +194,51 @@ const CardLink = styled.a`
 const pickupLabel = (iso: string | null) =>
   iso ? `${shortDay(iso)} ${slotTime(iso)}` : "";
 
-// The member's pizza orders on this menu, one per pickup time
-export function BookedOrders({ data }: { data: PreorderResponse }) {
-  if (!data.myOrders.length) return null;
+// The member's pizza orders on this menu, one per pickup time. Until its
+// night closes each can be changed (Edit), and a credit order cancelled,
+// after an inline "are you sure" (a card order needs an email: a refund).
+export function BookedOrders({
+  data,
+  notice,
+  onEdit,
+  onCancel,
+}: {
+  data: PreorderResponse;
+  notice?: string | null;
+  onEdit?: (order: MyPreorder) => void;
+  // resolves once cancelled; rejects with the message to show
+  onCancel?: (order: MyPreorder) => Promise<void>;
+}) {
+  const [confirming, setConfirming] = useState<number | null>(null);
+  const [cancelling, setCancelling] = useState(false);
+  const [error, setError] = useState<{ id: number; text: string } | null>(null);
+  if (!data.myOrders.length && !notice) return null;
+
+  const cancel = (order: MyPreorder) => {
+    if (!onCancel) return;
+    setCancelling(true);
+    setError(null);
+    onCancel(order)
+      .then(() => setConfirming(null))
+      .catch((text: string) => setError({ id: order.id, text }))
+      .finally(() => setCancelling(false));
+  };
+
   return (
     <S.Booked data-testid="pizza-booked">
-      <S.Small>
-        <strong>You're booked</strong>
-      </S.Small>
+      {notice && (
+        <S.Small role="status" data-testid="pizza-booked-notice">
+          <strong>{notice}</strong>
+        </S.Small>
+      )}
+      {data.myOrders.length > 0 && (
+        <S.Small>
+          <strong>You're booked</strong>
+        </S.Small>
+      )}
       <ul>
         {data.myOrders.map((order) => (
-          <li key={order.id}>
+          <li key={order.id} data-testid={`booked-${order.id}`}>
             {pickupLabel(order.pickupSlotAt)}:{" "}
             {order.items
               .map((l) =>
@@ -212,6 +250,55 @@ export function BookedOrders({ data }: { data: PreorderResponse }) {
               : order.stripeChargeAmount !== null
                 ? ` · ${formatMoney(order.stripeChargeAmount)}`
                 : ""}
+            {order.editable && onEdit && confirming !== order.id && (
+              <S.BookedActions>
+                <S.TextButton type="button" onClick={() => onEdit(order)}>
+                  Edit
+                </S.TextButton>
+                {order.cancellable && onCancel && (
+                  <S.TextButton
+                    type="button"
+                    onClick={() => {
+                      setError(null);
+                      setConfirming(order.id);
+                    }}
+                  >
+                    Cancel order
+                  </S.TextButton>
+                )}
+              </S.BookedActions>
+            )}
+            {confirming === order.id && (
+              <S.BookedActions data-testid="pizza-cancel-confirm">
+                <span>
+                  Cancel this order?
+                  {order.paidWith === "credits" &&
+                    ` Your ${order.credits} credits come back.`}
+                </span>
+                <S.SecondaryButton
+                  type="button"
+                  disabled={cancelling}
+                  onClick={() => cancel(order)}
+                >
+                  {cancelling ? "Cancelling..." : "Yes, cancel it"}
+                </S.SecondaryButton>
+                <S.TextButton
+                  type="button"
+                  disabled={cancelling}
+                  onClick={() => setConfirming(null)}
+                >
+                  Keep it
+                </S.TextButton>
+              </S.BookedActions>
+            )}
+            {order.editable && !order.cancellable && (
+              <S.Small $soft data-testid="pizza-card-cancel-note">
+                To cancel a card order, email us at {data.contactEmail}.
+              </S.Small>
+            )}
+            {error?.id === order.id && (
+              <S.ErrorText role="alert">{error.text}</S.ErrorText>
+            )}
           </li>
         ))}
       </ul>
