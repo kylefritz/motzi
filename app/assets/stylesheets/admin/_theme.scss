@@ -68,17 +68,19 @@ body {
   text-transform: uppercase;
 }
 
+// Compact for a mouse (30px). Phones and touch screens get 44px targets:
+// see _mobile.scss and the (pointer: coarse) block at the end of this file.
 @mixin am-btn {
   @include am-flat;
   display: inline-block;
   box-sizing: border-box;
-  min-height: 36px;
+  min-height: 30px;
   margin: 0;
-  padding: 8px 16px;
+  padding: 5px 12px;
   border: 1px solid transparent;
   border-radius: $radius;
   font-family: $accent-font;
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 400;
   line-height: 18px;
   letter-spacing: 0.05rem;
@@ -711,9 +713,9 @@ body {
   .tabs > .nav-tabs li a {
     @include am-flat;
     display: block;
-    min-height: 32px;
+    min-height: 28px;
     margin: 0;
-    padding: 6px 12px;
+    padding: 4px 10px;
     border: 1px solid $line;
     border-radius: 0;
     background: $card;
@@ -914,7 +916,7 @@ body {
   form input[type="search"],
   form textarea,
   form select {
-    padding: 8px 10px;
+    padding: 5px 8px;
     border: 1px solid darken($line, 9%);
     border-radius: $radius;
     background-color: #fff;
@@ -931,8 +933,8 @@ body {
   }
 
   form select {
-    min-height: 36px;
-    padding: 6px 8px;
+    min-height: 30px;
+    padding: 4px 8px;
   }
 
   // An empty note box doesn't need half the screen
@@ -1152,5 +1154,65 @@ body {
     form.active_admin_comment fieldset.inputs {
       border: 0;
     }
+  }
+}
+
+// ─── Touch screens wider than a phone (an iPad): 44px targets ───
+// With a mouse the controls above stay compact. Phones get the same 44px
+// from _mobile.scss, so together the rule is (max-width: 768px), (pointer: coarse).
+@media screen and (min-width: #{$phone + 1px}) and (pointer: coarse) {
+  form input[type="submit"],
+  form input[type="button"],
+  form button,
+  #title_bar .action_items span.action_item > a,
+  #title_bar .action_items span.action_item > .dropdown_menu > a,
+  form.filter_form a.clear_filters_btn,
+  form fieldset.buttons li.cancel a,
+  form fieldset.actions li.cancel a,
+  a.button,
+  a:link.button,
+  a:visited.button,
+  a.action-danger,
+  a.action-disabled,
+  input[type="submit"],
+  input[type="button"] {
+    min-height: $tap;
+    padding: 12px 16px;
+    font-size: 15px;
+  }
+
+  form input[type="text"],
+  form input[type="password"],
+  form input[type="email"],
+  form input[type="number"],
+  form input[type="url"],
+  form input[type="tel"],
+  form input[type="date"],
+  form input[type="time"],
+  form input[type="search"],
+  form select {
+    box-sizing: border-box;
+    min-height: $tap;
+    font-size: 16px;
+  }
+
+  a.table_tools_button,
+  .table_tools .dropdown_menu_button,
+  .ui-tabs-nav li a,
+  .tabs > .nav-tabs li a {
+    min-height: $tap;
+    padding: 12px 14px;
+  }
+
+  #header ul.tabs > li > a,
+  #header #utility_nav li > a {
+    padding-top: 12px;
+    padding-bottom: 12px;
+  }
+
+  // the pickers keep their own look
+  .active_admin form .week-picker button,
+  .active_admin form .user-picker button {
+    min-height: 0;
   }
 }

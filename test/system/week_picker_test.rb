@@ -54,7 +54,7 @@ class WeekPickerSystemTest < ApplicationSystemTestCase
 
     fill_in "Name", with: "Picked on the calendar"
     click_on "Create Menu"
-    assert_text "Picked on the calendar"
+    assert_text(/Picked on the calendar/i) # the admin page title is uppercased in CSS
     assert_equal picked, Menu.unscoped.find_by!(name: "Picked on the calendar").week_id
   end
 
