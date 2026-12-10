@@ -79,7 +79,7 @@ class MenuMailerTest < ActionMailer::TestCase
   test "the pizza block shows a pizza's photo from a lasting app URL, and nothing for a pizza without one" do
     menu = menus(:pizza_night)
     menu.update!(emailed_at: Time.zone.parse("2026-12-07 10:00"))
-    items(:plain_red).image.attach(io: file_fixture("pizza.jpg").open, filename: "pizza.jpg", content_type: "image/jpeg")
+    items(:plain_red).image.attach(io: file_fixture("pizza-imagev23.png").open, filename: "pizza-imagev23.png", content_type: "image/png")
 
     travel_to Time.zone.parse("2026-12-07 10:00") do
       email = MenuMailer.with(user: users(:kyle), menu: menu).weekly_menu_email
@@ -89,9 +89,10 @@ class MenuMailerTest < ActionMailer::TestCase
       imgs = html.css("img[alt='Plain Red Pizza']")
       assert_equal 1, imgs.size
       src = imgs.first["src"]
-      assert_match %r{\Ahttp://localhost:3000/rails/active_storage/representations/redirect/[^?]+/pizza\.jpg\z}, src,
+      assert_match %r{\Ahttp://localhost:3000/rails/active_storage/representations/redirect/[^?]+/plain-red-pizza\.png\z}, src,
                    "an absolute app URL that redirects to storage when opened, so it doesn't expire"
       assert_equal "480", imgs.first["width"]
+      refute_includes email.html_part.body.to_s, "imagev23", "the uploaded file's name never shows"
       assert_empty html.css("img[alt='Sweet & Spicy Pizza']")
       refute_includes email.text_part.body.to_s, "/rails/active_storage", "the text email stays text"
     end

@@ -109,14 +109,15 @@ class PizzaPreorderFlowTest < ActionDispatch::IntegrationTest
   end
 
   test "/pizza.json gives a pizza's photo as a resized picture, and null without one" do
-    items(:plain_red).image.attach(fixture_file_upload("pizza.jpg", "image/jpeg"))
+    items(:plain_red).image.attach(fixture_file_upload("pizza-imagev23.png", "image/png"))
     get "/pizza.json"
     json = JSON.parse(response.body)
     validate_json_schema :preorder, response.body
 
     plain = json["items"].find { |i| i["name"] == "Plain Red Pizza" }
     spicy = json["items"].find { |i| i["name"] == "Sweet & Spicy Pizza" }
-    assert_match %r{\A/rails/active_storage/representations/redirect/.+/pizza\.jpg\z}, plain["image"]
+    assert_match %r{\A/rails/active_storage/representations/redirect/.+/plain-red-pizza\.png\z}, plain["image"]
+    refute_includes response.body, "imagev23", "the uploaded file's name never shows"
     assert_nil spicy["image"]
   end
 

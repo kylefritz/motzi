@@ -25,7 +25,36 @@ class ItemTest < ActiveSupport::TestCase
     item = items(:classic)
     item.image.attach(io: file_fixture("bread-corn.jpg").open, filename: "bread-corn.jpg", content_type: "image/jpeg")
 
-    assert_match %r{/rails/active_storage/blobs/redirect/.+/bread-corn\.jpg\z}, item.image_path
+    assert_match %r{/rails/active_storage/blobs/redirect/.+/classic\.jpg\z}, item.image_path
+  end
+
+  # Kyle: members shouldn't see "/pizza-imagev23.png" in an image URL
+  test "an attached image is named after the item, not the uploaded file" do
+    item = items(:plain_red)
+    item.image.attach(io: file_fixture("pizza-imagev23.png").open, filename: "pizza-imagev23.PNG", content_type: "image/png")
+
+    assert_equal "plain-red-pizza.png", item.reload.image.filename.to_s
+    [ item.image_path, item.photo_path ].each do |path|
+      assert_match %r{/plain-red-pizza\.png\z}, path
+      refute_includes path, "imagev23"
+    end
+
+    item.update!(name: "Red Pie")
+    assert_equal "plain-red-pizza.png", item.reload.image.filename.to_s, "renaming the item leaves the photo's name"
+  end
+
+  test "an already-uploaded blob attached by signed id is renamed too" do
+    blob = ActiveStorage::Blob.create_and_upload!(io: file_fixture("pizza.jpg").open, filename: "IMG_4411.jpg")
+    item = items(:plain_red)
+    item.update!(image: blob.signed_id)
+    assert_equal "plain-red-pizza.jpg", blob.reload.filename.to_s
+  end
+
+  test "image_filename" do
+    assert_equal "plain-red-pizza.jpg", Item.image_filename("Plain Red Pizza", "JPG")
+    assert_equal "sweet-spicy-pizza.png", Item.image_filename("Sweet & Spicy Pizza", "png")
+    assert_equal "item.webp", Item.image_filename("???", "webp")
+    assert_equal "classic", Item.image_filename("Classic", "")
   end
 
   # Item 132 (a letterpress print) was uploaded as a PDF, and the menu's <img>

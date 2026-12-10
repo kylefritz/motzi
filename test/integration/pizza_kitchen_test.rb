@@ -316,7 +316,7 @@ class PizzaKitchenTest < ActionDispatch::IntegrationTest
     item = Item.find_by!(name: "Carrot Cream")
     menu_item = @menu.menu_items.find_by!(item: item)
     assert item.image.attached?
-    assert_equal "pizza.jpg", item.image.filename.to_s
+    assert_equal "carrot-cream.jpg", item.image.filename.to_s, "named after the pizza, not the upload"
     first_blob = item.image.blob
 
     follow_redirect!
@@ -329,8 +329,9 @@ class PizzaKitchenTest < ActionDispatch::IntegrationTest
 
     edit_pizza(menu_item, photo: photo("bread-corn.jpg"))
     assert_redirected_to "/pizza/admin/weeks/#{@menu.id}#pizzas"
-    assert_equal "bread-corn.jpg", item.reload.image.filename.to_s
-    refute_equal first_blob.id, item.image.blob.id
+    refute_equal first_blob.id, item.reload.image.blob.id
+    assert_equal file_fixture("bread-corn.jpg").binread, item.image.download
+    assert_equal "carrot-cream.jpg", item.image.filename.to_s
 
     edit_pizza(menu_item, remove_photo: "1")
     refute item.reload.image.attached?

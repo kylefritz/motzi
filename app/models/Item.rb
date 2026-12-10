@@ -6,6 +6,7 @@ class Item < ApplicationRecord
   has_many :order_items, dependent: :restrict_with_error
   has_paper_trail
   has_one_attached :image
+  before_save :name_new_image
   default_scope { order(Arel.sql("LOWER(items.name)")) }
 
   scope :active, -> { where(archived_at: nil) }
@@ -50,6 +51,15 @@ class Item < ApplicationRecord
     end
   end
 
+  # An image's URL ends in its filename, so it's named after the item
+  # ("plain-red-pizza.jpg"), never the uploaded file ("pizza-imagev23.png").
+  # The migration 20261210130000 renamed the images uploaded before this.
+  def self.image_filename(name, extension)
+    base = name.to_s.parameterize.presence || "item"
+    extension = extension.to_s.downcase
+    extension.present? ? "#{base}.#{extension}" : base
+  end
+
   # Pizza photos, uploaded from a phone in the pizza kitchen. Each size is a
   # JPEG variant, so a 10 MB (or HEIC) original is never what gets served.
   PHOTO_TYPES = %w[image/jpeg image/png image/webp image/heic image/heif image/gif].freeze
@@ -69,5 +79,17 @@ class Item < ApplicationRecord
     return image_path unless representation
 
     Rails.application.routes.url_helpers.rails_representation_path(representation, only_path: true)
+  end
+
+  private
+
+  # Only a newly attached image (the kitchen, ActiveAdmin, or attach); a
+  # renamed item keeps its photo's name.
+  def name_new_image
+    blob = attachment_changes["image"].try(:blob)
+    return unless blob
+
+    blob.filename = self.class.image_filename(name, blob.filename.extension)
+    blob.save! if blob.persisted? && blob.changed? # attached by signed id
   end
 end

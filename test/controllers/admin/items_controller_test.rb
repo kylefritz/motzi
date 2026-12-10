@@ -36,6 +36,20 @@ class Admin::ItemsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
   end
 
+  test "an image uploaded in admin is named after the item, not the uploaded file" do
+    item = items(:classic)
+    patch "/admin/items/#{item.id}", params: { item: { image: fixture_file_upload("pizza-imagev23.png", "image/png") } }
+    assert_redirected_to "/admin/items/#{item.id}"
+    assert_equal "classic.png", item.reload.image.filename.to_s
+
+    get "/admin/items.json"
+    path = JSON.parse(response.body)["items"].find { |i| i["id"] == item.id }["imagePath"]
+    assert_match %r{/classic\.png\z}, path
+    get "/admin/items/#{item.id}"
+    assert_select "img[src*='/classic.png']"
+    [ path, response.body ].each { |text| refute_includes text, "imagev23" }
+  end
+
   test "archive hides the item and unarchive brings it back" do
     item = items(:classic)
 
