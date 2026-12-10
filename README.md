@@ -91,7 +91,7 @@ All recurring jobs run via Solid Queue (`config/recurring.yml`):
 | `AnalyzeAnomaliesJob` | Daily at 9:21pm ET |
 | `clear_solid_queue_finished_jobs` | Daily at 4:15am ET |
 | `TrimAnalyticsJob` | Daily at 4:30am ET |
-| `CaptureDbBackupJob` | Sundays at 3:07am ET |
+| `CaptureDbBackupJob` | Daily at 3:07am ET (pg_dump → S3) |
 
 ### Email
 

@@ -69,6 +69,24 @@ RUN rm -rf node_modules tmp/cache
 
 FROM base
 
+# Postgres 18 client for the nightly pg_dump backup (DbBackup). pg_dump must be
+# the server's major version (18) or newer, and Debian ships an older one, so it
+# comes from the PGDG apt repo. The signing key's fingerprint is checked before
+# apt trusts it; gnupg is only needed for that check and is removed after.
+ARG PGDG_KEY_FINGERPRINT=B97B0AFCAA1A47F044F244A07FCC7D46ACCC4CF8
+RUN apt-get update -qq && \
+    apt-get install --no-install-recommends -y gnupg && \
+    curl -fsSL -o /tmp/pgdg.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc && \
+    gpg --show-keys --with-colons /tmp/pgdg.asc | awk -F: '$1 == "fpr" { print $10; exit }' | grep -qx "$PGDG_KEY_FINGERPRINT" && \
+    gpg --dearmor -o /usr/share/keyrings/pgdg.gpg /tmp/pgdg.asc && \
+    . /etc/os-release && \
+    echo "deb [signed-by=/usr/share/keyrings/pgdg.gpg] https://apt.postgresql.org/pub/repos/apt ${VERSION_CODENAME}-pgdg main" > /etc/apt/sources.list.d/pgdg.list && \
+    apt-get update -qq && \
+    apt-get install --no-install-recommends -y postgresql-client-18 && \
+    apt-get purge -y --auto-remove gnupg && \
+    rm -rf /tmp/pgdg.asc /root/.gnupg /var/lib/apt/lists /var/cache/apt/archives && \
+    pg_dump --version
+
 COPY --from=build /usr/local/lib/libduckdb.so /usr/local/lib/libduckdb.so
 RUN ldconfig
 COPY --from=build "${BUNDLE_PATH}" "${BUNDLE_PATH}"
