@@ -1,4 +1,4 @@
-import { beforeEach, expect, test } from "bun:test";
+import { afterEach, beforeEach, expect, test } from "bun:test";
 import {
   currentSection,
   groupStartsOpen,
@@ -60,10 +60,14 @@ const press = (key: string) =>
     new window.KeyboardEvent("keydown", { key, bubbles: true })
   );
 
-beforeEach(() => {
+// clean before and after: later test files share this document (CI runs the
+// files in a different order than a Mac, and a leftover admin nav broke them)
+const reset = () => {
   document.body.innerHTML = "";
   document.documentElement.className = "";
-});
+};
+beforeEach(reset);
+afterEach(reset);
 
 test("currentSection is the page's own tab, not the group it sits in", () => {
   expect(currentSection(mount("users"))).toBe("Users");

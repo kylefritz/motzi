@@ -58,44 +58,122 @@
 
 // An item's Stock panel (admin/items/_stock_panel)
 .am-stock {
+  max-width: 680px;
+
+  .am-stock-head {
+    margin: 0 0 14px;
+  }
   .am-stock-on-hand {
-    font-size: 20px;
-    margin: 0 0 4px;
+    font-family: $accent-font;
+    text-transform: uppercase;
+    letter-spacing: 0.05rem;
+    font-size: 22px;
+    color: $purple;
+    margin: 0;
     strong {
-      font-size: 28px;
+      font-size: 44px;
+      font-weight: 400;
+      margin-right: 4px;
+    }
+    &.am-stock-out {
+      color: $danger;
     }
   }
-  .am-stock-hint {
+  .am-stock-sub {
     color: $ink-soft;
-    margin: 0 0 12px;
+    margin: 2px 0 0;
   }
+
+  // the arithmetic, like a receipt: counted − shop − online = on hand
   table.am-stock-math {
-    width: auto;
-    margin: 0 0 16px;
-    color: $ink-soft;
+    width: 100%;
+    max-width: 420px;
+    margin: 0 0 18px;
+    background: $wheat;
+    border-radius: $radius-card;
+    border-collapse: separate;
+    border-spacing: 0;
+    padding: 6px 14px 10px;
+    caption {
+      caption-side: top;
+      text-align: left;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: $ink-soft;
+      padding: 0 0 6px;
+    }
     td {
-      padding: 2px 16px 2px 0;
+      padding: 5px 0;
       border: 0;
+      background: transparent;
+      color: $ink;
     }
     td:last-child {
       text-align: right;
       white-space: nowrap;
+      font-family: $accent-font;
+      font-size: 17px;
+      padding-left: 16px;
     }
     .am-stock-total td {
-      color: $ink;
+      border-top: 2px solid $purple;
+      padding-top: 8px;
       font-weight: 600;
-      border-top: 1px solid $line;
+      color: $purple;
+    }
+    .am-stock-total td:last-child {
+      font-size: 22px;
     }
   }
-  .am-stock-form {
+
+  .am-stock-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin: 0 0 12px;
+    @media (max-width: $phone) {
+      grid-template-columns: 1fr;
+    }
+  }
+  .am-stock-card {
+    border: 1px solid $line;
+    border-radius: $radius-card;
+    background: $card;
+    padding: 12px 14px;
+    h4 {
+      margin: 0 0 4px;
+      font-size: 15px;
+      color: $purple;
+    }
+    p {
+      color: $ink-soft;
+      font-size: 13px;
+      margin: 0 0 10px;
+    }
+  }
+  .am-stock-row {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 8px;
-    margin: 0 0 10px;
     input[type="number"] {
-      width: 80px;
+      width: 72px;
     }
+  }
+  .am-stock-start {
+    max-width: 420px;
+    margin: 0 0 12px;
+  }
+  .am-stock-how {
+    margin: 10px 0 14px;
+    padding-left: 20px;
+    li {
+      margin: 0 0 6px;
+    }
+  }
+  .am-stock-stop {
+    margin: 0 0 12px;
   }
   .am-btn {
     @include am-btn;
@@ -104,8 +182,17 @@
   .am-btn-quiet {
     @include am-btn-outline;
   }
+  .am-stock-log summary {
+    cursor: pointer;
+    color: $purple;
+    font-weight: 600;
+  }
   .am-stock-history {
     color: $ink-soft;
     padding-left: 18px;
+    margin: 8px 0 0;
+    span {
+      color: $ink;
+    }
   }
 }

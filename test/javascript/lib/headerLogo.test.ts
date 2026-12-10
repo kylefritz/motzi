@@ -1,10 +1,13 @@
-import { beforeEach, expect, test } from "bun:test";
+import { afterEach, beforeEach, expect, test } from "bun:test";
 import { showHeaderLogo } from "../../../app/javascript/lib/headerLogo";
 
 const img = () => document.getElementById("logo") as HTMLImageElement;
 
 beforeEach(() => {
   document.body.innerHTML = `<img id="logo" src="/assets/motzi-logo.png" alt="Motzi">`;
+});
+afterEach(() => {
+  document.body.innerHTML = "";
 });
 
 test("the Pizza tab shows the chef's logo and other tabs put Motzi's back", () => {

@@ -1,4 +1,4 @@
-import { beforeEach, expect, test } from "bun:test";
+import { afterEach, beforeEach, expect, test } from "bun:test";
 import {
   filtersActive,
   headerLabels,
@@ -61,10 +61,14 @@ const table = (id: string) => document.getElementById(id) as HTMLTableElement;
 const cell = (row: string, col: string) =>
   document.querySelector<HTMLElement>(`#${row} > td.col-${col}`)!;
 
-beforeEach(() => {
+// clean before and after: later test files share this document (CI runs the
+// files in a different order than a Mac, and a leftover admin nav broke them)
+const reset = () => {
   document.body.className = "";
   document.body.innerHTML = "";
-});
+};
+beforeEach(reset);
+afterEach(reset);
 
 test("headerLabels reads the header text, whitespace collapsed", () => {
   document.body.innerHTML = INDEX;

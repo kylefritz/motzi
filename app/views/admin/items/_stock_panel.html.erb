@@ -3,52 +3,90 @@
   <h3>Stock</h3>
   <div class="panel_contents am-stock">
     <% if item.stocked? %>
-      <p class="am-stock-on-hand"><strong><%= item.stock_left %></strong> on hand</p>
+      <% left = item.stock_left %>
+      <div class="am-stock-head">
+        <p class="am-stock-on-hand<%= ' am-stock-out' if left.zero? %>"><strong><%= left %></strong> on hand</p>
+        <p class="am-stock-sub">
+          <%= left.zero? ? "Sold out on every menu it's on." : "Shared by every menu it's on. Customers can't order more than this." %>
+        </p>
+      </div>
+
       <table class="am-stock-math" data-no-cards>
-        <tr><td>Counted <%= item.stock_counted_from.strftime("%a %-m/%-d, %-l:%M%P") %></td><td><%= item.stock %></td></tr>
-        <tr><td>Sold in the shop since</td><td>&minus; <%= item.stock_sold_in_shop %></td></tr>
-        <tr><td>Ordered online since, every menu</td><td>&minus; <%= item.sold_online_since_counted %></td></tr>
-        <tr class="am-stock-total"><td>On hand</td><td><%= item.stock_left %></td></tr>
+        <caption>How we got there</caption>
+        <tr>
+          <td>Counted <%= item.stock_counted_from.strftime("%a %-m/%-d, %-l:%M%P") %></td>
+          <td><%= item.stock %></td>
+        </tr>
+        <tr>
+          <td>Sold in the shop since</td>
+          <td>&minus; <%= item.stock_sold_in_shop %></td>
+        </tr>
+        <tr>
+          <td>Ordered online since, every menu</td>
+          <td>&minus; <%= item.sold_online_since_counted %></td>
+        </tr>
+        <tr class="am-stock-total">
+          <td>On hand</td>
+          <td><%= left %></td>
+        </tr>
       </table>
 
-      <form action="<%= stock_shop_sale_admin_item_path(item) %>" method="post" class="am-stock-form" id="stock-shop-sale">
-        <input type="hidden" name="authenticity_token" value="<%= form_authenticity_token %>">
-        <label for="stock_sold">Sold in the shop</label>
-        <input type="number" min="1" step="1" name="sold" id="stock_sold" value="1" required>
-        <button type="submit" class="am-btn">Record</button>
-      </form>
+      <div class="am-stock-actions">
+        <form action="<%= stock_shop_sale_admin_item_path(item) %>" method="post" class="am-stock-card" id="stock-shop-sale">
+          <input type="hidden" name="authenticity_token" value="<%= form_authenticity_token %>">
+          <h4>Sold some in the shop?</h4>
+          <p>Takes them off what's on hand. Online orders keep counting as usual.</p>
+          <div class="am-stock-row">
+            <label for="stock_sold">Sold</label>
+            <input type="number" min="1" step="1" name="sold" id="stock_sold" value="1" required>
+            <button type="submit" class="am-btn">Record sale</button>
+          </div>
+        </form>
 
-      <form action="<%= stock_recount_admin_item_path(item) %>" method="post" class="am-stock-form" id="stock-recount">
-        <input type="hidden" name="authenticity_token" value="<%= form_authenticity_token %>">
-        <label for="stock_on_hand">Recount: we have</label>
-        <input type="number" min="0" step="1" name="on_hand" id="stock_on_hand" value="<%= item.stock_left %>" required>
-        <button type="submit" class="am-btn">Save count</button>
-      </form>
-      <p class="am-stock-hint">Record shop sales as they happen. Recount after a restock, or when the shelf doesn't match: that becomes the new starting count.</p>
+        <form action="<%= stock_recount_admin_item_path(item) %>" method="post" class="am-stock-card" id="stock-recount">
+          <input type="hidden" name="authenticity_token" value="<%= form_authenticity_token %>">
+          <h4>Counted the shelf?</h4>
+          <p>After a restock, or when the shelf doesn't match. Your number becomes the new starting count.</p>
+          <div class="am-stock-row">
+            <label for="stock_on_hand">We have</label>
+            <input type="number" min="0" step="1" name="on_hand" id="stock_on_hand" value="<%= left %>" required>
+            <button type="submit" class="am-btn">Save count</button>
+          </div>
+        </form>
+      </div>
 
-      <form action="<%= stock_stop_admin_item_path(item) %>" method="post" class="am-stock-form"
+      <form action="<%= stock_stop_admin_item_path(item) %>" method="post" class="am-stock-stop"
             onsubmit="return confirm('Stop counting <%= j item.name %>? Menus will only use their own limits.')">
         <input type="hidden" name="authenticity_token" value="<%= form_authenticity_token %>">
         <button type="submit" class="am-btn am-btn-quiet">Stop counting</button>
       </form>
     <% else %>
-      <p>Not counted: only each menu's own limits apply. Count stock for something you have a fixed number of, like the Dana Bechert cups.</p>
-      <form action="<%= stock_recount_admin_item_path(item) %>" method="post" class="am-stock-form" id="stock-recount">
+      <p class="am-stock-sub">Not counted. Only each menu's own limits apply.</p>
+      <ol class="am-stock-how">
+        <li><strong>Count it once.</strong> Type how many you have, like 6 Dana Bechert cups.</li>
+        <li><strong>Every menu shares it.</strong> Online orders on any menu count down from that number, and customers can't order more than what's left.</li>
+        <li><strong>Sold some in the shop?</strong> Record it here. Restocked? Count again.</li>
+      </ol>
+      <form action="<%= stock_recount_admin_item_path(item) %>" method="post" class="am-stock-card am-stock-start" id="stock-recount">
         <input type="hidden" name="authenticity_token" value="<%= form_authenticity_token %>">
-        <label for="stock_on_hand">We have</label>
-        <input type="number" min="0" step="1" name="on_hand" id="stock_on_hand" required>
-        <button type="submit" class="am-btn">Start counting</button>
+        <div class="am-stock-row">
+          <label for="stock_on_hand">We have</label>
+          <input type="number" min="0" step="1" name="on_hand" id="stock_on_hand" required>
+          <button type="submit" class="am-btn">Start counting</button>
+        </div>
       </form>
     <% end %>
 
     <% history = item.stock_history %>
     <% if history.any? %>
-      <h4>History</h4>
-      <ul class="am-stock-history">
-        <% history.each do |event| %>
-          <li><%= event.created_at.strftime("%-m/%-d %-l:%M%P") %> · <%= event.description %><%= " · #{event.user.first_name}" if event.user %></li>
-        <% end %>
-      </ul>
+      <details class="am-stock-log">
+        <summary>History (<%= history.size %>)</summary>
+        <ul class="am-stock-history">
+          <% history.each do |event| %>
+            <li><span><%= event.created_at.strftime("%-m/%-d %-l:%M%P") %></span> <%= event.description %><%= " · #{event.user.first_name}" if event.user %></li>
+          <% end %>
+        </ul>
+      </details>
     <% end %>
   </div>
 </div>
