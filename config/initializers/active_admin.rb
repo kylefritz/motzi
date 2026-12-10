@@ -285,11 +285,12 @@ ActiveAdmin.setup do |config|
   config.namespace :admin do |admin|
     # Top right on a desktop, the bottom of the "Menu" drawer on a phone.
     admin.build_menu :utility_navigation do |menu|
-      menu.add label: "Pizza kitchen", id: "pizza_kitchen", url: "/admin/pizza", priority: 5
       admin.add_current_user_to_menu menu
       admin.add_logout_button_to_menu menu
     end
     admin.build_menu :default do |menu|
+      # Ezra's pizza kitchen (/admin/pizza), right after the bread Menus tab
+      menu.add label: "🍕 Pizza", id: "pizza_kitchen", url: "/admin/pizza", priority: 2.5
       menu.add label: "Credits", id: "credits", priority: 6
       menu.add label: "Advanced", id: "advanced", priority: 100 do |dev|
         dev.add label: "Jobs", url: "/jobs", html_options: { target: :blank }, priority: 4
