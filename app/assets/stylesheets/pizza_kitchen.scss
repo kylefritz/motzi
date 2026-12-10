@@ -81,15 +81,13 @@ $accent: "Oswald", sans-serif;
 }
 .pk-who {
   font-size: 14px;
+  // Each link stays on one line (What's new, Bakery admin, Sign out)
   a {
     color: #fff;
+    white-space: nowrap;
   }
   a:hover {
     color: $wheat;
-  }
-  // What's new: one line, bold while you're on it
-  .pk-whats-new {
-    white-space: nowrap;
   }
   .pk-whats-new[aria-current="page"] {
     font-weight: 700;
