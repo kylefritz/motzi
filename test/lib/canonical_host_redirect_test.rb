@@ -28,6 +28,14 @@ class CanonicalHostRedirectTest < ActiveSupport::TestCase
     assert_equal 200, status
   end
 
+  test "exempts /up, Railway's deploy healthcheck, which isn't sent with the canonical host" do
+    status, = call(host: "healthcheck.railway.app", path: "/up")
+    assert_equal 200, status
+
+    status, = call(host: "healthcheck.railway.app", path: "/upcoming")
+    assert_equal 301, status
+  end
+
   test "exempts webhooks, which don't follow redirects" do
     %w[/stripe/webhooks /reply_ingress].each do |path|
       status, = call(host: "motzibread.herokuapp.com", path: path)
