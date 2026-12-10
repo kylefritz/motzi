@@ -39,6 +39,57 @@ class Admin::DashboardControllerTest < ActionDispatch::IntegrationTest
     # Fri: regular table (classic + rye + total = 3 rows) + holiday table (almond cake + matzo toffee + total = 3 rows)
     assert_el_count 2, "#what-to-bake-Fri .breads", "two tables: regular and holiday"
     assert_el_count 6, "#what-to-bake-Fri .breads tbody tr", "3 regular + 3 holiday rows"
+
+    # Panel headers include the pickup date so different weeks are unambiguous
+    assert_select "#what-to-bake-Fri h3", text: "Friday 9/25 - What to bake"
+    assert_select "#what-to-bake-Sat h3", text: "Saturday 9/26 - What to bake"
+  end
+
+  test "dashboard wraps multi-week holiday what-to-bake in a grid with unique ids and dates" do
+    weekly = Menu.create!(name: "Weekly Menu 12/10 - 12/12", week_id: "31w49")
+    weekly.pickup_days.create!(pickup_at: Time.zone.parse("2026-12-10 15:00"), order_deadline_at: Time.zone.parse("2026-12-09 21:00"))
+    weekly.pickup_days.create!(pickup_at: Time.zone.parse("2026-12-11 15:00"), order_deadline_at: Time.zone.parse("2026-12-10 21:00"))
+    weekly.pickup_days.create!(pickup_at: Time.zone.parse("2026-12-12 10:00"), order_deadline_at: Time.zone.parse("2026-12-11 21:00"))
+    weekly.make_current!
+
+    holiday = Menu.create!(name: "Holiday Orders for 18th, 19th, and 23rd", week_id: "31w50", menu_type: :holiday)
+    holiday.pickup_days.create!(pickup_at: Time.zone.parse("2026-12-17 15:00"), order_deadline_at: Time.zone.parse("2026-12-15 21:00"))
+    holiday.pickup_days.create!(pickup_at: Time.zone.parse("2026-12-18 15:00"), order_deadline_at: Time.zone.parse("2026-12-16 21:00"))
+    holiday.pickup_days.create!(pickup_at: Time.zone.parse("2026-12-19 10:00"), order_deadline_at: Time.zone.parse("2026-12-17 21:00"))
+    holiday.pickup_days.create!(pickup_at: Time.zone.parse("2026-12-23 15:00"), order_deadline_at: Time.zone.parse("2026-12-21 21:00"))
+    holiday.make_current!
+
+    get "/admin/dashboard"
+    assert_response :success
+
+    assert_select ".what-to-bake-grid[style*='--bake-cols: 3']", 1
+    cards = document_root_element.css(".what-to-bake-grid .what-to-bake-card")
+    assert_equal 7, cards.size
+    assert_equal %w[2026-12-10 2026-12-11 2026-12-12 2026-12-17 2026-12-18 2026-12-19 2026-12-23],
+                 cards.map { |c| c["data-date"] }
+
+    card_ids = cards.map { |c| c["id"] }
+    assert_equal card_ids.uniq, card_ids, "repeated weekdays across weeks must have unique DOM ids"
+    assert_equal %w[
+      what-to-bake-Thu
+      what-to-bake-Fri
+      what-to-bake-Sat
+      what-to-bake-Thu-2026-12-17
+      what-to-bake-Fri-2026-12-18
+      what-to-bake-Sat-2026-12-19
+      what-to-bake-Wed
+    ], card_ids
+
+    headers = cards.map { |c| c.at_css("h3").text.strip }
+    assert_equal [
+      "Thursday 12/10 - What to bake",
+      "Friday 12/11 - What to bake",
+      "Saturday 12/12 - What to bake",
+      "Thursday 12/17 - What to bake",
+      "Friday 12/18 - What to bake",
+      "Saturday 12/19 - What to bake",
+      "Wednesday 12/23 - What to bake"
+    ], headers
   end
 
   test "dashboard shows single table per day when no holiday menu" do

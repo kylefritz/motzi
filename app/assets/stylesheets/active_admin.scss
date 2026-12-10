@@ -1263,6 +1263,46 @@ body.admin_dashboard table.subscribers {
   }
 }
 
+.what-to-bake-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--bake-cols, 3), minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
+
+  > .what-to-bake-card {
+    float: none !important;
+    width: auto !important;
+    margin-right: 0 !important;
+    min-width: 0;
+  }
+
+  .panel {
+    margin-bottom: 0;
+  }
+
+  .what-to-bake-pickup-link {
+    margin-bottom: 8px;
+  }
+
+  .what-to-bake-menu-name {
+    margin: 10px 0 6px !important;
+  }
+
+  table.breads {
+    margin-bottom: 12px;
+
+    &:last-child {
+      margin-bottom: 0;
+    }
+
+    td:last-child,
+    th:last-child {
+      white-space: nowrap;
+      text-align: right;
+    }
+  }
+}
+
 .dash-chart {
   position: relative;
   width: 100%;
@@ -1271,7 +1311,17 @@ body.admin_dashboard table.subscribers {
   overflow: hidden;
 }
 
+@media (max-width: 1100px) {
+  .what-to-bake-grid {
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  }
+}
+
 @media (max-width: 800px) {
+  .what-to-bake-grid {
+    grid-template-columns: 1fr;
+  }
+
   .dash-row.dash-row-wide-narrow,
   .dash-row.dash-row-halves {
     grid-template-columns: 1fr;
