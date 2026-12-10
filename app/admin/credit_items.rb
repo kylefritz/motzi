@@ -8,6 +8,18 @@ ActiveAdmin.register CreditItem do
   filter :quantity
   filter :stripe_charge_amount
 
+  # The member is a search box, not a select of every user.
+  # /admin/credit_items/new?credit_item[user_id]=12 starts with that member.
+  form do |f|
+    f.semantic_errors(*f.object.errors.attribute_names)
+    f.inputs do
+      f.input :user_id, as: :user_picker, label: "Member"
+      f.input :memo
+      f.input :quantity
+    end
+    f.actions
+  end
+
   index do
     selectable_column
     id_column

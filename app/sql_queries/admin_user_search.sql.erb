@@ -1,0 +1,94 @@
+<%#
+  Admin user picker (UserSearch): members matching a search, with enough
+  order and credit context to pick the right one.
+
+  @patterns: ILIKE patterns, one per search word (already escaped and wrapped
+    in %...%). Every word must match the first name, last name, email or
+    additional email.
+  @user_ids: look these users up directly instead (the picker's prefill).
+  @exact_email: lowercased search text; a member whose email is exactly this
+    ranks first.
+  @limit: how many rows to return.
+
+  Ranking: exact email, then members with orders in the last 3 months (most
+  first), then the most recent order, then name. Credits are only summed for
+  the rows returned. The balance mirrors _user_credits.sql.erb.
+%>
+with matched as (
+    select users.id
+    from users
+    where
+    <% if @user_ids %>
+        users.id in (<%= Array(@user_ids).map(&:to_i).join(",") %>)
+    <% else %>
+        <% Array(@patterns).each_with_index do |pattern, i| %>
+        <%= "and" if i > 0 %> (
+            users.first_name ilike <%= quote(pattern) %>
+            or users.last_name ilike <%= quote(pattern) %>
+            or users.email ilike <%= quote(pattern) %>
+            or users.additional_email ilike <%= quote(pattern) %>
+        )
+        <% end %>
+    <% end %>
+),
+order_stats as (
+    select orders.user_id,
+        max(orders.created_at) as last_order_at,
+        count(*) filter (where orders.created_at > now() - interval '3 months') as recent_orders
+    from orders
+    where orders.user_id in (select id from matched)
+    group by orders.user_id
+),
+ranked as (
+    select users.id,
+        users.first_name,
+        users.last_name,
+        users.email,
+        users.additional_email,
+        users.receive_weekly_menu,
+        order_stats.last_order_at,
+        coalesce(order_stats.recent_orders, 0) as recent_orders
+    from users
+        join matched on matched.id = users.id
+        left join order_stats on order_stats.user_id = users.id
+    order by
+        (lower(users.email) = <%= quote(@exact_email.to_s) %>) desc,
+        coalesce(order_stats.recent_orders, 0) desc,
+        order_stats.last_order_at desc nulls last,
+        lower(users.first_name), lower(users.last_name), users.id
+    limit <%= @limit.to_i %>
+),
+last_menu as (
+    select distinct on (orders.user_id) orders.user_id, menus.name as last_menu_name
+    from orders
+        join menus on menus.id = orders.menu_id
+    where orders.user_id in (select id from ranked)
+    order by orders.user_id, orders.created_at desc, orders.id desc
+),
+used_credits as (
+    /* credit orders only, as in _user_credits.sql.erb */
+    select orders.user_id, sum(order_items.quantity * order_items.credits) as value
+    from order_items
+        join orders on orders.id = order_items.order_id
+    where orders.stripe_charge_amount is null
+        and orders.user_id in (select id from ranked)
+    group by orders.user_id
+),
+bought_credits as (
+    select user_id, sum(quantity) as value
+    from credit_items
+    where user_id in (select id from ranked)
+    group by user_id
+)
+select ranked.*,
+    last_menu.last_menu_name,
+    coalesce(bought_credits.value, 0) - coalesce(used_credits.value, 0) as credit_balance
+from ranked
+    left join last_menu on last_menu.user_id = ranked.id
+    left join used_credits on used_credits.user_id = ranked.id
+    left join bought_credits on bought_credits.user_id = ranked.id
+order by
+    (lower(ranked.email) = <%= quote(@exact_email.to_s) %>) desc,
+    ranked.recent_orders desc,
+    ranked.last_order_at desc nulls last,
+    lower(ranked.first_name), lower(ranked.last_name), ranked.id
