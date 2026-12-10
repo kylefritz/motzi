@@ -57,8 +57,9 @@ export default function PayWhatYouCan({
     <>
       <p>
         <small>
-          These are suggested prices based on our costs. We want everyone to
-          have access to healthy food, regardless of ability to pay. If you are
+          These are suggested prices based on our costs. We trust your
+          assessment of what you can pay based on your individual situation,
+          including not paying at all. If you are
           out of work or otherwise in a challenging financial situation please
           pay what you can or nothing at all. If you have the means to pay more
           we would welcome your support in providing for the community and
