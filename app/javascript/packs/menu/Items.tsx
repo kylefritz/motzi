@@ -1,6 +1,6 @@
 import React, { useRef, useState } from "react";
-import { sortBy, isNumber } from "lodash";
-import { weekday } from "../../lib/dates";
+import { sortBy, isNumber, uniqBy } from "lodash";
+import { parse, weekday } from "../../lib/dates";
 
 import Price from "./Price";
 import Quantity from "./Quantity";
@@ -247,24 +247,114 @@ type ItemsProps = {
   ) => void;
 };
 
+type DayOption = { id: number; label: string };
+
+// The pickup days anything on this menu can be picked up, soonest first,
+// labeled "Thu"; "Thu 12/17" when two share a weekday.
+export function dayOptions(items: MenuItem[]): DayOption[] {
+  const days = sortBy(
+    uniqBy(
+      items.flatMap((item) => item.pickupDays),
+      (day) => day.id
+    ),
+    (day) => day.pickupAt
+  );
+  const short = (iso: string) => shortDay(weekday(iso));
+  const counts = new Map<string, number>();
+  days.forEach((day) =>
+    counts.set(short(day.pickupAt), (counts.get(short(day.pickupAt)) || 0) + 1)
+  );
+  return days.map((day) => {
+    const label = short(day.pickupAt);
+    if ((counts.get(label) || 0) < 2) return { id: day.id, label };
+    return {
+      id: day.id,
+      label: `${label} ${parse(day.pickupAt).toFormat("M/d")}`,
+    };
+  });
+}
+
+// "Only Thursday": narrows the menu to what can be picked up that day, and
+// each item's day buttons to just that day. Shown when there's a choice.
+function DayFilter({
+  options,
+  selected,
+  onSelect,
+}: {
+  options: DayOption[];
+  selected: number | null;
+  onSelect: (id: number | null) => void;
+}) {
+  const choices: { id: number | null; label: string }[] = [
+    { id: null, label: "All days" },
+    ...options,
+  ];
+  return (
+    <div
+      className="d-flex flex-wrap align-items-center mt-2"
+      role="group"
+      aria-label="Show items for pickup on"
+      data-testid="day-filter"
+    >
+      <small className="text-muted mr-2 mb-2">Pickup:</small>
+      {choices.map(({ id, label }) => (
+        <button
+          key={id ?? "all"}
+          type="button"
+          aria-pressed={selected === id}
+          className={`btn btn-sm mr-2 mb-2 ${
+            selected === id ? "btn-primary" : "btn-outline-primary"
+          }`}
+          onClick={() => onSelect(id)}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export default function Items({
   items,
   onAddToCart: handleAddToCart,
 }: ItemsProps) {
+  const options = dayOptions(items);
+  const [dayId, setDayId] = useState<number | null>(null);
+  // a day that's gone from the menu (it changed underneath) means all days
+  const selected = options.some((o) => o.id === dayId) ? dayId : null;
+
+  const shown =
+    selected === null
+      ? items
+      : items
+          .filter((i) => i.pickupDays.some((d) => d.id === selected))
+          .map((i) => ({
+            ...i,
+            pickupDays: i.pickupDays.filter((d) => d.id === selected),
+          }));
+
   return (
-    <div className="row mt-2">
-      {items.map((i) => (
-        <Item
-          key={i.id}
-          {...i}
-          onChange={
-            handleAddToCart
-              ? ({ quantity, pickupDayId }) =>
-                  handleAddToCart({ ...i, quantity, pickupDayId })
-              : undefined
-          }
-        />
-      ))}
-    </div>
+    <>
+      {options.length > 1 && (
+        <DayFilter options={options} selected={selected} onSelect={setDayId} />
+      )}
+      <div className="row mt-2">
+        {shown.map((i) => (
+          <Item
+            key={i.id}
+            {...i}
+            onChange={
+              handleAddToCart
+                ? ({ quantity, pickupDayId }) =>
+                    handleAddToCart({ ...i, quantity, pickupDayId })
+                : undefined
+            }
+          />
+        ))}
+        {shown.length === 0 && (
+          <p className="col-12 text-muted">Nothing for that day this week.</p>
+        )}
+      </div>
+    </>
   );
 }
