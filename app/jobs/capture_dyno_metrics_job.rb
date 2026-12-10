@@ -1,3 +1,6 @@
+# Heroku only. Reads log-runtime-metrics lines for every dyno and stores them
+# as `source: "heroku_log"` rows in dyno_metrics. SampleProcessMemoryJob is the
+# host-independent replacement; this one can go once production leaves Heroku.
 class CaptureDynoMetricsJob < ApplicationJob
   queue_as :default
   limits_concurrency to: 1, key: "capture_dyno_metrics"
@@ -14,6 +17,10 @@ class CaptureDynoMetricsJob < ApplicationJob
   class DynoKilled < StandardError; end
 
   def perform
+    # Heroku sets DYNO on every dyno. Elsewhere (Railway) there are no
+    # log-runtime-metrics lines to read; SampleProcessMemoryJob covers memory.
+    return if ENV["DYNO"].blank?
+
     log_content = recent_logs
     return if log_content.nil?
 

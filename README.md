@@ -87,7 +87,8 @@ All recurring jobs run via Solid Queue (`config/recurring.yml`):
 | `SendDayOfReminderJob` | Hourly at :05 |
 | `SendHaventOrderedReminderJob` | Hourly at :15 |
 | `UptimeCheckJob` | Every 5 minutes |
-| `CaptureDynoMetricsJob` | Twice an hour (:03, :33) |
+| `SampleProcessMemoryJob` | Every 10 minutes (:01, :11, …) |
+| `CaptureDynoMetricsJob` | Twice an hour (:03, :33), Heroku only |
 | `AnalyzeAnomaliesJob` | Daily at 9:21pm ET |
 | `clear_solid_queue_finished_jobs` | Daily at 4:15am ET |
 | `TrimAnalyticsJob` | Daily at 4:30am ET |

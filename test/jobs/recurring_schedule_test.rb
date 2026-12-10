@@ -21,6 +21,7 @@ class RecurringScheduleTest < ActiveSupport::TestCase
       trim_analytics
       analyze_anomalies
       capture_dyno_metrics
+      sample_process_memory
       capture_db_backup
       uptime_check
       archive_email_messages

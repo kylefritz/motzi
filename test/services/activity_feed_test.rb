@@ -362,7 +362,7 @@ class ActivityFeedTest < ActiveSupport::TestCase
     feed = ActivityFeed.new(week_id)
     text = feed.to_text
 
-    assert_match(/Dyno Memory/, text)
+    assert_match(/App Memory/, text)
     assert_match(/web\.1/, text)
     assert_match(/max 504MB/, text)
     assert_match(/web\.1: .* — no R15 kills/, text)
@@ -385,6 +385,40 @@ class ActivityFeedTest < ActiveSupport::TestCase
     assert_includes text, "Error R15 (Memory quota vastly exceeded)"
     assert_no_match(/R14/, text)
     assert_no_match(/RoutingError|INFO -- :/, text, "scanner 404s and INFO request logs are not app errors")
+  end
+
+  test "to_text reports in-process memory with its threshold, episodes and restarts" do
+    DynoMetric.delete_all
+    week_id = Time.zone.now.week_id
+    week_start = Time.zone.from_week_id(week_id)
+    first_boot = week_start - 1.day
+    second_boot = week_start + 3.hours
+    [ [ 450, first_boot ], [ 1100, first_boot ], [ 1150, first_boot ], [ 1200, first_boot ], [ 380, second_boot ] ]
+      .each_with_index do |(rss, booted_at), i|
+        DynoMetric.create!(source: DynoMetric::PROCESS, dyno: "motzi", recorded_at: week_start + (i * 10).minutes,
+                           memory_rss: rss, memory_total: rss, memory_threshold: 1024, process_count: 2, booted_at: booted_at)
+      end
+
+    text = ActivityFeed.new(week_id).to_text
+
+    assert_includes text, "== App Memory =="
+    assert_includes text, "motzi (in-process): avg 856MB / max 1200MB RSS across 2 processes (warns above 1024MB) — " \
+                          "1 HIGH-MEMORY EPISODE (over the line 3+ samples in a row), 1 restart"
+    assert_no_match(/R15/, text, "no Heroku rows, so no R15 wording")
+  end
+
+  test "Heroku-era rows and in-process rows for the same dyno stay separate" do
+    DynoMetric.delete_all
+    week_id = Time.zone.now.week_id
+    week_start = Time.zone.from_week_id(week_id)
+    DynoMetric.create!(dyno: "worker.1", recorded_at: week_start + 1.hour, memory_total: 900, memory_quota: 512)
+    DynoMetric.create!(source: DynoMetric::PROCESS, dyno: "worker.1", recorded_at: week_start + 1.hour,
+                       memory_rss: 480, memory_total: 480, memory_threshold: 1024, process_count: 1, booted_at: week_start)
+
+    text = ActivityFeed.new(week_id).to_text
+
+    assert_match(/^  worker\.1: avg 900MB .* — no R15 kills$/, text)
+    assert_match(/^  worker\.1 \(in-process\): avg 480MB .* — no high-memory episodes, 0 restarts$/, text)
   end
 
   # Analysis 5842 read its own in-progress run as a failed job.
@@ -437,7 +471,7 @@ class ActivityFeedTest < ActiveSupport::TestCase
     feed = ActivityFeed.new(@week_id)
     text = feed.to_text
 
-    assert_no_match(/Dyno Memory/, text)
+    assert_no_match(/App Memory/, text)
   end
 
   test "to_text includes Application Errors section when error events exist" do

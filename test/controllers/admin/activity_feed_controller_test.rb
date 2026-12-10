@@ -34,14 +34,19 @@ class Admin::ActivityFeedControllerTest < ActionDispatch::IntegrationTest
   end
 
   # Regression for error_events #2312 (OpenStruct NameError in this panel).
-  test "get index renders the dyno memory panel from the fixture metrics" do
+  test "get index renders the app memory panel from the fixture metrics" do
     get "/admin/activity_feed"
 
     assert_response :success
+    assert_select "h3", text: "App Memory"
     assert_select "td", text: "worker.1"
     assert_select "td", text: "1034MB" # worker.1 max
     assert_select "td", text: "114" # worker.1 R14s across two samples
     assert_select ".dyno-errors li", minimum: 1
+    # In-process samples: their own row, judged against MEMORY_WARN_MB.
+    assert_select "td", text: "app (in-process)"
+    assert_select "td", text: "1024MB"
+    assert_select "td", text: "50%" # 508MB max of 1024MB
   end
 
   test "get prompt_preview" do

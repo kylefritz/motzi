@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_09_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_10_120000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pg_stat_statements"
@@ -273,6 +273,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_120000) do
     t.datetime "recorded_at", null: false
     t.datetime "updated_at", null: false
     t.integer "r15_count", default: 0
+    t.string "source", default: "heroku_log", null: false
+    t.integer "process_count"
+    t.float "memory_threshold"
+    t.datetime "booted_at"
     t.index [ "dyno", "recorded_at" ], name: "index_dyno_metrics_on_dyno_and_recorded_at"
   end
 

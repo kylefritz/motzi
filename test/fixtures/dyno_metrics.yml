@@ -46,3 +46,28 @@ logplex:
   recorded_at: <%= this_week(2.hours) %>
   errors_summary: |
     2026-09-13T04:10:00.000000+00:00 heroku[logplex]: Error L10 (output buffer overflow): 3 messages dropped since 2026-09-13T04:09:00+00:00.
+
+# In-process samples (SampleProcessMemoryJob): RSS of the process tree that
+# runs the jobs, judged against MEMORY_WARN_MB. Shaped like Railway's single
+# Puma + Solid Queue process.
+app_process_morning:
+  dyno: app
+  source: process
+  memory_total: 431
+  memory_rss: 431
+  memory_threshold: 1024
+  process_count: 1
+  booted_at: <%= this_week(2.days) %>
+  r14_count: 0
+  recorded_at: <%= this_week(5.hours) %>
+
+app_process_evening:
+  dyno: app
+  source: process
+  memory_total: 508
+  memory_rss: 508
+  memory_threshold: 1024
+  process_count: 1
+  booted_at: <%= this_week(2.days) %>
+  r14_count: 0
+  recorded_at: <%= this_week(30.minutes) %>
