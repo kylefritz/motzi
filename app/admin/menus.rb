@@ -142,7 +142,8 @@ ActiveAdmin.register Menu do
       else
         input :week_id, as: :select, collection: week_options(menu, taken, drafts), include_blank: false,
               selected: default_week_id(menu, taken),
-              input_html: { data: WeekPicker.select_data(type_source: "menu_menu_type") }
+              input_html: { data: WeekPicker.select_data(type_source: "menu_menu_type") },
+              wrapper_html: { "data-whats-new": "week-picker" }
       end
       input :name
       para style: "margin-left: 20%; padding-left: 8px" do

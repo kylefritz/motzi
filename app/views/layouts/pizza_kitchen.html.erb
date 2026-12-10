@@ -24,7 +24,7 @@
         <a href="/signout">Sign out</a>
       </span>
     </div>
-    <nav class="pk-tabs" aria-label="Pizza kitchen">
+    <nav class="pk-tabs" aria-label="Pizza kitchen" data-whats-new="pizza-kitchen-tabs">
       <% [ [ "Menu", "week" ], [ "Prep", "prep" ], [ "Orders", "tonight" ], [ "Accounting", "accounting" ] ].each do |label, key| %>
         <%= link_to label, kitchen_tab_path(key, @menu), class: "pk-tab", aria: { current: (tab == key ? "page" : nil) } %>
       <% end %>

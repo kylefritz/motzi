@@ -8,7 +8,7 @@ class UserPickerInput
   def to_html
     input_wrapping do
       label_html <<
-        template.content_tag(:div, "", data: {
+        template.content_tag(:div, "", "data-whats-new": "member-picker", data: {
           user_picker: true,
           name: "#{object_name}[#{method}]",
           input_id: input_html_options[:id],

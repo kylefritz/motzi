@@ -1,7 +1,7 @@
 <%# The dashboard's first row: the three things admin is opened for on a
     phone. menu: the current menu. pickup_days: one per date from today on
     (AdminPagesHelper#quick_bar_pickup_days). today: a Date. %>
-<div class="ap-quickbar" id="quick-bar">
+<div class="ap-quickbar" id="quick-bar" data-whats-new="admin-quick-bar">
   <form action="<%= admin_users_path %>" method="get" role="search" class="ap-search-form">
     <label for="ap-quick-search" class="ap-visually-hidden">Find a member</label>
     <%= tag.div class: "ap-picker", data: {

@@ -45,7 +45,7 @@
       </footer>
       <% elsif current_user&.pizza_chef? %>
       <footer class="text-center mt-5">
-        <small><%= link_to "Pizza kitchen", pizza_kitchen_path %></small>
+        <small><%= link_to "Pizza kitchen", pizza_kitchen_path, "data-whats-new": "pizza-kitchen-link" %></small>
       </footer>
       <% end %>
     </div>
