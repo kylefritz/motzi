@@ -1,0 +1,111 @@
+// What's New (app/views/whats_new/_entries.html.erb), on /admin/whats_new
+// (active_admin.scss) and the pizza kitchen's page (pizza_kitchen.scss).
+// Design-system colors, written out so both stylesheets can use it. The
+// "Show me" pulse lives in app/javascript/lib/whatsNewHighlight.ts.
+
+// The dot on the What's new menu item: something new since your last visit.
+.whats-new-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-left: 6px;
+  vertical-align: middle;
+  border-radius: 50%;
+  background: #d5482c;
+  box-shadow: 0 0 0 2px #fff;
+}
+
+// On a phone the tab is in the closed drawer, so the Menu button carries the
+// dot (entrypoints/admin_mobile.ts adds am-has-new).
+.am-nav-toggle.am-has-new::after {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-left: 6px;
+  vertical-align: middle;
+  border-radius: 50%;
+  background: #d5482c;
+}
+
+.wn {
+  max-width: 680px;
+  color: #2e2927;
+}
+.wn-intro {
+  color: #6b615b;
+  margin: 0 0 16px;
+}
+.wn-entry {
+  background: #fff;
+  border: 1px solid #e9dcc6;
+  border-radius: 6px;
+  padding: 16px;
+  margin: 0 0 12px;
+}
+.wn-date {
+  margin: 0 0 4px;
+  color: #6b615b;
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.05rem;
+}
+.wn .wn-title {
+  margin: 0 0 6px;
+  color: #352c63;
+  font-size: 20px;
+  line-height: 1.25;
+  font-weight: 600;
+  text-transform: none;
+  letter-spacing: 0;
+  border: 0;
+  padding: 0;
+  background: none;
+}
+.wn-body {
+  margin: 0 0 12px;
+  line-height: 1.5;
+}
+.wn-shot {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 0 0 12px;
+  border: 1px solid #e9dcc6;
+  border-radius: 4px;
+}
+.wn-shot-phone {
+  max-width: 300px;
+}
+.wn-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin: 0;
+}
+.wn .wn-show-me {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid #352c63;
+  border-radius: 4px;
+  color: #352c63;
+  font-family: "Oswald", sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.05rem;
+  text-decoration: none;
+}
+.wn .wn-show-me:hover {
+  background: #f7e4c6;
+}
+.wn-meta {
+  color: #6b615b;
+  font-size: 14px;
+}
+@media (max-width: 768px), (pointer: coarse) {
+  .wn .wn-show-me {
+    min-height: 44px;
+  }
+}

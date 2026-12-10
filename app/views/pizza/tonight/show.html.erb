@@ -118,7 +118,7 @@
                 <%= order.stripe_charge_amount.nil? ? "Paid with #{pluralize(order.credits, 'credit')}" : "Paid by card #{number_to_currency(order.stripe_charge_amount)}" %>
               </span>
               <% if @day.slotted? %>
-                <details class="pk-move">
+                <details class="pk-move" data-whats-new="pizza-move-order">
                   <summary>Move to another time</summary>
                   <%= form_with url: pizza_kitchen_move_order_path(order), method: :patch, class: "pk-move-form" do |f| %>
                     <label class="pk-visually-hidden" for="move-<%= order.id %>">New pickup time for <%= user.name %></label>

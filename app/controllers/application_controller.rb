@@ -25,8 +25,10 @@ class ApplicationController < ActionController::Base
     # used by active admin to keep out non-admins
     return if current_user&.is_admin?
 
-    # a pizza chef who types /admin wants his kitchen
+    # a pizza chef who types /admin wants his kitchen; What's New has a
+    # kitchen page of its own with the entries a chef may read
     if current_user&.pizza_chef? && request.path.start_with?("/admin")
+      return redirect_to pizza_kitchen_whats_new_path if request.path.start_with?("/admin/whats_new")
       return redirect_to pizza_kitchen_path
     end
 
@@ -62,6 +64,13 @@ class ApplicationController < ActionController::Base
     Setting.preorders_public? || pizza_previewer?
   end
   helper_method :preorders_visible?, :current_admin_user, :pizza_previewer?
+
+  # The dot on the What's new menu item (admin tabs, the kitchen's tabs): an
+  # entry this user can read is newer than their last visit.
+  def whats_new_unseen?
+    WhatsNew.unseen?(current_user)
+  end
+  helper_method :whats_new_unseen?
 
   def push_gon
     gon.push({

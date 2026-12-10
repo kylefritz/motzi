@@ -1,0 +1,148 @@
+# What's New. Newest first; within one date the order here is the order shown.
+# Each entry ships in the same PR as its feature (see "What's New" in CLAUDE.md
+# and the whats-new skill). Shown at /admin/whats_new (staff) and
+# /admin/pizza/whats_new (pizza chefs).
+#
+#   date:        ship date
+#   title:       a few words; also names the screenshots folder (parameterized)
+#   body:        1-3 sentences on what you can now do
+#   audience:    who may read it, no wider than the feature's own gate:
+#                admins (staff), chefs (pizza chefs, plus staff), members (anyone signed in)
+#   href:        the page the feature lives on (a path in the app)
+#   highlight:   the data-whats-new="<key>" tag on that page
+#   example:     optional; swaps href for a real record per reader (WhatsNewExamples::KINDS)
+#   prs:         PR numbers (linked for staff)
+#   landed_by:   GitHub logins of whoever merged the PRs; required with prs. Each needs a
+#                name under landers: below. Shown to every reader as "Landed by <name>".
+#   screenshots: optional; webp files in config/whats_new/screenshots/<title-key>/, each with alt
+
+entries:
+  - date: 2026-12-10
+    title: What's New
+    body: >-
+      This page lists what shipped, newest first. Show me takes you straight to the new thing and
+      makes it blink. A red dot on What's new means there's something you haven't seen.
+    audience: chefs
+    href: /admin/whats_new
+    example: whats_new_page
+    highlight: whats-new-menu
+    prs: [ 554 ]
+    landed_by: [ kylefritz ]
+
+  - date: 2026-12-10
+    title: Count an item's stock, shop sales included
+    body: >-
+      An item's page has a Stock panel: set how many you have, record sales in the shop as they
+      happen, and online orders on every menu count against the same number. Recount after a
+      restock. The menu builder shows what's on hand, and the menu never offers more than that.
+    audience: admins
+    href: /admin/items
+    example: stocked_item
+    highlight: item-stock
+    prs: [ 549 ]
+    landed_by: [ kylefritz ]
+    screenshots:
+      - file: stock-panel.webp
+        alt: "The Stock panel on an item's page: counted 6, sold 2 in the shop, 4 on hand, with Record and Save count"
+
+  - date: 2026-12-10
+    title: Holiday menus show the date on each pickup day
+    body: >-
+      When a menu's pickup days fall in two different weeks, like the holiday menu, every day shows
+      its date: Thu 12/17, Wed 12/23. The day filter, the item buttons and the cart all show it. A
+      usual Thursday to Saturday week is unchanged.
+    audience: admins
+    href: /menu
+    highlight: pickup-day-filter
+    prs: [ 548 ]
+    landed_by: [ kylefritz ]
+    screenshots:
+      - file: pickup-days.webp
+        alt: "The holiday menu on a phone: pickup day buttons Thu 12/17, Fri 12/18, Sat 12/19 and Wed 12/23"
+
+  - date: 2026-12-10
+    title: A note for pizza customers, and the Pizza Mazone logo
+    body: >-
+      The kitchen's Menu tab has a Note for customers box: say what makes the pizza special, and it
+      shows under the banner on the Pizza tab. While the Pizza tab is open, the top of the page
+      shows the Pizza Mazone logo, and you can upload a new one in the Logo section.
+    audience: chefs
+    href: /admin/pizza
+    highlight: pizza-note
+    prs: [ 546 ]
+    landed_by: [ kylefritz ]
+    screenshots:
+      - file: kitchen-note.webp
+        alt: "The pizza kitchen's Note for customers box with Save note, and the Logo section with the Pizza Mazone logo"
+
+  - date: 2026-12-10
+    title: Move a bread order to another pickup day
+    body: >-
+      When someone's schedule changes, open their order and use Move to another pickup day. It
+      emails them the new day unless you uncheck the box, and it skips the day's item limits,
+      telling you if an item isn't usually offered that day.
+    audience: admins
+    href: /admin/orders
+    example: movable_order
+    highlight: move-pickup-day
+    prs: [ 543 ]
+    landed_by: [ kylefritz ]
+    screenshots:
+      - file: move-panel.webp
+        alt: "The Move to another pickup day panel: picks up Friday, move to Thursday, Email them the new day, Move"
+
+  - date: 2026-12-10
+    title: Edit the words on the marketing site
+    body: >-
+      Admin, then Marketing Site, has a box for every block of words on motzibread.com: the banner
+      at the top of every page (where holiday closings go), Home, Our Process, How It Works and
+      Contact Us. Press Save and it's live. Empty a box to put the original back.
+    audience: admins
+    href: /admin/marketing_site
+    highlight: marketing-site
+    prs: [ 541 ]
+    landed_by: [ kylefritz ]
+    screenshots:
+      - file: marketing-site.webp
+        alt: "Admin, Marketing Site on a phone: the banner's first and second lines, ready to edit"
+
+  - date: 2026-12-10
+    title: Pizza has its own admin tab
+    body: >-
+      The pizza kitchen is in the main admin tabs as Pizza, right after Orders. On a phone it's in
+      the Menu drawer, in the same order.
+    audience: admins
+    href: /admin
+    highlight: pizza-tab
+    prs: [ 540 ]
+    landed_by: [ kylefritz ]
+
+  - date: 2026-12-10
+    title: Closed pickup days are crossed out on the menu
+    body: >-
+      Once ordering for a pickup day has closed, its button in the menu's Pickup filter is crossed
+      out. It still filters, so people can see what that day had.
+    audience: admins
+    href: /menu
+    highlight: pickup-day-filter
+    prs: [ 539 ]
+    landed_by: [ kylefritz ]
+    screenshots:
+      - file: day-filter.webp
+        alt: "The menu's Pickup filter with Thurs crossed out and Fri and Sat open"
+
+  - date: 2026-12-10
+    title: Move a pizza order to any pickup time
+    body: >-
+      On the kitchen's Orders tab, each order has Move to another time, even to a time that's
+      already full. It emails them the new time unless you uncheck the box. Online orders still
+      stop at the usual limit.
+    audience: chefs
+    href: /admin/pizza/tonight
+    highlight: pizza-move-order
+    prs: [ 538 ]
+    landed_by: [ kylefritz ]
+
+# GitHub login => the name the page credits for landing a PR.
+landers:
+  kylefritz: Kyle

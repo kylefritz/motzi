@@ -107,7 +107,7 @@ ActiveAdmin.register Order do
     days_with_items = order.pickup_days_with_items
     other_days = order.menu.pickup_days.to_a
     if !order.menu.preorder? && days_with_items.any? && other_days.size > 1
-      panel "Move to another pickup day" do
+      panel "Move to another pickup day", "data-whats-new": "move-pickup-day" do
         form action: move_pickup_day_admin_order_path(order), method: :post, class: "ap-move-pickup-day" do
           input type: "hidden", name: "authenticity_token", value: form_authenticity_token
           input type: "hidden", name: "_method", value: "patch"

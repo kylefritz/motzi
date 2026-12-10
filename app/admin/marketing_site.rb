@@ -23,7 +23,8 @@ ActiveAdmin.register_page "Marketing Site" do
       input type: :hidden, name: :authenticity_token, value: form_authenticity_token
 
       MarketingCopy::PAGES.each do |page, info|
-        panel info[:name], id: "ms-#{page}" do
+        whats_new = page == "banner" ? { "data-whats-new": "marketing-site" } : {}
+        panel info[:name], id: "ms-#{page}", **whats_new do
           para class: "ms-page-link" do
             a "View page →", href: info[:path], target: "_blank", rel: "noopener"
           end

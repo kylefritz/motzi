@@ -307,6 +307,7 @@ function DayFilter({
       role="group"
       aria-label="Show items for pickup on"
       data-testid="day-filter"
+      data-whats-new="pickup-day-filter"
     >
       <small className="text-muted mr-2 mb-2">Pickup:</small>
       {choices.map(({ id, label, closed }) => (

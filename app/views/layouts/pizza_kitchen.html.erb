@@ -8,15 +8,23 @@
   <%= tag.link(rel: "icon", href: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🍕%3C/text%3E%3C/svg%3E") %>
   <%= csrf_meta_tags %>
   <%= stylesheet_link_tag "pizza_kitchen", media: "all" %>
+  <%# What's New "Show me" links: scroll to the feature and make it blink %>
+  <%= vite_typescript_tag "whats_new_highlight" %>
 </head>
 <body class="pk<%= " #{yield(:body_class)}" if content_for?(:body_class) %>">
   <header class="pk-header">
     <div class="pk-header-top">
       <span class="pk-brand"><%= kitchen_title %></span>
-      <span class="pk-who"><%= current_user.first_name.presence || current_user.email %> · <a href="/signout">Sign out</a></span>
+      <% tab = content_for(:tab) %>
+      <span class="pk-who">
+        <%= current_user.first_name.presence || current_user.email %> ·
+        <%# What's New (Pizza::WhatsNewController), with a dot until you've seen the newest entry %>
+        <%= link_to pizza_kitchen_whats_new_path, class: "pk-whats-new", "data-whats-new": "whats-new-menu",
+                    aria: { current: (tab == "whats_new" ? "page" : nil) } do %>What's new<% if whats_new_unseen? %><span class="whats-new-dot" title="New since your last visit"></span><% end %><% end %> ·
+        <a href="/signout">Sign out</a>
+      </span>
     </div>
     <nav class="pk-tabs" aria-label="Pizza kitchen">
-      <% tab = content_for(:tab) %>
       <% [ [ "Menu", "week" ], [ "Prep", "prep" ], [ "Orders", "tonight" ], [ "Accounting", "accounting" ] ].each do |label, key| %>
         <%= link_to label, kitchen_tab_path(key, @menu), class: "pk-tab", aria: { current: (tab == key ? "page" : nil) } %>
       <% end %>

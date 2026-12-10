@@ -290,7 +290,8 @@ ActiveAdmin.setup do |config|
     end
     admin.build_menu :default do |menu|
       # Ezra's pizza kitchen (/admin/pizza), right after Orders
-      menu.add label: "🍕 Pizza", id: "pizza_kitchen", url: "/admin/pizza", priority: 4.5
+      menu.add label: "🍕 Pizza", id: "pizza_kitchen", url: "/admin/pizza", priority: 4.5,
+               html_options: { "data-whats-new": "pizza-tab" }
       menu.add label: "Credits", id: "credits", priority: 6
       menu.add label: "Advanced", id: "advanced", priority: 100 do |dev|
         dev.add label: "Jobs", url: "/jobs", html_options: { target: :blank }, priority: 4

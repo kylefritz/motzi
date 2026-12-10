@@ -5,6 +5,10 @@
 // app/assets/stylesheets/admin/_mobile.scss.
 import { filtersActive, isDeleteLink, stampTables } from "../lib/adminMobile";
 import { setupNavDrawer, setupNestedMenus } from "../lib/adminNavDrawer";
+import { setupWhatsNewHighlight } from "../lib/whatsNewHighlight";
+
+// What's New "Show me" links (?whats_new=<key>) on every admin page
+setupWhatsNewHighlight();
 
 function button(label: string, className: string): HTMLButtonElement {
   const el = document.createElement("button");
@@ -22,6 +26,10 @@ function addNavDrawer() {
   if (!header) return;
   setupNavDrawer(header);
   setupNestedMenus(header);
+  // What's new has a dot (something new): show it on the Menu button too,
+  // since the tab itself is inside the closed drawer on a phone.
+  if (header.querySelector(".whats-new-dot"))
+    header.querySelector(".am-nav-toggle")?.classList.add("am-has-new");
 }
 
 // Sidebar sections (Filters) collapse behind a button on a phone.
