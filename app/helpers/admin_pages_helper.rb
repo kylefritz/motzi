@@ -35,14 +35,15 @@ module AdminPagesHelper
     end, " ")
   end
 
-  # The pickup days the dashboard quick bar links to: one per calendar date
-  # from today on, soonest first. Once the week's last pickup has passed, the
-  # most recent one, so there is always a list to open.
+  # The pickup day the dashboard quick bar links to: just one, today's or the
+  # next one (a list of every upcoming date was a wall of buttons). Once the
+  # week's last pickup has passed, the most recent one, so there is always a
+  # list to open. Other days are a tap away on the pickup days page.
   def quick_bar_pickup_days(menus, today: Time.zone.today)
     days = menus.compact.flat_map { |menu| menu.pickup_days.to_a }
                 .sort_by(&:pickup_at).uniq { |pd| pd.pickup_at.to_date }
     upcoming = days.select { |pd| pd.pickup_at.to_date >= today }
-    upcoming.presence || days.last(1)
+    upcoming.first(1).presence || days.last(1)
   end
 
   # "3–6pm" when the day has an end time, otherwise "from 3pm".
