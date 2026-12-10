@@ -26,6 +26,8 @@ entries:
     href: /admin/whats_new
     example: whats_new_page
     highlight: whats-new-menu
+    prs: [ 554 ]
+    landed_by: [ kylefritz ]
 
   - date: 2026-12-10
     title: Count an item's stock, shop sales included
