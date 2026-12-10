@@ -25,6 +25,13 @@ class Setting < RailsSettings::Base
   # Settings with var "preorders_public" and value "true".
   field :preorders_public, default: false, type: :boolean
 
+  # Whether members may pay for pizza with Motzi credits. Off while the bakery
+  # and the guest chef work out if credits make sense for pizza: the Pizza tab
+  # offers card only, and a new credit order is refused. Orders already paid
+  # with credits can still be changed and cancelled. To turn it back on, add a
+  # Setting in Advanced → Settings with var "pizza_credits" and value "true".
+  field :pizza_credits, default: false, type: :boolean
+
   # Motzi's cut of a new pizza week's sales, in percent (the guest chef gets
   # the rest). Each week keeps its own rate (menus.motzi_cut_percent); admins
   # change both on the kitchen's Accounting tab.
