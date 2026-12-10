@@ -341,6 +341,7 @@ We track work in GitHub Issues (`gh issue list`). Use GH issues for feature spec
 
 - Always reference a GitHub issue if one exists (e.g., "Refs #123" or "Closes #123")
 - If the PR completes an issue (or is on its way to), include `Closes #123` in the PR body so the issue auto-closes when the PR lands
+- **What's New entry**: if staff, pizza chefs or members would notice the change, the PR adds its entry to `config/whats_new.yml` (see "What's New" under Conventions) before it merges, with `prs:` set once the PR number exists. No separate follow-up PR.
 
 ## Before commit
 

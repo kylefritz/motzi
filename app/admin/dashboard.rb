@@ -52,7 +52,7 @@ ActiveAdmin.register_page "Dashboard" do
            pickup_days: quick_bar_pickup_days(bake_menus + [ pizza_menu ], today: today)
 
     # What needs a look right now. Each tile jumps to the panel behind it.
-    panel "This week", id: "this-week" do
+    panel "This week", id: "this-week", "data-whats-new": "this-week" do
       div class: "dash-tiles" do
         insights.tiles(special_requests: special_requests.size, low_credit: low_credit_users.size).each do |tile|
           attrs = { class: "glance-stat dash-tile tone-#{tile[:tone]}", id: "tile-#{tile[:key]}" }
