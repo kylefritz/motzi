@@ -84,3 +84,51 @@ test("remaining deadline", () => {
     renderDay({ orderDeadlineAt }).container.querySelector("button")?.disabled
   ).toBe(true);
 });
+
+test("filters the menu to one pickup day", async () => {
+  const { fireEvent, screen, within } = await import("@testing-library/react");
+  const at = (hours: number) =>
+    now().plus(Duration.fromObject({ hours })).toISO()!;
+  const thu = {
+    id: 11,
+    pickupAt: at(24),
+    orderDeadlineAt: at(20),
+    remaining: 10,
+  };
+  const sat = {
+    id: 12,
+    pickupAt: at(72),
+    orderDeadlineAt: at(68),
+    remaining: 10,
+  };
+  const items = [
+    baseItem({ id: 1, name: "Rye", pickupDays: [thu, sat] }),
+    baseItem({ id: 2, name: "Thursday only", pickupDays: [thu] }),
+    baseItem({ id: 3, name: "Saturday only", pickupDays: [sat] }),
+  ];
+  const { container } = render(<Items items={items} onAddToCart={() => {}} />);
+  const filter = within(screen.getByTestId("day-filter"));
+  const names = () =>
+    Array.from(container.querySelectorAll(".col-6.mb-4 img")).map((img) =>
+      img.getAttribute("alt")
+    );
+
+  expect(names()).toEqual(["Rye", "Thursday only", "Saturday only"]);
+  const buttons = filter.getAllByRole("button");
+  expect(buttons.map((b) => b.textContent)).toHaveLength(3);
+  expect(buttons[0].getAttribute("aria-pressed")).toBe("true");
+
+  // pick the second day: only its items, each with just that day's button
+  fireEvent.click(buttons[2]);
+  expect(names()).toEqual(["Rye", "Saturday only"]);
+  expect(screen.queryByTestId("pickup-day-1-11")).toBeNull();
+  expect(screen.getByTestId("pickup-day-1-12")).toBeTruthy();
+
+  fireEvent.click(filter.getByRole("button", { name: "All days" }));
+  expect(names()).toHaveLength(3);
+});
+
+test("no day filter when everything picks up the same day", () => {
+  const { container } = render(<Items items={[baseItem()]} />);
+  expect(container.querySelector("[data-testid=day-filter]")).toBeNull();
+});
