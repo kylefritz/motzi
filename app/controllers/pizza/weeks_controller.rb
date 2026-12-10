@@ -20,6 +20,7 @@ class Pizza::WeeksController < Pizza::BaseController
     newest = PizzaKitchen.menus_newest_first.first
     @new_menu = Menu.new(menu_type: "preorder", week_id: PizzaKitchen.next_week_id,
                          name: newest&.name.presence || "Pizza Mazone")
+    load_week_options
   end
 
   def create
@@ -27,10 +28,12 @@ class Pizza::WeeksController < Pizza::BaseController
                          week_id: params.dig(:week, :week_id).to_s.strip.downcase)
     if !@new_menu.week_id.match?(/\A\d{2}w\d{2}\z/)
       @new_menu.errors.add(:week_id, "should look like 26w51")
+      load_week_options
       render :new, status: :unprocessable_content
     elsif @new_menu.save
       redirect_to pizza_kitchen_week_path(@new_menu), notice: "#{PizzaKitchen.week_label(@new_menu)} is ready to fill in."
     else
+      load_week_options
       render :new, status: :unprocessable_content
     end
   end
@@ -58,6 +61,20 @@ class Pizza::WeeksController < Pizza::BaseController
   # Sending to every subscriber is the baker's call: admins only.
   def forbid_unless_admin!
     head :forbidden unless current_user&.is_admin?
+  end
+
+  # The week picker's choices: this week through 12 weeks out. Weeks that
+  # already have a pizza week can't be picked. Starts on @new_menu's week when
+  # that's free and in range, else the first free week.
+  def load_week_options
+    week_ids = WeekPicker.week_ids(count: 13)
+    taken = Menu.unscoped.preorder.where(week_id: week_ids).pluck(:week_id).to_set
+    @week_options = week_ids.map do |w|
+      WeekPicker.option(w, disabled: taken.include?(w), note: ("pizza week" if taken.include?(w)),
+                           reason: ("Already has a pizza week" if taken.include?(w)))
+    end
+    free = week_ids.reject { |w| taken.include?(w) }
+    @selected_week_id = free.include?(@new_menu.week_id) ? @new_menu.week_id : free.first
   end
 
   def render_week

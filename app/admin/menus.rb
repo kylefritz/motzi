@@ -99,25 +99,23 @@ ActiveAdmin.register Menu do
           .select(&:draft?).index_by(&:week_id)
     end
 
-    # Each option carries data-taken so the picker script can re-disable options
-    # when the menu type changes; disabled is set server-side for the current type.
+    # Options for the week picker (WeekPicker). Each carries data-taken so the
+    # picker re-disables weeks when the menu type changes; disabled is set
+    # server-side for the current type.
     def week_options(menu, taken, drafts)
-      week_ids = (0..10).map { |i| (Time.zone.now + i.weeks).week_id }
+      week_ids = WeekPicker.week_ids(count: 11)
       week_ids.push(menu.week_id) if menu.week_id.present?
-      week_ids.uniq.sort.map do |w|
-        t = Time.zone.from_week_id(w).strftime("%a %m/%d")
+      week_ids.uniq.sort_by { |w| WeekPicker.sunday(w) }.map do |w|
         types_taken = taken[w] || []
         labels = types_taken.map { |type| type == "regular" && drafts[w] ? "empty draft ##{drafts[w].id}" : type }
-        suffix = labels.any? ? " (has #{labels.join(', ')})" : ""
-        [ "#{w} starts #{t}#{suffix}", w,
-          { disabled: types_taken.include?(menu.menu_type), data: { taken: types_taken.join(",") } } ]
+        WeekPicker.option(w, note: labels.any? ? "has #{labels.join(', ')}" : nil, taken: types_taken,
+                             disabled: types_taken.include?(menu.menu_type))
       end
     end
 
     def default_week_id(menu, taken)
       return menu.week_id if menu.week_id.present?
-      (0..10).map { |i| (Time.zone.now + i.weeks).week_id }
-             .find { |w| !(taken[w] || []).include?(menu.menu_type) }
+      WeekPicker.week_ids(count: 11).find { |w| !(taken[w] || []).include?(menu.menu_type) }
     end
 
     def week_locked_hint(menu)
@@ -159,7 +157,8 @@ ActiveAdmin.register Menu do
         input :week_id, as: :string, input_html: { disabled: true }, hint: week_locked_hint(menu)
       else
         input :week_id, as: :select, collection: week_options(menu, taken, drafts), include_blank: false,
-              selected: default_week_id(menu, taken)
+              selected: default_week_id(menu, taken),
+              input_html: { data: WeekPicker.select_data(type_source: "menu_menu_type") }
       end
       input :name
       para style: "margin-left: 20%; padding-left: 8px" do

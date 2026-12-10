@@ -56,6 +56,31 @@ class Admin::MenuControllerTest < ActionDispatch::IntegrationTest
     assert_select "select#menu_week_id option[value='']", count: 0
   end
 
+  test "new menu form renders the week picker select with readable labels" do
+    travel_to Time.zone.parse("2026-12-23 10:00") # 26w52, so the list crosses New Year
+    Menu.create!(name: "taken", week_id: "26w53", menu_type: "regular")
+    get "/admin/menus/new"
+    assert_response :success
+    assert_select "select#menu_week_id[name='menu[week_id]'][data-week-picker][data-type-source='menu_menu_type']" \
+                  "[data-this-week='2026-12-20']"
+    assert_select "select#menu_week_id option", 11
+    assert_select "select#menu_week_id option[value='26w52'][data-sunday='2026-12-20']",
+                  "Sun Dec 20 – Sat Dec 26 · 26w52 (this week)"
+    assert_select "select#menu_week_id option[value='26w53'][data-sunday='2026-12-27'][data-taken='regular'][disabled]",
+                  /Sun Dec 27 – Sat Jan 2 · 26w53 \(has (empty draft #\d+|regular)\)/
+    assert_select "select#menu_week_id option[value='27w01'][data-sunday='2027-01-03']"
+    assert_select "script[src*='week_picker']"
+  end
+
+  test "create saves the week picked in the picker" do
+    travel_to Time.zone.parse("2027-06-02 10:00")
+    week_id = (Time.zone.now + 2.weeks).week_id
+    assert_difference "Menu.unscoped.count", 1 do
+      post "/admin/menus", params: { menu: { name: "Picked", week_id: week_id, menu_type: "regular" } }
+    end
+    assert_equal week_id, Menu.unscoped.find_by!(name: "Picked").week_id
+  end
+
   test "edit form locks the week for a menu that has been emailed" do
     menu = menus(:week3)
     menu.update!(emailed_at: 1.hour.ago)

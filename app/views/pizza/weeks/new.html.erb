@@ -5,12 +5,12 @@
   <h1 class="pk-display">New pizza week</h1>
   <%= render "pizza/shared/errors", record: @new_menu %>
   <%= form_with scope: :week, url: pizza_kitchen_weeks_path, class: "pk-form" do |f| %>
-    <label class="pk-field">
-      Week
-      <%= f.text_field :week_id, value: @new_menu.week_id, required: true, pattern: "\\d{2}w\\d{2}", class: "pk-input",
-                       inputmode: "text", autocapitalize: "off" %>
-      <span class="pk-small pk-soft">Motzi's week number, like <%= Time.zone.now.week_id %> for this week.</span>
-    </label>
+    <div class="pk-field">
+      <%= f.label :week_id, "Week" %>
+      <%# A plain select of the next 13 weeks; week_picker.ts turns it into a calendar. %>
+      <%= f.select :week_id, options_for_select(@week_options, @selected_week_id), {},
+                   class: "pk-select", data: WeekPicker.select_data.merge(open: true) %>
+    </div>
     <label class="pk-field">
       Name
       <%= f.text_field :name, value: @new_menu.name, class: "pk-input" %>
@@ -19,3 +19,4 @@
   <% end %>
   <p class="pk-small pk-soft">Next, copy last week or add nights, pizzas and toppings.</p>
 </div>
+<%= vite_typescript_tag "week_picker" %>

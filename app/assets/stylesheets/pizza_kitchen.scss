@@ -19,6 +19,8 @@ $tap: 44px;
 $body: "Raleway", sans-serif;
 $accent: "Oswald", sans-serif;
 
+@import "week_picker";
+
 .pk {
   margin: 0;
   background: $cream;
