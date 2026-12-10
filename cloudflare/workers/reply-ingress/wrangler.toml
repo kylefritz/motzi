@@ -7,7 +7,7 @@ workers_dev = false
 preview_urls = false
 
 [vars]
-MOTZI_URL = "https://motzibread.herokuapp.com"
+MOTZI_URL = "https://motzibread.com"
 
 # Secrets — set via: wrangler secret put REPLY_WEBHOOK_SECRET
 # - REPLY_WEBHOOK_SECRET
