@@ -219,6 +219,13 @@ test("pie credits, chip states and number words", () => {
   expect(chipState(pepperoni, pie([]), [], 40).sub).toBe("+$3 · 1 left!");
   const taken = { key: 2, itemId: 100, modifierIds: [1] };
   expect(chipState(pepperoni, pie([]), [taken], 40).sub).toBe("All taken");
+  // an order being edited held olives on one pie before they were 86'd
+  expect(chipState(olives, pie([]), [], 40, 1)).toMatchObject({
+    disabled: false,
+    sub: "Out tonight · 1 on your order",
+  });
+  const withOlives = { key: 2, itemId: 100, modifierIds: [3] };
+  expect(chipState(olives, pie([]), [withOlives], 40, 1).disabled).toBe(true);
   expect(numberWord(2)).toBe("two");
   expect(numberWord(10)).toBe("ten");
   expect(joinAnd(["Thu", "Sat"])).toBe("Thu & Sat");
@@ -878,4 +885,57 @@ test("a card order whose pizza went up in price can still change its time", asyn
       name: "Costs more than you paid",
     }).disabled
   ).toBe(true);
+});
+
+// The client side of the 86 rule (Codex review on #501): what the order holds
+// may stay, nothing more goes on
+test("editing: an 86'd topping stays on the pies that had it, no more", async () => {
+  const data = pizzaJson();
+  data.modifiers = data.modifiers.map((m) =>
+    m.id === 1 ? { ...m, available: false } : m
+  );
+  response = { ...data, member, myOrders: [bookedOrder("credits")] };
+  const user = userEvent.setup();
+  await renderTab();
+  await user.click(screen.getByRole("button", { name: "Edit" }));
+
+  const [first] = screen.getAllByTestId("pie-toppings");
+  const kept = chip(first, /Pepperoni/);
+  expect(kept.getAttribute("aria-pressed")).toBe("true");
+  expect(kept.textContent).toContain("Out tonight · 1 on your order");
+
+  await user.click(more("Plain Red"));
+  const second = screen.getAllByTestId("pie-toppings")[1];
+  expect(chip(second, /Pepperoni/).disabled).toBe(true);
+
+  // moving it to the other pie is fine
+  await user.click(chip(first, /Pepperoni/));
+  expect(chip(second, /Pepperoni/).disabled).toBe(false);
+});
+
+test("editing: a pizza switched off keeps the order's pies, no more", async () => {
+  const data = pizzaJson();
+  data.items = data.items.map((i) =>
+    i.id === 100 ? { ...i, available: false } : i
+  );
+  response = { ...data, member, myOrders: [bookedOrder("credits")] };
+  const user = userEvent.setup();
+  await renderTab();
+  await user.click(screen.getByRole("button", { name: "Edit" }));
+
+  const plain = screen.getByTestId("pizza-100");
+  expect(within(plain).getByRole("status").textContent).toBe("1");
+  expect(within(plain).getByTestId("pizza-out-tonight").textContent).toBe(
+    "Out tonight. You can keep the 1 on your order."
+  );
+  expect(more("Plain Red").disabled).toBe(true);
+  expect(more("Plain Red").title).toBe("Out tonight");
+  // another pizza still fits the time
+  expect(more("Sweet & Spicy").disabled).toBe(false);
+
+  // taken off, it can go back on: the order still holds it
+  await user.click(screen.getByRole("button", { name: "One less Plain Red" }));
+  expect(more("Plain Red").disabled).toBe(false);
+  await user.click(more("Plain Red"));
+  expect(more("Plain Red").disabled).toBe(true);
 });

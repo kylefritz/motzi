@@ -194,11 +194,16 @@ export type Chip = {
 // on the day. All taken: the rest are on this cart's other pies. "N left!"
 // counts what this cart's other pies haven't taken, so picking or unpicking
 // the chip doesn't change its own text (or its size).
+//
+// `held` is how many pies of the order being edited had this topping on this
+// day: an 86'd topping may stay on that many pies, and go on no more (the
+// server's rule, OrdersController#enforce_preorder_limits!).
 export function chipState(
   m: PreorderModifier,
   pie: Pie,
   pies: Pie[],
-  pickupDayId: number
+  pickupDayId: number,
+  held = 0
 ): Chip {
   const on = pie.modifierIds.includes(m.id);
   const remaining = toppingRemaining(m, pickupDayId);
@@ -209,9 +214,9 @@ export function chipState(
   if (!m.available || remaining === 0) {
     return {
       on,
-      disabled: !on,
+      disabled: !on && usedByOthers >= held,
       crossedOut: true,
-      sub: "Out tonight",
+      sub: held > 0 ? `Out tonight · ${held} on your order` : "Out tonight",
       warn: false,
     };
   }
@@ -256,9 +261,9 @@ const sameTime = (a: string | null, b: string | null) =>
   !!a && !!b && parse(a).toMillis() === parse(b).toMillis();
 
 // The menu as the order being edited sees it: its own pies give back their
-// room at its time and the toppings they hold, and pizzas or toppings
-// switched off since are still allowed on it (on its night). The server
-// counts the same way (OrdersController#enforce_preorder_limits!).
+// room at its time and the toppings they hold. Pizzas and toppings switched
+// off since stay off; heldOn says how many of them the order may keep. The
+// server counts the same way (OrdersController#enforce_preorder_limits!).
 export function freeUp(
   data: PreorderResponse,
   order: MyPreorder
@@ -292,7 +297,6 @@ export function freeUp(
       const firstDayId = data.pickupDays[0]?.id;
       return {
         ...m,
-        available: m.available || !!n,
         remaining:
           weekly || firstDayId === dayId ? back(m.remaining, n) : m.remaining,
         pickupDays: m.pickupDays.map((d) =>
@@ -302,10 +306,22 @@ export function freeUp(
         ),
       };
     }),
-    items: data.items.map((item) =>
-      pies.some((p) => p.itemId === item.id)
-        ? { ...item, available: true }
-        : item
-    ),
   };
+}
+
+// What the order being edited holds on a pickup day: pies per pizza and per
+// topping. A pizza switched off or a topping 86'd since may stay on that many
+// pies, no more; on another day, none (the server counts per pickup day).
+export function heldOn(order: MyPreorder | null | undefined, dayId?: number) {
+  const items = new Map<number, number>();
+  const toppings = new Map<number, number>();
+  if (order && dayId !== undefined && order.pickupDayId === dayId) {
+    piesOf(order).forEach((p) => {
+      items.set(p.itemId, (items.get(p.itemId) ?? 0) + 1);
+      p.modifierIds.forEach((id) =>
+        toppings.set(id, (toppings.get(id) ?? 0) + 1)
+      );
+    });
+  }
+  return { items, toppings };
 }
