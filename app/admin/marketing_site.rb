@@ -54,7 +54,7 @@ ActiveAdmin.register_page "Marketing Site" do
 
     token = form_authenticity_token
 
-    panel "Pages", id: "ms-pages" do
+    panel "Pages", id: "ms-pages", "data-whats-new": "marketing-pages" do
       table class: "ms-pages" do
         thead do
           tr do

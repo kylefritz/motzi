@@ -157,7 +157,7 @@ export function mountAskKyle({
   <div class="fb-row fb-send-row"><span class="fb-who">Goes to Kyle. Only you and the bakery's admins see it.</span><button type="button" class="fb-plain" data-act="cancel">Cancel</button><button type="button" class="fb-send" data-act="send">Send</button></div>
   <details class="fb-list"><summary>Earlier requests</summary><ol></ol></details>
 </section>
-<button type="button" class="fb-button">Ask Kyle</button>
+<button type="button" class="fb-button" data-whats-new="ask-kyle">Ask Kyle</button>
 <div class="fb-toast" role="status" hidden></div>`;
   document.body.append(root);
   const $ = <T extends HTMLElement>(s: string) => root.querySelector(s) as T;
