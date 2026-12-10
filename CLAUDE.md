@@ -127,6 +127,12 @@ Set on worker: `cd cloudflare/workers/reply-ingress && wrangler secret put REPLY
 
 Worker deploy: `cd cloudflare/workers/reply-ingress && wrangler deploy`
 
+## Outbound email (SendGrid + Cloudflare backup)
+
+Transactional mail goes out through SendGrid SMTP (`SENDGRID_USERNAME`/`SENDGRID_PASSWORD`). When `CLOUDFLARE_EMAIL_TOKEN` is set, `FailoverSmtpDelivery` (`lib/`, wired in `config/initializers/mail_failover.rb`) retries any message SendGrid refuses or can't be reached for through Cloudflare Email Sending's SMTP relay (`smtp.mx.cloudflare.net:465`, user `api_token`), and reports each failover to error tracking as a warning. `MAIL_PRIMARY=cloudflare` swaps the order. The token is the account-owned Cloudflare API token "motzi email sending (Heroku backup SMTP)" with only Email Sending Write; roll it with `cf accounts tokens roll <id> --force`.
+
+motzibread.com is onboarded to Email Sending (records on `cf-bounce.motzibread.com`, read-only in DNS). Inbound mail stays on Google Workspace (root MX). DMARC is `p=none` with reports in Cloudflare's DMARC Management (dash → motzibread.com → Email → DMARC Management); tighten to `quarantine` once reports show SendGrid, MailerLite, Google and Cloudflare all aligned.
+
 ## Contact form
 
 Marketing-site contact form (`/contact`) emails the bakery via `ContactMailer`.

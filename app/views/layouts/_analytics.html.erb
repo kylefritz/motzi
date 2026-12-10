@@ -11,3 +11,8 @@
     gtag('config', '<%= Setting.google_analytics_tracker %>');
   </script>
 <% end %>
+<% if Rails.env.production? && ENV["REVIEW_APP"].blank? %>
+  <%# Cloudflare Web Analytics: cookie-less page views and Core Web Vitals for motzibread.com
+      (dash: Analytics & Logs → Web Analytics). The token is public; it only tags beacons. %>
+  <script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "2970751e2bf34f3a863be7f31e22924d"}'></script>
+<% end %>
