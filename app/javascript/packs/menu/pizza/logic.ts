@@ -212,10 +212,12 @@ export function chipState(
   ).length;
   const price = m.price > 0 ? `+${dollars(m.price)}` : "";
   if (!m.available || remaining === 0) {
+    const disabled = !on && usedByOthers >= held;
     return {
       on,
-      disabled: !on && usedByOthers >= held,
-      crossedOut: true,
+      disabled,
+      // one the order may keep isn't struck through, only where it's blocked
+      crossedOut: held > 0 ? disabled : true,
       sub: held > 0 ? `Out tonight · ${held} on your order` : "Out tonight",
       warn: false,
     };

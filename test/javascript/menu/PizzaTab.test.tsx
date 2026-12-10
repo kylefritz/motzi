@@ -222,6 +222,7 @@ test("pie credits, chip states and number words", () => {
   // an order being edited held olives on one pie before they were 86'd
   expect(chipState(olives, pie([]), [], 40, 1)).toMatchObject({
     disabled: false,
+    crossedOut: false,
     sub: "Out tonight · 1 on your order",
   });
   const withOlives = { key: 2, itemId: 100, modifierIds: [3] };
