@@ -1,4 +1,4 @@
-import { beforeEach, expect, test } from "bun:test";
+import { afterEach, beforeEach, expect, test } from "bun:test";
 import {
   esc,
   requestHtml,
@@ -13,6 +13,11 @@ beforeEach(() => {
       <section id="orders"><p>One</p><p>Two <button aria-label="Move order">Move</button></p></section>
       <div data-comment-id="banner" data-comment-label="Banner">Hours</div>
     </main>`;
+});
+
+// other suites look for the first <button> in the document
+afterEach(() => {
+  document.body.innerHTML = "";
 });
 
 const request = (over: Partial<EarlierRequest> = {}): EarlierRequest => ({
