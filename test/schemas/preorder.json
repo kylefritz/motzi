@@ -11,7 +11,8 @@
     "member",
     "placedOrder",
     "cancelledOrderId",
-    "contactEmail"
+    "contactEmail",
+    "logo"
   ],
   "properties": {
     "menu": {
@@ -414,6 +415,9 @@
       "type": ["null", "integer"]
     },
     "contactEmail": {
+      "type": "string"
+    },
+    "logo": {
       "type": "string"
     }
   }

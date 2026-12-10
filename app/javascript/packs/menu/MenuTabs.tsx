@@ -7,6 +7,7 @@ import EmailSettings from "./EmailSettings";
 import Subscription from "./Subscription";
 import { BreadTabCard } from "./PizzaTab";
 import { parse } from "../../lib/dates";
+import { showHeaderLogo } from "../../lib/headerLogo";
 import type {
   Menu as MenuType,
   MenuOrder,
@@ -141,6 +142,17 @@ export default function MenuTabs({
       location.pathname + location.search + hash
     );
   };
+
+  // The header shows the guest chef's logo while the Pizza tab is open
+  const pizzaLogo = pizza?.data.logo;
+  const pizzaName = pizza?.data.menu?.name || "Pizza";
+  useEffect(() => {
+    showHeaderLogo(
+      active === "pizza" && pizzaLogo
+        ? { src: pizzaLogo, alt: pizzaName }
+        : null
+    );
+  }, [active, pizzaLogo, pizzaName]);
 
   // A hash typed or followed while the page is open (e.g. the nav link).
   useEffect(() => {

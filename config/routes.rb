@@ -82,6 +82,8 @@ Rails.application.routes.draw do
   scope "/admin/pizza", module: :pizza, as: :pizza_kitchen do
     resources :weeks, only: [ :show, :new, :create ] do
       post :copy_last_week, on: :member
+      # the note customers see under the banner on the Pizza tab
+      patch :note, on: :member, action: :update_note, as: :note
       # admins only: email the pizza menu in a week with no bread menu
       post :send, on: :member, action: :send_menu, as: :send
       resources :days, only: [ :new, :create, :edit, :update, :destroy ]
@@ -92,6 +94,8 @@ Rails.application.routes.draw do
         post :toggle, on: :member
       end
     end
+    # the chef's logo, in the site header on the Pizza tab (every week)
+    resource :logo, only: [ :update, :destroy ]
     # What to make: pies and toppings per night, with the 86 switches
     get "prep", to: "prep#show", as: :prep
     get "tonight", to: "tonight#show", as: :tonight

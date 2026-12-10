@@ -24,6 +24,39 @@ module PizzaKitchen
       menus_newest_first.first
   end
 
+  # The guest chef's logo (Setting.pizza_logo_blob_id), shown in the site
+  # header while the Pizza tab is open. PNG keeps a transparent background.
+  LOGO_SIZE = { resize_to_limit: [ 800, 400 ], format: :png }.freeze
+
+  def logo_blob
+    id = Setting.pizza_logo_blob_id
+    ActiveStorage::Blob.find_by(id: id) if id.present?
+  end
+
+  # The resized logo's path, or nil when there's none (or it can't be shown)
+  def logo_path
+    blob = logo_blob
+    return unless blob&.representable?
+
+    Rails.application.routes.url_helpers.rails_representation_path(blob.representation(LOGO_SIZE), only_path: true)
+  end
+
+  # A new logo replaces the old one, whose file is purged
+  def replace_logo!(upload)
+    old = logo_blob
+    blob = ActiveStorage::Blob.create_and_upload!(io: upload, filename: upload.original_filename,
+                                                  content_type: upload.content_type)
+    Setting.pizza_logo_blob_id = blob.id
+    old&.purge_later
+    blob
+  end
+
+  def remove_logo!
+    old = logo_blob
+    Setting.pizza_logo_blob_id = nil
+    old&.purge_later
+  end
+
   # The pizza week before this one, to copy from.
   def previous_menu(menu)
     menus_newest_first.where("LOWER(menus.week_id) < ?", menu.week_id.downcase).first
