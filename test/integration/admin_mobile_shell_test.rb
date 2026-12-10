@@ -42,7 +42,7 @@ class AdminMobileShellTest < ActionDispatch::IntegrationTest
   end
 
   test "the pizza kitchen keeps its own single viewport meta tag" do
-    get "/pizza/admin"
+    get "/admin/pizza"
 
     assert_response :success
     assert_select "meta[name=viewport]", 1
