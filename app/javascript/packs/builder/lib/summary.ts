@@ -1,6 +1,5 @@
-// The one-line status under each item in the builder's list, e.g.
-// "Thu, Sat · Subscribers + Marketplace · limit 12/day" or
-// "Thu only · Marketplace only · fixed price · 20 per week".
+// What an item's row says about it in words: its days ("Thu, Sat"), who can
+// order ("Marketplace only") and its limit ("Limit 12 a day", "Sold out").
 import type { AdminMenuItem, AdminPickupDay } from "../../../types/api";
 import { dayLabels } from "./shopTime";
 
@@ -14,7 +13,10 @@ export function itemDayFor(
   return item.pickupDays.find((day) => day.pickupDayId === pickupDay.id);
 }
 
-function daysPart(item: AdminMenuItem, pickupDays: AdminPickupDay[]): string {
+export function daysPart(
+  item: AdminMenuItem,
+  pickupDays: AdminPickupDay[]
+): string {
   const labels = dayLabels(pickupDays);
   const offered = pickupDays.filter((day) => itemDayFor(item, day));
   if (offered.length === 0) return "No pickup days";
@@ -24,19 +26,33 @@ function daysPart(item: AdminMenuItem, pickupDays: AdminPickupDay[]): string {
     : names;
 }
 
-function audiencePart(item: AdminMenuItem): string {
-  if (item.subscriber && item.marketplace) return "Subscribers + Marketplace";
+export function audiencePart(item: AdminMenuItem): string {
+  if (item.subscriber && item.marketplace) return "Everyone";
   if (item.subscriber) return "Subscribers only";
   if (item.marketplace) return "Marketplace only";
   return "Hidden from everyone";
 }
 
-function limitPart(
+/** Whether anything caps how many can be ordered. Most items: no. */
+export function hasLimit(item: AdminMenuItem): boolean {
+  if (item.limitType === "week") return item.weeklyLimit !== null;
+  return item.pickupDays.some((day) => day.limit !== null);
+}
+
+/**
+ * The item's limit as short stamps, or none when it has no limit:
+ * "Limit 12", "Limit 12 a day", "Thu limit 12" + "Sat sold out",
+ * "Limit 20 a week", "Sold out".
+ */
+export function limitStamps(
   item: AdminMenuItem,
   pickupDays: AdminPickupDay[]
-): string | null {
+): string[] {
   if (item.limitType === "week") {
-    return item.weeklyLimit === null ? null : `${item.weeklyLimit} per week`;
+    if (item.weeklyLimit === null) return [];
+    return [
+      item.weeklyLimit === 0 ? "Sold out" : `Limit ${item.weeklyLimit} a week`,
+    ];
   }
   const labels = dayLabels(pickupDays);
   const offered = pickupDays
@@ -44,18 +60,25 @@ function limitPart(
     .filter((row): row is { day: AdminPickupDay; itemDay: ItemDay } =>
       Boolean(row.itemDay)
     );
-  const limits = offered.map((row) => row.itemDay.limit);
-  if (limits.every((limit) => limit === null)) return null;
-  if (limits.every((limit) => limit === limits[0])) {
-    return `limit ${limits[0]}/day`;
+  const limited = offered.filter((row) => row.itemDay.limit !== null);
+  if (limited.length === 0) return [];
+
+  const first = limited[0].itemDay.limit;
+  const sameEveryDay =
+    limited.length === offered.length &&
+    limited.every((row) => row.itemDay.limit === first);
+  if (sameEveryDay) {
+    if (first === 0) return ["Sold out"];
+    return [offered.length === 1 ? `Limit ${first}` : `Limit ${first} a day`];
   }
-  return `limit ${offered
-    .map(
-      ({ day, itemDay }) => `${labels.get(day.id)} ${itemDay.limit ?? "none"}`
-    )
-    .join(", ")}`;
+  return limited.map(({ day, itemDay }) =>
+    itemDay.limit === 0
+      ? `${labels.get(day.id)} sold out`
+      : `${labels.get(day.id)} limit ${itemDay.limit}`
+  );
 }
 
+/** The whole row in words, for a screen reader: days, audience, exceptions. */
 export function itemSummary(
   item: AdminMenuItem,
   pickupDays: AdminPickupDay[]
@@ -64,7 +87,7 @@ export function itemSummary(
     daysPart(item, pickupDays),
     audiencePart(item),
     item.payWhatYouCan ? null : "fixed price",
-    limitPart(item, pickupDays),
+    ...limitStamps(item, pickupDays),
   ]
     .filter(Boolean)
     .join(" · ");

@@ -359,6 +359,10 @@ const RowLine = styled.div`
 const RowText = styled.div`
   flex: 1 1 220px;
   min-width: 0;
+  /* on a phone the day and its Edit / Remove share one line */
+  ${phone} {
+    flex-basis: 140px;
+  }
 `;
 
 const DayTitle = styled.div`
