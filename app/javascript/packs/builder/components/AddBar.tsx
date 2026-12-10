@@ -252,7 +252,11 @@ export default function AddBar({ items, onMenu, pickupDays }: AddBarProps) {
       </BarRow>
       {changed && !showOptions && <Hint>Adding to: {changed}</Hint>}
       {showOptions && (
-        <OptionsCard id={`${id}-options`}>
+        <OptionsCard
+          id={`${id}-options`}
+          role="group"
+          aria-label="Options for items you add"
+        >
           <SectionLabel>The next items you add go to</SectionLabel>
           <OptionRow>
             <Toggle
@@ -348,14 +352,18 @@ function describeOptions(
 
 export function Thumb({
   item,
+  size = 40,
 }: {
   item: { name: string; imagePath?: string | null; image?: string | null };
+  size?: number;
 }) {
   const src = item.imagePath ?? item.image;
   return src ? (
-    <ThumbImage src={src} alt="" loading="lazy" />
+    <ThumbImage $size={size} src={src} alt="" loading="lazy" />
   ) : (
-    <ThumbBlank aria-hidden="true">{item.name.trim().charAt(0)}</ThumbBlank>
+    <ThumbBlank $size={size} aria-hidden="true">
+      {item.name.trim().charAt(0)}
+    </ThumbBlank>
   );
 }
 
@@ -401,7 +409,7 @@ const Result = styled.li<{ $active: boolean }>`
     display: flex;
     align-items: center;
     gap: 10px;
-    min-height: ${theme.tap};
+    min-height: 40px;
     margin: 0;
     padding: 4px 8px;
     border-radius: ${theme.radius};
@@ -421,7 +429,7 @@ const ResultText = styled.div`
 `;
 
 const ResultName = styled.span`
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 600;
 `;
 
@@ -435,24 +443,24 @@ const ResultMeta = styled.span`
 
 const CreateText = styled.span`
   color: ${theme.purple};
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 700;
 `;
 
-const thumbSize = `
+const thumbSize = ({ $size }: { $size: number }) => `
   flex: 0 0 auto;
-  width: 48px;
-  height: 48px;
+  width: ${$size}px;
+  height: ${$size}px;
   border-radius: ${theme.radius};
 `;
 
-const ThumbImage = styled.img`
+const ThumbImage = styled.img<{ $size: number }>`
   ${thumbSize}
   object-fit: cover;
   background: ${theme.wheat};
 `;
 
-const ThumbBlank = styled.span`
+const ThumbBlank = styled.span<{ $size: number }>`
   ${thumbSize}
   display: inline-flex;
   align-items: center;
@@ -460,7 +468,7 @@ const ThumbBlank = styled.span`
   background: ${theme.wheat};
   color: ${theme.crust};
   font-family: ${theme.accent};
-  font-size: 20px;
+  font-size: ${({ $size }) => Math.round($size * 0.42)}px;
   text-transform: uppercase;
 `;
 

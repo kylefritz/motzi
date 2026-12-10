@@ -213,12 +213,16 @@ function pickupDayCard(label: string) {
   return within(card);
 }
 
-// An item's row, opened to its controls.
+// An item's row, with its More panel open (pricing, limit type, remove).
 async function openItem(itemId: number) {
   const row = await screen.findByTestId(`menu-item-card-${itemId}`);
   const card = within(row);
-  await userEvent.click(card.getByRole("button", { name: "Edit" }));
+  await userEvent.click(card.getByRole("button", { name: /^More for / }));
   return card;
+}
+
+function isChecked(card: ReturnType<typeof within>, name: string) {
+  return (card.getByRole("checkbox", { name }) as HTMLInputElement).checked;
 }
 
 function addBar() {
@@ -251,21 +255,30 @@ test("shows the menu's facts, and rows instead of cards", async () => {
   expect(screen.getByText("Wed 1/10 · orders close Tue 10a")).toBeTruthy();
   expect(screen.getByText("Members see: Order by Tuesday")).toBeTruthy();
 
-  // each row says what's set, in words
+  // each row edits its days, limits and audience in place, no panel to open
   const sourdough = within(screen.getByTestId("menu-item-card-100"));
   expect(sourdough.getByText("$5.00 · 1 credit")).toBeTruthy();
+  expect(isChecked(sourdough, "Subscribers")).toBe(true);
+  expect(isChecked(sourdough, "Marketplace")).toBe(true);
+  expect(isChecked(sourdough, "Wed")).toBe(true);
+  expect(isChecked(sourdough, "Fri")).toBe(false);
   expect(
-    sourdough.getByText("Wed only · Subscribers + Marketplace · limit 10/day")
-  ).toBeTruthy();
+    (sourdough.getByLabelText("Wed limit") as HTMLInputElement).value
+  ).toBe("10");
   const baguette = within(screen.getByTestId("menu-item-card-101"));
+  expect(isChecked(baguette, "Subscribers")).toBe(false);
+  expect(isChecked(baguette, "Marketplace")).toBe(true);
   expect(
-    baguette.getByText("Wed only · Marketplace only · 20 per week")
-  ).toBeTruthy();
+    (baguette.getByLabelText("limit per week") as HTMLInputElement).value
+  ).toBe("20");
+  expect(baguette.queryByLabelText("Wed limit")).toBeNull();
   expect(baguette.getByText("12 ordered")).toBeTruthy();
   expect(sourdough.queryByText(/ordered/)).toBeNull();
 
-  // the controls are a click away
-  expect(sourdough.queryByRole("checkbox", { name: "Marketplace" })).toBeNull();
+  // the rare settings wait under More
+  expect(
+    sourdough.queryByRole("checkbox", { name: "Pay what you can" })
+  ).toBeNull();
 });
 
 test("edits menu items", async () => {
@@ -278,9 +291,7 @@ test("edits menu items", async () => {
   expect(patchMock).toHaveBeenCalledWith("/admin/menu_items/10.json", {
     marketplace: false,
   });
-  expect(
-    card.getByText("Wed only · Subscribers only · limit 10/day")
-  ).toBeTruthy();
+  expect(isChecked(card, "Marketplace")).toBe(false);
 
   // Turn off pay what you can: the price becomes a fixed minimum.
   expect(card.getByText(/\$5.00 is the suggested price/)).toBeTruthy();
@@ -396,9 +407,6 @@ test("a limit of 0 shows as 0 (sold out), blank is no limit", async () => {
 
   const limitInput = card.getByLabelText("Wed limit") as HTMLInputElement;
   expect(limitInput.value).toBe("0");
-  expect(
-    card.getByText("Wed only · Subscribers + Marketplace · limit 0/day")
-  ).toBeTruthy();
 
   await user.clear(limitInput);
   await user.tab();
@@ -1015,9 +1023,12 @@ test("Options set the audience and days for the next items added", async () => {
   await renderBuilder();
 
   await user.click(screen.getByRole("button", { name: "Options" }));
-  await user.click(screen.getByRole("checkbox", { name: "Subscribers" }));
-  await user.click(screen.getByRole("checkbox", { name: "Pay what you can" }));
-  await user.click(screen.getByRole("checkbox", { name: "Wed" }));
+  const options = within(
+    screen.getByRole("group", { name: "Options for items you add" })
+  );
+  await user.click(options.getByRole("checkbox", { name: "Subscribers" }));
+  await user.click(options.getByRole("checkbox", { name: "Pay what you can" }));
+  await user.click(options.getByRole("checkbox", { name: "Wed" }));
   await user.click(screen.getByRole("button", { name: "Options" }));
   expect(
     screen.getByText("Adding to: Fri only · Marketplace only · fixed price")
@@ -1149,7 +1160,7 @@ test("creates a new item right in the builder", async () => {
   // off the menu again, it's in the picker's list from now on
   currentMenu = menuResponse;
   const row = within(screen.getByTestId("menu-item-card-200"));
-  await user.click(row.getByRole("button", { name: "Edit" }));
+  await user.click(row.getByRole("button", { name: /^More for / }));
   await user.click(row.getByRole("button", { name: "Remove from menu" }));
   await waitFor(() =>
     expect(screen.queryByTestId("menu-item-card-200")).toBeNull()

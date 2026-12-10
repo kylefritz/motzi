@@ -13,6 +13,8 @@ type NumberFieldProps = {
   label: string;
   placeholder?: string;
   disabled?: boolean;
+  /** A small box that sits inside a row of chips */
+  compact?: boolean;
 };
 
 function format(value: number | null): string {
@@ -32,6 +34,7 @@ export default function NumberField({
   label,
   placeholder = "no limit",
   disabled,
+  compact = false,
 }: NumberFieldProps) {
   const [text, setText] = useState(format(value));
   const [focused, setFocused] = useState(false);
@@ -63,6 +66,7 @@ export default function NumberField({
 
   return (
     <Narrow
+      $compact={compact}
       type="text"
       inputMode="numeric"
       aria-label={label}
@@ -95,9 +99,20 @@ export default function NumberField({
   );
 }
 
-const Narrow = styled(Input)`
+const Narrow = styled(Input)<{ $compact: boolean }>`
   && {
-    width: 96px;
+    width: ${({ $compact }) => ($compact ? "52px" : "96px")};
     text-align: center;
   }
+  ${({ $compact }) =>
+    $compact &&
+    `
+    @media (pointer: fine) and (min-width: 681px) {
+      && {
+        min-height: 28px;
+        padding: 2px 4px;
+        font-size: 14px;
+      }
+    }
+  `}
 `;

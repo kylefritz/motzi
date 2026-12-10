@@ -16,16 +16,16 @@ const buttonBase = css`
     align-items: center;
     justify-content: center;
     box-sizing: border-box;
-    min-height: 36px;
+    min-height: 32px;
     margin: 0;
-    padding: 0 14px;
+    padding: 0 12px;
     border-radius: ${theme.radius};
     border: 1px solid transparent;
     background-image: none;
     box-shadow: none;
     text-shadow: none;
     font-family: ${theme.accent};
-    font-size: 14px;
+    font-size: 13px;
     font-weight: 400;
     line-height: 1.2;
     letter-spacing: 0.05rem;
@@ -180,17 +180,16 @@ export const LinkButton = styled.button.attrs({ type: "button" })`
 const fieldBase = css`
   && {
     box-sizing: border-box;
-    min-height: 40px;
+    min-height: 34px;
     margin: 0;
-    padding: 6px 10px;
+    padding: 4px 10px;
     border: 1px solid ${theme.line};
     border-radius: ${theme.radius};
     background: ${theme.white};
     box-shadow: none;
     color: ${theme.ink};
     font-family: ${theme.font};
-    /* 16px: iOS zooms the page on a smaller input */
-    font-size: 16px;
+    font-size: 15px;
     line-height: 1.3;
     width: 100%;
     max-width: 100%;
@@ -206,11 +205,14 @@ const fieldBase = css`
   ${touch} {
     && {
       min-height: ${theme.tap};
+      /* 16px: iOS zooms the page on a smaller input */
+      font-size: 16px;
     }
   }
   ${phone} {
     && {
       min-height: ${theme.tap};
+      font-size: 16px;
     }
   }
 `;
@@ -312,25 +314,26 @@ export const Stamp = styled.span`
 `;
 
 /** A checkbox that reads as an on/off chip (audience, pickup days, filters) */
-const ToggleLabel = styled.label<{ $on: boolean }>`
+const ToggleLabel = styled.label<{ $on: boolean; $small: boolean }>`
   && {
     position: relative;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     box-sizing: border-box;
-    min-height: 36px;
-    min-width: 64px;
+    min-height: ${({ $small }) => ($small ? "28px" : "32px")};
+    min-width: ${({ $small }) => ($small ? "0" : "56px")};
     margin: 0;
-    padding: 0 14px;
+    padding: ${({ $small }) => ($small ? "0 8px" : "0 12px")};
     border: 1px solid ${({ $on }) => ($on ? theme.purple : theme.line)};
     border-radius: ${theme.radius};
     background: ${({ $on }) => ($on ? theme.wheat : theme.white)};
     color: ${({ $on }) => ($on ? theme.purple : theme.inkSoft)};
     font-family: ${theme.font};
-    font-size: 15px;
+    font-size: ${({ $small }) => ($small ? "13px" : "14px")};
     font-weight: 600;
     line-height: 1.2;
+    white-space: nowrap;
     cursor: pointer;
     user-select: none;
     float: none;
@@ -377,6 +380,10 @@ type ToggleProps = {
   title?: string;
   /** "On"/"Off" in words beside the label, so color isn't the only signal */
   showState?: boolean;
+  /** A small chip for a row of controls; a check mark stands in for On/Off */
+  small?: boolean;
+  /** The input's accessible name, when the visible text is abbreviated */
+  ariaLabel?: string;
 };
 
 export function Toggle({
@@ -387,24 +394,38 @@ export function Toggle({
   name,
   title,
   showState = true,
+  small = false,
+  ariaLabel,
 }: ToggleProps) {
   return (
-    <ToggleLabel $on={checked} title={title}>
+    <ToggleLabel $on={checked} $small={small} title={title}>
       <input
         type={type}
         name={name}
         checked={checked}
+        aria-label={ariaLabel}
         onChange={(event) => onChange(event.target.checked)}
       />
-      {showState && (
-        <ToggleMark $on={checked} aria-hidden="true">
-          {checked ? "On" : "Off"}
-        </ToggleMark>
+      {small ? (
+        <CheckMark aria-hidden="true">{checked ? "✓" : ""}</CheckMark>
+      ) : (
+        showState && (
+          <ToggleMark $on={checked} aria-hidden="true">
+            {checked ? "On" : "Off"}
+          </ToggleMark>
+        )
       )}
       {children}
     </ToggleLabel>
   );
 }
+
+const CheckMark = styled.span`
+  display: inline-block;
+  width: 0.9em;
+  margin-right: 2px;
+  font-size: 12px;
+`;
 
 /** Small uppercase Raleway section header */
 export const SectionLabel = styled.h4`
