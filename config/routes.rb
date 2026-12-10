@@ -15,6 +15,17 @@ Rails.application.routes.draw do
   get "/robots.txt",  to: "seo#robots",  format: false, defaults: { format: :text }
   get "/sitemap.xml", to: "seo#sitemap", format: false, defaults: { format: :xml }
 
+  # the on-page marketing editor (#544): an admin saves a page's words and
+  # sections, and uploads photos for it
+  resources :marketing_pages, only: [ :update ], param: :slug do
+    post :photos, on: :member
+  end
+
+  # "Ask Kyle to change something" (#544): admins and pizza chefs
+  resources :change_requests, only: [ :index, :create ] do
+    get :picture, on: :member
+  end
+
   # admin-only: leave marketing-site preview mode
   delete "/marketing_preview", to: "marketing_preview#destroy", as: :marketing_preview
 
@@ -145,4 +156,9 @@ Rails.application.routes.draw do
     mount LetterOpenerWeb::Engine, at: "/letter_opener"
     get "/dev/login_as_admin", to: "dev#login_as_admin"
   end
+
+  # Marketing pages an admin added (/holiday-hours). Last, and only for a slug
+  # that is a page, so it can never shadow another route (#544).
+  get "/:slug", to: "pages#show", format: false,
+                constraints: ->(req) { MarketingPage.custom.exists?(slug: req.params[:slug]) }
 end

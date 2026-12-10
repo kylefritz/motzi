@@ -1,45 +1,4 @@
 <% content_for :title, "How It Works" %>
 <% content_for :description, "Join Motzi Bread's weekly menu mailing list to preorder online — and pre-buy credits if you like for a discount on every loaf." %>
 
-<article class="page-subscribe">
-  <header class="page-hero">
-    <div class="page-hero-text">
-      <h1><%= copy(:subscribe_title) %></h1>
-      <div class="lede"><%= copy(:subscribe_lede) %></div>
-    </div>
-  </header>
-
-  <% unless Setting.accepting_subscribers %>
-    <section>
-      <span class="badge-soldout">Currently Sold Out</span>
-    </section>
-  <% end %>
-
-  <section>
-    <h2><%= copy(:subscribe_menu_heading) %></h2>
-    <%= copy(:subscribe_menu) %>
-  </section>
-
-  <section>
-    <h2><%= copy(:subscribe_why_heading) %></h2>
-    <%= copy(:subscribe_why) %>
-  </section>
-
-  <section>
-    <h2><%= copy(:subscribe_credits_heading) %></h2>
-    <%= copy(:subscribe_credits_before) %>
-
-    <p>1 credit = 1 loaf or several pastries. There are <%= count_in_words(@bundles.size) %> credit bundles:</p>
-    <ul class="subscription-options">
-      <% @bundles.each do |bundle| %>
-        <li><%= subscription_option(bundle) %></li>
-      <% end %>
-    </ul>
-
-    <%= copy(:subscribe_credits_after) %>
-  </section>
-
-  <div class="cta-row">
-    <a href="/users/sign_up" class="cta-primary">SIGN UP NOW</a>
-  </div>
-</article>
+<%= render "marketing_pages/page", page: @page %>

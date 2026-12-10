@@ -1,4 +1,6 @@
 class ContactController < MarketingController
+  self.page_slug = "contact"
+
   def show
     @message = ContactMessage.new
   end

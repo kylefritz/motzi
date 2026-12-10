@@ -187,6 +187,30 @@ Submissions are stored in `contact_messages` and triaged at `/admin/contact_mess
 `info@motzibread.com` if unset).
 Spam controls: honeypot field + rack-attack throttle (5/hr/IP on POST /contact).
 
+## Marketing site editor (#544)
+
+Admins edit the marketing pages on the page itself: **Edit page** (bottom left, admins only) makes the words editable where they are and puts Move up / Move down / Remove on each section and "Add a section here" between them. Admin → Marketing Site adds and hides pages, lists every save with **Put back**, and still has #541's boxes.
+
+- **`MarketingPage`** (`marketing_pages`): a page is a list of sections (`sections` jsonb): `builtin` (a piece of one of the four original pages, a partial in `app/views/marketing_sections/builtin/`), `hero`, `text`, `photo`, `button`. The built-in pages have no row until someone changes their layout or hides them, so an untouched page renders exactly as the code has it. Added pages are served by `PagesController` from a last, constrained `/:slug` route; a hidden page is a 404 for everyone but admins.
+- **Words** of the original blocks stay in `Setting.marketing_copy` (`MarketingCopy`); the words of added sections are in the page row. Both are markdown. For admins `copy(:key)` wraps a block in an element with `data-copy-key`/`data-copy-kind`; visitors get the same HTML as before.
+- **Editor**: `app/javascript/entrypoints/marketing_editor.ts` (plain DOM, contenteditable, no editor library), `lib/marketingMarkdown.ts` turns what was typed back into markdown, saves go to `MarketingPagesController`. Photos are Active Storage attachments on the page (`photos`).
+- **History**: PaperTrail versions of `MarketingPage` rows and of the `marketing_copy` setting; `MarketingHistory` lists them and puts one back.
+
+## Requests for Kyle (#544)
+
+Admins and pizza chefs get an **Ask Kyle** button on the marketing pages, `/menu`, `/admin` and the pizza kitchen (`shared/_ask_kyle.html.erb`, `app/javascript/lib/askKyle.ts`, adapted from Kyle's feedback skill). They tap things to pin them or circle a spot, write what should change, and Send. Requests are `ChangeRequest` rows (the picture of the marks is an Active Storage attachment); a chef sees only their own, admins see all. Kyle answers in Advanced → Requests for Kyle, and the reply shows under the request on the page.
+
+For a coding agent:
+
+```
+bin/change-requests                 # open requests in production (railway ssh)
+bin/change-requests show ID         # one in full; picture saved to tmp/change_requests/ID.jpg
+bin/change-requests reply ID "What changed (PR link)" [done|wontfix|open]
+bin/change-requests --local ...     # the local dev database
+```
+
+Look at the picture before acting (pen marks exist only there; it is the marks on white, so open the request's link at its viewport size to see what's under them). Reply only once the change is live. `open` asks a question back.
+
 ## Dev Shortcuts
 
 - **Admin login** (dev only): `GET /dev/login_as_admin` — signs in as admin, no password. Useful for Playwright.

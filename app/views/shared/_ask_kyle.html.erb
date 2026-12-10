@@ -1,0 +1,4 @@
+<%# "Ask Kyle to change something" (#544): admins and pizza chefs only %>
+<% if change_request_sender? %>
+  <%= vite_typescript_tag "ask_kyle" %>
+<% end %>

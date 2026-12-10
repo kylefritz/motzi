@@ -1,0 +1,6 @@
+<header class="page-hero" <%= sec %>>
+  <h1 <%= field_attrs("heading", :line) %>><%= MarketingCopy.inline(section["heading"].to_s) %></h1>
+  <% if section["body"].present? || marketing_editor? %>
+    <div class="lede" <%= field_attrs("body", :markdown) %>><%= MarketingCopy.paragraphs(section["body"]) %></div>
+  <% end %>
+</header>

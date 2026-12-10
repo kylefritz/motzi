@@ -1,0 +1,14 @@
+<section <%= sec %>>
+  <h2><%= copy(:subscribe_credits_heading) %></h2>
+  <%= copy(:subscribe_credits_before) %>
+
+  <%# the bundles and prices come from Credits → Bundles, not the editor %>
+  <p>1 credit = 1 loaf or several pastries. There are <%= count_in_words(@bundles.size) %> credit bundles:</p>
+  <ul class="subscription-options">
+    <% @bundles.each do |bundle| %>
+      <li><%= subscription_option(bundle) %></li>
+    <% end %>
+  </ul>
+
+  <%= copy(:subscribe_credits_after) %>
+</section>

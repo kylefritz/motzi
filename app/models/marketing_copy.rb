@@ -207,6 +207,12 @@ module MarketingCopy
   # HTML for a block. A :line renders inline (no <p>); :markdown as paragraphs.
   def html(key)
     return inline(text(key)) if block(key).kind == :line
-    MARKDOWN.render(text(key)).html_safe # rubocop:disable Rails/OutputSafety -- escape_html: true above
+    paragraphs(text(key))
+  end
+
+  # Markdown as paragraphs and lists (also used for the sections an admin
+  # adds on the page, MarketingPage)
+  def paragraphs(markdown)
+    MARKDOWN.render(markdown.to_s).html_safe # rubocop:disable Rails/OutputSafety -- escape_html: true above
   end
 end

@@ -72,6 +72,17 @@ class ApplicationController < ActionController::Base
   end
   helper_method :whats_new_unseen?
 
+  # Admins edit the marketing pages on the page itself (#544)
+  def marketing_editor?
+    current_user&.is_admin? || false
+  end
+
+  # Admins and pizza chefs get the "Ask Kyle" button (ChangeRequest, #544)
+  def change_request_sender?
+    ChangeRequest.sender?(current_user)
+  end
+  helper_method :marketing_editor?, :change_request_sender?
+
   def push_gon
     gon.push({
       stripe_api_key: ENV["STRIPE_PUBLISHABLE_KEY"],

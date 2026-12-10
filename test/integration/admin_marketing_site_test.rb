@@ -22,7 +22,7 @@ class AdminMarketingSiteTest < ActionDispatch::IntegrationTest
     assert_select "textarea#copy_banner_hours", MarketingCopy.block(:banner_hours).original
     assert_select "input#copy_home_title[value=?]", "Community Bakery"
     assert_select "textarea#copy_home_find_us", /2801 Guilford Ave/
-    assert_select "input[name=authenticity_token]", 1
+    assert_select "form.ms-form input[name=authenticity_token]", 1
 
     winter = "Closed for winter break starting December 24th. We'll be back open on Friday January 22."
     patch "/admin/marketing_site/update", params: { copy: { banner_hours: winter, home_title: "Community Bakery" } }

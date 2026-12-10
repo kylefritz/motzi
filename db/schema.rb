@@ -226,6 +226,25 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_230000) do
     t.index [ "creator_id" ], name: "index_blazer_queries_on_creator_id"
   end
 
+  create_table "change_requests", force: :cascade do |t|
+    t.text "body", default: "", null: false
+    t.datetime "created_at", null: false
+    t.string "link"
+    t.string "page", null: false
+    t.jsonb "pins", default: [], null: false
+    t.datetime "replied_at"
+    t.text "reply"
+    t.string "status", default: "open", null: false
+    t.integer "strokes", default: 0, null: false
+    t.datetime "updated_at", null: false
+    t.bigint "user_id", null: false
+    t.string "view"
+    t.string "viewport"
+    t.index [ "page", "created_at" ], name: "index_change_requests_on_page_and_created_at"
+    t.index [ "status", "created_at" ], name: "index_change_requests_on_status_and_created_at"
+    t.index [ "user_id" ], name: "index_change_requests_on_user_id"
+  end
+
   create_table "contact_messages", force: :cascade do |t|
     t.string "name", null: false
     t.string "email", null: false
@@ -329,6 +348,18 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_230000) do
     t.datetime "updated_at", null: false
     t.boolean "vegan", default: false, null: false
     t.index "lower((name)::text)", name: "index_items_on_LOWER_name"
+  end
+
+  create_table "marketing_pages", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.boolean "hidden", default: false, null: false
+    t.jsonb "sections"
+    t.boolean "show_in_footer", default: false, null: false
+    t.boolean "show_in_nav", default: false, null: false
+    t.string "slug", null: false
+    t.string "title", null: false
+    t.datetime "updated_at", null: false
+    t.index [ "slug" ], name: "index_marketing_pages_on_slug", unique: true
   end
 
   create_table "menu_item_modifiers", force: :cascade do |t|
@@ -693,6 +724,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_230000) do
   add_foreign_key "analysis_replies", "anomaly_analyses"
   add_foreign_key "analysis_replies", "users"
   add_foreign_key "anomaly_analyses", "users"
+  add_foreign_key "change_requests", "users"
   add_foreign_key "error_events", "users"
   add_foreign_key "menu_item_modifiers", "menu_items"
   add_foreign_key "menu_item_modifiers", "modifiers"

@@ -1,0 +1,95 @@
+/* "Ask Kyle to change something" (lib/askKyle.ts): the panel, ink, pins and
+   toast. From Kyle's feedback skill (comments.css), in Motzi's colors.
+   Everything is under .fb so it won't touch the page it sits on. */
+.fb {
+  --fb-surface: #fff; --fb-text: #2e2927; --fb-muted: #6b615b; --fb-mist: #f7e4c6;
+  --fb-line: #e9dcc6; --fb-accent: #352c63; --fb-ink: #d5482c; --fb-done: #2f7a4a;
+  --fb-shadow: 0 8px 28px rgb(0 0 0 / .18);
+  font: 400 15px/1.4 Raleway, system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--fb-text); text-align: left;
+}
+.fb button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; text-transform: none; letter-spacing: 0; box-shadow: none; text-shadow: none; width: auto; margin: 0; padding: 0; }
+.fb p, .fb ol, .fb li { color: inherit; font: inherit; }
+.fb textarea { margin: 0; height: auto; }
+
+/* Stacking matters: ink under the panel, or the pen eats the tap on Send. */
+.fb-ink { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; touch-action: none; z-index: 2147483000; }
+.fb.fb-inking .fb-ink { pointer-events: auto; cursor: crosshair; }
+.fb-pins { position: fixed; inset: 0; pointer-events: none; z-index: 2147483001; }
+.fb-panel, .fb-button { z-index: 2147483002; }
+.fb-toast { z-index: 2147483003; }
+
+.fb-button {
+  position: fixed; right: 16px; bottom: max(16px, env(safe-area-inset-bottom));
+  min-height: 44px; padding: 0 16px !important; border-radius: 22px !important;
+  background: var(--fb-accent) !important; color: #fff !important; font-weight: 600 !important; box-shadow: var(--fb-shadow);
+}
+.fb-button[hidden] { display: none; }
+
+/* The panel never blocks the page. It docks: a right-hand sidebar on a wide screen, a foldable
+   bottom sheet (at most 40% of the height) on a phone. Never a box in the middle of the content.
+   While it is open, <body> has .fb-noting; move your own right-hand controls by --fb-dock-w. */
+:root { --fb-dock-w: 340px; }
+.fb-panel {
+  position: fixed; top: 0; right: 0; bottom: 0; width: var(--fb-dock-w); max-width: 100%; overflow: auto; box-sizing: border-box;
+  display: flex; flex-direction: column; gap: 8px;
+  padding: max(10px, env(safe-area-inset-top)) 14px max(12px, env(safe-area-inset-bottom));
+  background: var(--fb-surface); border-left: 1px solid var(--fb-line); box-shadow: -6px 0 24px rgb(0 0 0 / .16);
+}
+.fb-panel[hidden] { display: none; }
+.fb-head { display: flex; align-items: center; gap: 4px; }
+.fb-head b { flex: 1; font-size: 15px; }
+.fb .fb-head button { min-width: 40px; min-height: 40px; border-radius: 8px; font-size: 20px; line-height: 1; color: var(--fb-muted); }
+.fb .fb-head [data-act=fold] { display: none; }
+/* an ordinary page reflows beside the sidebar instead of running under it (fixed layers, like a
+   full-window canvas, aren't moved: make room for those with body.fb-noting rules of your own) */
+@media (min-width: 701px) { body.fb-noting { padding-right: var(--fb-dock-w); } }
+@media (max-width: 700px) {
+  /* room to scroll the foot of the page out from under the sheet */
+  body.fb-noting { padding-bottom: 40vh; padding-bottom: 40dvh; }
+  .fb-panel {
+    top: auto; left: 0; width: auto; max-height: 40vh; max-height: 40dvh;
+    border-left: 0; border-top: 1px solid var(--fb-line); border-radius: 14px 14px 0 0; box-shadow: 0 -6px 24px rgb(0 0 0 / .16);
+  }
+  .fb .fb-head [data-act=fold] { display: inline-block; }
+  .fb-panel.fb-folded > :not(.fb-head) { display: none; }
+}
+.fb-row { display: flex; gap: 8px; align-items: center; }
+.fb-hint { margin: 0; font-size: 13px; color: var(--fb-muted); }
+.fb-tools { display: flex; flex: 1; background: var(--fb-mist); border-radius: 10px; padding: 3px; gap: 3px; }
+.fb .fb-tools button { flex: 1; min-height: 38px; border-radius: 8px; font-size: 14px; }
+.fb .fb-tools button.on { background: var(--fb-surface); box-shadow: 0 1px 3px rgb(0 0 0 / .15); font-weight: 600; }
+.fb textarea, .fb input {
+  font: inherit; font-size: 16px; /* 16px keeps iOS from zooming in */
+  border: 1px solid var(--fb-line); border-radius: 10px; padding: 8px 10px; box-sizing: border-box;
+  background: var(--fb-surface); color: var(--fb-text); width: 100%;
+}
+.fb textarea { resize: vertical; min-height: 64px; }
+.fb input { flex: 1; min-width: 0; }
+.fb .fb-plain { flex: none; min-height: 44px; padding: 0 12px; border-radius: 10px; background: var(--fb-mist); font-size: 14px; }
+.fb .fb-plain:disabled { opacity: .45; }
+.fb .fb-send { flex: none; min-height: 44px; padding: 0 18px; border-radius: 10px; background: var(--fb-accent); color: #fff; font-weight: 600; }
+.fb .fb-send:disabled { opacity: .5; }
+
+.fb-list summary { font-size: 13px; color: var(--fb-muted); cursor: pointer; }
+.fb-list ol { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; font-size: 14px; }
+.fb-list li { background: var(--fb-mist); border-radius: 10px; padding: 8px 10px; }
+.fb-meta { font-size: 12px; color: var(--fb-muted); }
+.fb-status[data-status=done], .fb-status[data-status=wontfix] { color: var(--fb-done); }
+.fb-reply { margin-top: 4px; padding-left: 8px; border-left: 3px solid var(--fb-accent); }
+.fb-acts { margin-top: 4px; }
+.fb .fb-acts button, .fb .fb-acts a { font-size: 12px; color: var(--fb-accent); text-decoration: underline; margin-right: 12px; }
+
+.fb-pin {
+  position: absolute; width: 26px; height: 26px; margin: -13px 0 0 -13px; border-radius: 50%;
+  background: var(--fb-ink); color: #fff; font: 600 13px/26px system-ui, sans-serif; text-align: center;
+  box-shadow: 0 0 0 2px #fff, 0 2px 6px rgb(0 0 0 / .25);
+}
+.fb-pin[hidden] { display: none; }
+.fb-toast {
+  position: fixed; left: 50%; transform: translateX(-50%); top: max(16px, env(safe-area-inset-top));
+  max-width: calc(100% - 32px); padding: 8px 14px; border-radius: 10px;
+  background: rgb(20 22 25 / .88); color: #fff; font-size: 14px;
+}
+.fb-toast[hidden] { display: none; }
+
+.fb-who { flex: 1; min-width: 0; font-size: 12px; color: var(--fb-muted); }
