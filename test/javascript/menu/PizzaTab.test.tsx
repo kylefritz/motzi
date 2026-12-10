@@ -216,9 +216,26 @@ test("shows the week's pies and the oven note", async () => {
   expect(showcase.textContent).toContain("Plain Red");
   expect(showcase.textContent).toContain("Vegan");
   expect(showcase.textContent).toContain("$30 a pie. Toppings extra.");
-  expect(
-    screen.getByText(/Ezra fires two pies every ten minutes/)
-  ).toBeTruthy();
+  const oven = screen.getByText(/Ezra fires two pies every ten minutes/);
+  expect(oven.textContent).toMatch(
+    /timed to your pickup\. Please come at your time\.$/
+  );
+  expect(document.body.textContent).not.toContain("cooling");
+  expect(document.body.textContent).not.toContain("isn't out yet");
+});
+
+test("the heading matches the other menus: Title with the pickup schedule", async () => {
+  await renderTab();
+  const heading = screen.getByRole("heading", { level: 2 });
+  expect(heading.id).toBe("pizza-menu-name");
+  expect(heading.textContent).toBe("Pizza Mazone");
+  const schedule = document.getElementById("pizza-deadline")!;
+  expect(schedule.textContent).toContain(
+    `pickup after ${shortTime(parse("2099-12-10T18:00:00-05:00"))}`
+  );
+  expect(schedule.textContent).toContain("order by");
+  expect(document.body.textContent).not.toContain("this week.");
+  expect(document.getElementById("menu-name")).toBeNull();
 });
 
 test("time first: pies stay locked until a time is picked", async () => {
@@ -309,8 +326,11 @@ test("toppings are per pie, with stock and 86'd ones crossed out", async () => {
   expect(chip(pie1, /Olives/).textContent).toContain("Out tonight");
   expect(chip(pie1, /Pepperoni/).textContent).toContain("1 left!");
 
+  const offText = chip(pie1, /Pepperoni/).textContent;
   await user.click(chip(pie1, /Pepperoni/));
   expect(chip(pie1, /Pepperoni/).getAttribute("aria-pressed")).toBe("true");
+  // picking a chip doesn't change its text, so its width stays put
+  expect(chip(pie1, /Pepperoni/).textContent).toBe(offText!);
   expect(chip(pie2, /Pepperoni/).disabled).toBe(true);
   expect(chip(pie2, /Pepperoni/).textContent).toContain("All taken");
 
@@ -498,6 +518,19 @@ test("an admin can order before it opens", async () => {
   await renderTab();
   expect(screen.getByText(/Admin preview/)).toBeTruthy();
   expect(screen.getByText("1 · Pick your pickup time")).toBeTruthy();
+  // the "Orders open when…" line is for people who can't order yet
+  expect(screen.queryByTestId("pizza-status")).toBeNull();
+  expect(document.body.textContent).not.toContain("Orders open when");
+
+  // a customer on the same menu still sees it
+  cleanup();
+  response = pizzaJson({ orderingStatus: "opens_with_weekly_menu" });
+  await renderTab();
+  expect(screen.getByTestId("pizza-status").textContent).toBe(
+    "Orders open when this week's menu goes out."
+  );
+  expect(screen.queryByText("1 · Pick your pickup time")).toBeNull();
+  expect(screen.queryByText(/Admin preview/)).toBeNull();
 });
 
 test("closed", async () => {
@@ -557,4 +590,44 @@ test("several pickup days: a closed one can't be picked", async () => {
   expect(thu.textContent).toContain("Closed");
   expect(sat.getAttribute("aria-checked")).toBe("true");
   expect(screen.getByTestId("slot-2099-12-12T17:00:00-05:00")).toBeTruthy();
+});
+
+// "toppings resize when you select them": a chip keeps the same border width
+// and padding picked or not (the selected ring is an inset shadow).
+test("chips keep their box when picked: same border width and padding", async () => {
+  const user = userEvent.setup();
+  await renderTab();
+  const box = (el: HTMLElement) => {
+    const s = getComputedStyle(el);
+    return [
+      s.borderTopWidth,
+      s.borderRightWidth,
+      s.borderBottomWidth,
+      s.borderLeftWidth,
+      s.paddingTop,
+      s.paddingRight,
+      s.paddingBottom,
+      s.paddingLeft,
+      s.fontWeight,
+    ];
+  };
+
+  // time chips
+  const before = box(slot("20"));
+  expect(before[0]).toBe("1.5px");
+  await user.click(slot("20"));
+  expect(slot("20").getAttribute("aria-checked")).toBe("true");
+  expect(box(slot("20"))).toEqual(before);
+  expect(box(slot("10"))).toEqual(before);
+
+  // topping chips
+  await user.click(more("Plain Red"));
+  const [pie] = within(screen.getByTestId("pizza-100")).getAllByTestId(
+    "pie-toppings"
+  );
+  const offBox = box(chip(pie, /Extra basil/));
+  await user.click(chip(pie, /Extra basil/));
+  expect(chip(pie, /Extra basil/).getAttribute("aria-pressed")).toBe("true");
+  expect(box(chip(pie, /Extra basil/))).toEqual(offBox);
+  expect(offBox).toEqual(before);
 });

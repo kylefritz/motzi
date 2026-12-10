@@ -57,6 +57,7 @@ export default function HolidayMenuTab({
             order,
             menu,
             onEditOrder: handleEditOrder,
+            showSubscription: false, // MenuTabs shows it above the tabs
           }}
         />
       </SettingsContext.Provider>

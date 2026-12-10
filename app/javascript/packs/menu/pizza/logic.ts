@@ -161,7 +161,9 @@ export type Chip = {
 };
 
 // What a topping chip under one pie says. Out tonight: 86'd or none left
-// on the day. All taken: the rest are on this cart's other pies.
+// on the day. All taken: the rest are on this cart's other pies. "N left!"
+// counts what this cart's other pies haven't taken, so picking or unpicking
+// the chip doesn't change its own text (or its size).
 export function chipState(
   m: PreorderModifier,
   pie: Pie,
@@ -170,7 +172,9 @@ export function chipState(
 ): Chip {
   const on = pie.modifierIds.includes(m.id);
   const remaining = toppingRemaining(m, pickupDayId);
-  const used = pies.filter((p) => p.modifierIds.includes(m.id)).length;
+  const usedByOthers = pies.filter(
+    (p) => p.key !== pie.key && p.modifierIds.includes(m.id)
+  ).length;
   const price = m.price > 0 ? `+${dollars(m.price)}` : "";
   if (!m.available || remaining === 0) {
     return {
@@ -181,7 +185,7 @@ export function chipState(
       warn: false,
     };
   }
-  if (remaining !== null && !on && used >= remaining) {
+  if (remaining !== null && !on && usedByOthers >= remaining) {
     return {
       on,
       disabled: true,
@@ -190,8 +194,8 @@ export function chipState(
       warn: false,
     };
   }
-  const left = remaining === null ? null : remaining - used;
-  if (left !== null && left <= 2 && !on) {
+  const left = remaining === null ? null : remaining - usedByOthers;
+  if (left !== null && left <= 2) {
     return {
       on,
       disabled: false,

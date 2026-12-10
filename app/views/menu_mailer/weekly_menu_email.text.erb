@@ -13,7 +13,7 @@
 <% end %>
 <% if (slotted = @menu.pickup_days.find(&:slotted?)) %>
 
-Hot from the oven at your time. We fire <%= pluralize(slotted.slot_capacity, "pie") %> every <%= slotted.slot_minutes %> minutes, timed to your pickup. Please come at your time: early and your pie isn't out yet, late and it's cooling on the counter.
+Hot from the oven at your time. We fire <%= pluralize(slotted.slot_capacity, "pie") %> every <%= slotted.slot_minutes %> minutes, timed to your pickup. Please come at your time.
 <% end %>
 
 Order pizza: <%= current_menu_url(uid: @user.hashid, anchor: "pizza") %>

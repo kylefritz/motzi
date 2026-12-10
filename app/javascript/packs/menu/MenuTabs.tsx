@@ -4,6 +4,7 @@ import styled from "styled-components";
 import Layout from "./Layout";
 import HolidayMenuTab from "./HolidayMenuTab";
 import EmailSettings from "./EmailSettings";
+import Subscription from "./Subscription";
 import { BreadTabCard } from "./PizzaTab";
 import type {
   Menu as MenuType,
@@ -201,6 +202,15 @@ export default function MenuTabs({
         )}
       </TabBar>
 
+      {/* the subscriber and credits header, once, above whichever tab is open
+          (members and uid links; guests have no user) */}
+      {user && (
+        <Subscription
+          user={user}
+          onShowEmailSettings={() => setShowEmailSettings(true)}
+        />
+      )}
+
       {active === "regular" && regularMenu && (
         <div role="tabpanel" id="panel-regular" aria-labelledby="tab-regular">
           <Layout
@@ -210,6 +220,7 @@ export default function MenuTabs({
             order={regularOrder}
             setIsEditingOrder={setIsEditingOrder}
             user={user}
+            inTabs
           />
           {pizza && (
             <BreadTabCard

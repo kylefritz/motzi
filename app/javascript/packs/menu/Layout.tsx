@@ -24,6 +24,8 @@ export type LayoutProps = {
   setIsEditingOrder: React.Dispatch<React.SetStateAction<boolean>>;
   user: MenuUser | null;
   initialTab?: string;
+  // inside MenuTabs, which shows the subscriber header itself
+  inTabs?: boolean;
 };
 
 export default function Layout({
@@ -35,6 +37,7 @@ export default function Layout({
   setIsEditingOrder,
   user,
   initialTab,
+  inTabs = false,
 }: LayoutProps) {
   const [showEmailSettings, setShowEmailSettings] = useState(
     initialTab === "email"
@@ -74,6 +77,7 @@ export default function Layout({
           order,
           menu,
           onEditOrder: handleEditOrder,
+          showSubscription: !inTabs,
         }}
       />
     );
@@ -91,6 +95,7 @@ export default function Layout({
         menu,
         onCreateOrder: handleCreateOrder,
         onShowEmailSettings: () => setShowEmailSettings(true),
+        showSubscription: !inTabs,
       }}
     />
   );

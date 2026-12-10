@@ -21,8 +21,7 @@
     <% if (slotted = preorder.pickup_days.find(&:slotted?)) %>
       <span style="display: block; padding-top: 12px;">
         <strong>Hot from the oven at your time.</strong>
-        We fire <%= pluralize(slotted.slot_capacity, "pie") %> every <%= slotted.slot_minutes %> minutes, timed to your pickup.
-        Please come at your time: early and your pie isn't out yet, late and it's cooling on the counter.
+        We fire <%= pluralize(slotted.slot_capacity, "pie") %> every <%= slotted.slot_minutes %> minutes, timed to your pickup. Please come at your time.
       </span>
     <% end %>
   <% else %>

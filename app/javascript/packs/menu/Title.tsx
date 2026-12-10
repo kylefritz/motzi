@@ -4,7 +4,14 @@ import { parse, shortDate, shortTime } from "../../lib/dates";
 import { useDeadlineContext } from "./Contexts";
 import type { MenuPickupDay } from "../../types/api";
 
-function PickupSchedule({ pickupDays }: { pickupDays: MenuPickupDay[] }) {
+// What the schedule reads from a pickup day: a menu's or a pizza menu's
+// (PreorderPickupDay has these too).
+export type ScheduleDay = Pick<
+  MenuPickupDay,
+  "id" | "pickupAt" | "orderDeadlineAt"
+>;
+
+function PickupSchedule({ pickupDays }: { pickupDays: ScheduleDay[] }) {
   if (!pickupDays || pickupDays.length === 0) return null;
 
   return (
@@ -39,20 +46,25 @@ function PickupSchedule({ pickupDays }: { pickupDays: MenuPickupDay[] }) {
 type TitleProps = {
   menu: {
     name: string;
-    pickupDays: MenuPickupDay[];
+    pickupDays: ScheduleDay[];
   };
+  // the Pizza tab's panel stays mounted next to the Bread tab's, so it needs
+  // its own id (pizza-menu-name)
+  headingId?: string;
 };
 
-export default function Title({ menu }: TitleProps) {
+export default function Title({ menu, headingId = "menu-name" }: TitleProps) {
   const { name, pickupDays } = menu;
   const isClosed = useDeadlineContext().allClosed(menu);
+  // "pizza-menu-name" → "pizza-deadline"; the bread menu keeps "deadline"
+  const prefix = headingId.replace(/menu-name$/, "");
 
   return (
     <>
-      <h2 id="menu-name">{name}</h2>
+      <h2 id={headingId}>{name}</h2>
       {isClosed ? (
         <div
-          id="past-deadline"
+          id={`${prefix}past-deadline`}
           className="alert alert-secondary text-center py-3 my-4"
           role="alert"
         >
@@ -60,7 +72,7 @@ export default function Title({ menu }: TitleProps) {
           <PickupSchedule pickupDays={pickupDays} />
         </div>
       ) : (
-        <div id="deadline">
+        <div id={`${prefix}deadline`}>
           <small>
             <PickupSchedule pickupDays={pickupDays} />
           </small>

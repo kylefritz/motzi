@@ -24,6 +24,8 @@ type MenuProps = {
   user: MenuUser;
   onCreateOrder: (order: MenuOrderRequest) => Promise<unknown>;
   onShowEmailSettings?: () => void;
+  // false inside MenuTabs, which shows the subscriber header above every tab
+  showSubscription?: boolean;
 };
 
 export default function Menu({
@@ -32,6 +34,7 @@ export default function Menu({
   user,
   onCreateOrder,
   onShowEmailSettings,
+  showSubscription = true,
 }: MenuProps) {
   const {
     cart,
@@ -71,11 +74,13 @@ export default function Menu({
     // Must buy credits!
     return (
       <>
-        <Subscription
-          user={user}
-          showBuyMoreButton={false}
-          onShowEmailSettings={onShowEmailSettings}
-        />
+        {showSubscription && (
+          <Subscription
+            user={user}
+            showBuyMoreButton={false}
+            onShowEmailSettings={onShowEmailSettings}
+          />
+        )}
         <p className="my-2 text-center">
           Buy credits then trade them for yummy things!
         </p>
@@ -92,7 +97,9 @@ export default function Menu({
   const insufficientCredits = total.credits > userCredits;
   return (
     <>
-      <Subscription user={user} onShowEmailSettings={onShowEmailSettings} />
+      {showSubscription && (
+        <Subscription user={user} onShowEmailSettings={onShowEmailSettings} />
+      )}
 
       {/* if low, show nag to buy credits*/}
       {(userCredits < 4 || insufficientCredits) && <BuyCredits user={user} />}

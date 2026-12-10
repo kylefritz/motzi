@@ -11,9 +11,17 @@ type OrderProps = {
   user: MenuUser | null;
   order: MenuOrder;
   onEditOrder?: (() => void) | null;
+  // false inside MenuTabs, which shows the subscriber header above every tab
+  showSubscription?: boolean;
 };
 
-export default function Order({ menu, user, order, onEditOrder }: OrderProps) {
+export default function Order({
+  menu,
+  user,
+  order,
+  onEditOrder,
+  showSubscription = true,
+}: OrderProps) {
   const { name } = menu;
   const { items: cart, comments, stripeReceiptUrl, stripeChargeAmount } = order;
 
@@ -49,7 +57,7 @@ export default function Order({ menu, user, order, onEditOrder }: OrderProps) {
         </div>
       )}
 
-      {isSubscriptionOrder && user && (
+      {isSubscriptionOrder && user && showSubscription && (
         <div className="mt-5">
           <Subscription user={user} />
         </div>
