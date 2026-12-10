@@ -264,6 +264,50 @@ class Admin::DashboardControllerTest < ActionDispatch::IntegrationTest
     assert_select ".panel#limits td", text: "Sold out"
   end
 
+  # ── Website traffic (DashboardTraffic; its own tests cover the numbers) ──
+
+  def add_visit(started_at: 10.minutes.ago, **attrs)
+    v = Ahoy::Visit.create!({ visit_token: SecureRandom.uuid, visitor_token: SecureRandom.uuid, started_at: started_at,
+                              landing_page: "https://motzibread.com/menu?uid=abc123", device_type: "Mobile",
+                              browser: "Mobile Safari", os: "iOS" }.merge(attrs))
+    Ahoy::Event.create!(visit: v, name: "$view", time: started_at, properties: { page: "/menu" })
+    v
+  end
+
+  test "traffic panel shows tiles, the daily chart and top lists" do
+    add_visit
+    add_visit(referring_domain: "l.instagram.com", landing_page: "https://motzibread.com/", device_type: "Desktop")
+
+    get "/admin/dashboard"
+    assert_response :success
+
+    assert_select ".panel#traffic" do
+      assert_select "#tile-traffic-now .glance-num", text: "2"
+      assert_select "#tile-traffic-30d .glance-num", text: "2"
+      assert_select "#tile-traffic-ordered .glance-num", text: "0.0%"
+      assert_select "canvas#chart-traffic", 1
+      assert_select "#traffic-source td.traffic-label", text: "Email"
+      assert_select "#traffic-source td.traffic-label", text: "Instagram"
+      assert_select "#traffic-landing td.traffic-label", text: "/menu"
+      assert_select "#traffic-device td.traffic-label", count: 2
+    end
+    refute_match "uid=abc123", response.body, "member link tokens stay off the page"
+    assert_equal 2, chart_data["traffic"].last["visits"]
+
+    ids = document_root_element.css(".panel[id]").map { |el| el["id"] }
+    assert_operator ids.index("credits"), :<, ids.index("traffic")
+    assert_operator ids.index("traffic"), :<, ids.index("new-website")
+  end
+
+  test "traffic panel without visits says so and draws no chart" do
+    get "/admin/dashboard"
+    assert_response :success
+    assert_select ".panel#traffic .empty-state", text: /No visits recorded/
+    assert_select "#tile-traffic-30d .glance-num", text: "0"
+    assert_select "canvas#chart-traffic", 0
+    assert_equal [], chart_data["traffic"]
+  end
+
   test "dashboard still renders when a version's whodunnit is not a user id" do
     # e.g. PaperTrail.request.whodunnit set to a script name in a console session
     PaperTrail::Version.create!(item_type: "Menu", item_id: menus(:week1).id, event: "update", whodunnit: "repair-script-2026-09-12")
@@ -288,9 +332,10 @@ class Admin::DashboardControllerTest < ActionDispatch::IntegrationTest
   #
   # DASHBOARD_MAX_QUERIES: measured 50 on 2026-11-12, plus headroom (41 before
   # the "This week" tiles and charts, which add one aggregate query each: see
-  # DashboardInsights). Raise it deliberately for a new panel; never to paper
-  # over growth.
-  DASHBOARD_MAX_QUERIES = 55
+  # DashboardInsights). Measured 55 on 2026-12-10 after "Website traffic"
+  # added its three aggregate queries (DashboardTraffic). Raise it
+  # deliberately for a new panel; never to paper over growth.
+  DASHBOARD_MAX_QUERIES = 58
 
   test "dashboard query count does not grow with orders, users, or credits" do
     add_dashboard_activity(4)
@@ -322,8 +367,10 @@ class Admin::DashboardControllerTest < ActionDispatch::IntegrationTest
       user.credit_items.create!(quantity: 1, memo: "guard")
       user.credit_items.create!(quantity: bundle_credits[i % bundle_credits.size], stripe_charge_amount: 20,
                                 created_at: in_menu_week)
+      # "Website traffic": a visit with a source and landing page that ordered
+      visit = add_visit(referring_domain: "site#{i}.example.org", landing_page: "https://motzibread.com/page#{i}")
       # "Orders" + "Special Requests" + "What to bake"
-      order = user.orders.create!(menu: menu, comments: "guard note #{i}")
+      order = user.orders.create!(menu: menu, comments: "guard note #{i}", ahoy_visit_id: visit.id)
       pickup_days.each { |pd| order.order_items.create!(item: items(:classic), pickup_day: pd, quantity: 1) }
       # marketplace rows in "Orders" and "Sales"
       market = user.orders.create!(menu: menu, stripe_charge_amount: 10)

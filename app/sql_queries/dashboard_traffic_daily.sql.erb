@@ -1,0 +1,24 @@
+<%#
+  Visits and visitors per local calendar day for the @days days ending with
+  the day of @as_of, oldest first, zero for days with none. Call with
+  since: the local midnight that starts the first day.
+%>
+<% tz = quote(Time.zone.tzinfo.identifier) %>
+<% last_day = quote(@as_of.in_time_zone.to_date.iso8601) %>
+with <%= partial :traffic_visits %>,
+days as (
+    select generate_series(<%= last_day %>::date - <%= @days.to_i - 1 %>, <%= last_day %>::date, interval '1 day')::date as day
+),
+by_day as (
+    select (started_at at time zone 'UTC' at time zone <%= tz %>)::date as day,
+        count(*) as visits,
+        count(distinct visitor_token) as visitors
+    from traffic_visits
+    group by 1
+)
+select days.day,
+    coalesce(by_day.visits, 0)::int as visits,
+    coalesce(by_day.visitors, 0)::int as visitors
+from days
+    left join by_day on by_day.day = days.day
+order by days.day

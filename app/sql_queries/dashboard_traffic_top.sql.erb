@@ -1,0 +1,35 @@
+<%#
+  The top @limit labels per dimension over the visits in [@since, @as_of):
+    source, landing (landing_path), device, browser, os: counted in visits
+    page: page views (Ahoy $view events) by path, from those same visits
+  Rows: dimension, label, count, total (the dimension's sum, for shares),
+  ranked by count, then label.
+%>
+with <%= partial :traffic_visits %>,
+counts as (
+    select 'source' as dimension, source as label, count(*) as count from traffic_visits group by source
+    union all
+    select 'landing', landing_path, count(*) from traffic_visits group by landing_path
+    union all
+    select 'device', device, count(*) from traffic_visits group by device
+    union all
+    select 'browser', browser, count(*) from traffic_visits group by browser
+    union all
+    select 'os', os, count(*) from traffic_visits group by os
+    union all
+    select 'page', coalesce(nullif(ahoy_events.properties ->> 'page', ''), '/'), count(*)
+    from ahoy_events
+        join traffic_visits on traffic_visits.id = ahoy_events.visit_id
+    where ahoy_events.name = '$view'
+    group by 2
+),
+ranked as (
+    select dimension, label, count,
+        sum(count) over (partition by dimension) as total,
+        row_number() over (partition by dimension order by count desc, label) as rank
+    from counts
+)
+select dimension, label, count::int as count, total::int as total
+from ranked
+where rank <= <%= @limit.to_i %>
+order by dimension, rank
