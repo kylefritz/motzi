@@ -18,6 +18,30 @@
 
 entries:
   - date: 2026-12-10
+    title: "Pizza tab: descriptions while ordering, and tap a pie to pick a time"
+    body: >-
+      In "Pick your pies" each pie shows its description, two lines with a "more" to read the rest.
+      Tapping a pie in "This week's pies" takes you down to picking a time. The open/booked key now
+      sits above the times, and on a phone the order steps have a little more room at the sides.
+    audience: chefs
+    href: /menu#pizza
+    highlight: pizza-pies
+    prs: [ 564 ]
+    landed_by: [ kylefritz ]
+
+  - date: 2026-12-10
+    title: Preview your note for customers
+    body: >-
+      "Note for customers" on the kitchen's Menu tab has Write and Preview tabs, like GitHub. Preview
+      shows the note the way customers will see it on the Pizza tab, bold and links included. The
+      logo is no longer changed from this page.
+    audience: chefs
+    href: /admin/pizza
+    highlight: pizza-note-preview
+    prs: [ 564 ]
+    landed_by: [ kylefritz ]
+
+  - date: 2026-12-10
     title: Member list on a phone
     body: >-
       Users on a phone is now a tight list of cards: the name, the email under it, the credit

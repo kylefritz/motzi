@@ -58,6 +58,11 @@ export const Title = styled.h3<{ $muted?: boolean }>`
   margin: 0;
   font-size: 1.35rem;
   color: ${({ $muted }) => ($muted ? INK_SOFT : PURPLE)};
+  /* a little room above when a pie up top scrolls you to step 1 */
+  scroll-margin-top: 40px;
+  &:focus {
+    outline: none;
+  }
 `;
 
 export const Small = styled.p<{ $soft?: boolean }>`
@@ -89,7 +94,9 @@ export const Showcase = styled.div`
   gap: 10px;
 `;
 
-export const ShowcaseCard = styled.div`
+// A pie in "This week's pies". With the order form open it's a button that
+// takes you down to picking a time ($clickable).
+export const ShowcaseCard = styled.div<{ $clickable?: boolean }>`
   border: 1px solid ${LINE};
   border-radius: 6px;
   padding: 12px;
@@ -97,6 +104,22 @@ export const ShowcaseCard = styled.div`
   flex-direction: column;
   gap: 6px;
   align-items: flex-start;
+  background: white;
+  color: ${INK};
+  font: inherit;
+  text-align: left;
+  ${({ $clickable }) =>
+    $clickable &&
+    css`
+      cursor: pointer;
+      &:hover {
+        border-color: ${CRUST};
+      }
+      &:focus-visible {
+        outline: 2px solid ${PURPLE};
+        outline-offset: 2px;
+      }
+    `}
   img,
   svg {
     width: 100%;
@@ -111,6 +134,51 @@ export const ShowcaseCard = styled.div`
   small {
     color: ${INK_SOFT};
     font-size: 0.85rem;
+  }
+`;
+
+// A pie's description in the order form: two lines, then "more"
+export const Description = styled.div`
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  margin-top: -6px;
+`;
+
+export const Clamp = styled.p<{ $open: boolean }>`
+  margin: 0;
+  font-size: 0.9rem;
+  color: ${INK_SOFT};
+  ${({ $open }) =>
+    !$open &&
+    css`
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      line-clamp: 2;
+      overflow: hidden;
+    `}
+`;
+
+export const MoreButton = styled.button`
+  border: none;
+  background: none;
+  padding: 4px 0;
+  min-height: 32px;
+  font-size: 0.9rem;
+  color: ${PURPLE};
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+`;
+
+// The order form's steps. A little more room at the sides on a phone.
+export const Steps = styled.div`
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  @media (max-width: 576px) {
+    padding: 0 8px;
   }
 `;
 

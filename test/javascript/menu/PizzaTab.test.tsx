@@ -317,6 +317,12 @@ test("time first: pies stay locked until a time is picked", async () => {
   expect(slot("10").textContent).not.toContain("left");
   expect(screen.getByTestId("slot-key").textContent).toContain("open");
   expect(screen.getByTestId("slot-key").textContent).toContain("booked");
+  // the key comes before the times, not after
+  const times = screen.getByRole("radiogroup", { name: "Pickup time" });
+  expect(
+    screen.getByTestId("slot-key").compareDocumentPosition(times) &
+      Node.DOCUMENT_POSITION_FOLLOWING
+  ).toBeTruthy();
 
   const action = within(screen.getByTestId("pizza-bar")).getByRole("button");
   expect(action.textContent).toBe("Pick a time");
@@ -333,6 +339,94 @@ test("time first: pies stay locked until a time is picked", async () => {
   expect(screen.queryByRole("button", { name: "One more Carrot Cream" })).toBe(
     null
   );
+});
+
+test("tapping a pie up top takes you to picking a time", async () => {
+  const user = userEvent.setup();
+  const scrolled: Element[] = [];
+  const proto = window.Element.prototype;
+  const original = proto.scrollIntoView;
+  proto.scrollIntoView = function (this: Element) {
+    scrolled.push(this);
+  };
+  try {
+    await renderTab();
+    const showcase = screen.getByTestId("pizza-showcase");
+    await user.click(
+      within(showcase).getByRole("button", { name: /Plain Red/ })
+    );
+    const step1 = screen.getByRole("heading", {
+      name: "1 · Pick your pickup time",
+    });
+    expect(scrolled).toContain(step1);
+    expect(document.activeElement).toBe(step1);
+  } finally {
+    proto.scrollIntoView = original;
+  }
+});
+
+test("before orders open the pies up top aren't buttons", async () => {
+  response = {
+    ...pizzaJson(),
+    menu: {
+      ...pizzaJson().menu!,
+      orderingStatus: "opens_with_weekly_menu",
+      adminCanOrder: false,
+    },
+  };
+  await renderTab();
+  const showcase = screen.getByTestId("pizza-showcase");
+  expect(within(showcase).queryAllByRole("button")).toHaveLength(0);
+  expect(showcase.textContent).toContain("Plain Red");
+});
+
+test("each pie's description shows in the form, two lines then more", async () => {
+  const user = userEvent.setup();
+  // jsdom has no layout: pretend every description runs past two lines.
+  // Shadow Element's getters on HTMLElement, then delete them after.
+  const proto = window.HTMLElement.prototype;
+  Object.defineProperty(proto, "scrollHeight", {
+    configurable: true,
+    get: () => 80,
+  });
+  Object.defineProperty(proto, "clientHeight", {
+    configurable: true,
+    get: () => 40,
+  });
+  try {
+    await renderTab();
+    await user.click(slot("20"));
+    const plain = screen.getByTestId("pizza-100");
+    const description = within(plain).getByTestId("pie-description");
+    expect(description.textContent).toContain('18" red pie');
+    // no description, no box
+    expect(
+      within(screen.getByTestId("pizza-102")).queryByTestId("pie-description")
+    ).toBeNull();
+
+    const toggle = within(description).getByRole("button", { name: "more" });
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    await user.click(toggle);
+    const less = within(description).getByRole("button", { name: "less" });
+    expect(less.getAttribute("aria-expanded")).toBe("true");
+    await user.click(less);
+    expect(
+      within(description).getByRole("button", { name: "more" })
+    ).toBeTruthy();
+  } finally {
+    delete (proto as { scrollHeight?: number }).scrollHeight;
+    delete (proto as { clientHeight?: number }).clientHeight;
+  }
+});
+
+test("a short description has no more button", async () => {
+  const user = userEvent.setup();
+  await renderTab();
+  await user.click(slot("20"));
+  const description = within(screen.getByTestId("pizza-100")).getByTestId(
+    "pie-description"
+  );
+  expect(within(description).queryByRole("button")).toBeNull();
 });
 
 test("the stepper is capped by the time's room, and says why", async () => {

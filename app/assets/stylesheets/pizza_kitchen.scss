@@ -447,6 +447,63 @@ form.button_to {
 textarea.pk-input {
   min-height: 88px;
 }
+
+// "Note for customers": Write / Preview tabs over the box, like GitHub
+.pk-note-tabs {
+  display: flex;
+  gap: 4px;
+  border-bottom: 1px solid #c9bfb2;
+  margin-bottom: 8px;
+  &[hidden] {
+    display: none;
+  }
+}
+.pk-note-tab {
+  min-height: $tap;
+  padding: 0 14px;
+  margin-bottom: -1px;
+  border: 1px solid transparent;
+  border-radius: 4px 4px 0 0;
+  background: none;
+  font-family: $body;
+  font-size: 15px;
+  font-weight: 600;
+  color: $ink-soft;
+  cursor: pointer;
+  &[aria-selected="true"] {
+    background: #fff;
+    border-color: #c9bfb2;
+    border-bottom-color: #fff;
+    color: $purple;
+  }
+  &:focus-visible {
+    outline: 2px solid $purple;
+    outline-offset: 2px;
+  }
+}
+// the note as customers see it (bakersNoteHtml, the Pizza tab's renderer)
+.pk-note-preview {
+  min-height: 88px;
+  padding: 10px 12px;
+  background: #fff;
+  border: 1px solid #c9bfb2;
+  border-radius: 4px;
+  font-size: 16px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  p {
+    margin: 0 0 8px;
+  }
+  p:last-child {
+    margin-bottom: 0;
+  }
+  a {
+    color: $purple;
+  }
+  &[hidden] {
+    display: none;
+  }
+}
 .pk-fieldset {
   border: 1px solid $line;
   border-radius: 4px;
@@ -500,56 +557,6 @@ textarea.pk-input {
 }
 .pk-hint {
   font-weight: 400;
-}
-// The logo row at the foot of "Note for customers": a thumbnail and a
-// Change button; the upload form stays folded away until asked for.
-.pk-logo {
-  margin-top: 16px;
-  padding-top: 12px;
-  border-top: 1px solid $line;
-  scroll-margin-top: 80px;
-}
-.pk-logo-summary {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  cursor: pointer;
-  list-style: none;
-  &::-webkit-details-marker {
-    display: none;
-  }
-}
-.pk-logo-thumb {
-  flex: none;
-  height: 40px;
-  width: auto;
-  max-width: 96px;
-  object-fit: contain;
-}
-.pk-logo-label {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-}
-.pk-logo-name {
-  font-weight: 600;
-}
-.pk-logo-toggle {
-  flex: none;
-}
-.pk-logo-when-open,
-.pk-logo[open] .pk-logo-when-closed {
-  display: none;
-}
-.pk-logo[open] .pk-logo-when-open {
-  display: inline;
-}
-.pk-logo-body {
-  padding-top: 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
 }
 .pk-file {
   min-height: $tap;

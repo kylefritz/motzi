@@ -59,6 +59,15 @@ export default function PizzaTab({ data, uid, onData }: Props) {
   const scrollUp = () =>
     top.current?.scrollIntoView?.({ behavior: "smooth", block: "start" });
 
+  // Tapping a pie up top: down to "1 · Pick your pickup time", with focus
+  // there for keyboards and screen readers. Only while the form shows.
+  const formShows = canOrder && !placed;
+  const pickTime = () => {
+    const step = document.getElementById("pizza-step-1");
+    step?.scrollIntoView?.({ behavior: "smooth", block: "start" });
+    step?.focus({ preventScroll: true });
+  };
+
   const handlePlaced = (newData: PreorderResponse) => {
     onData(newData);
     if (editing) {
@@ -145,7 +154,9 @@ export default function PizzaTab({ data, uid, onData }: Props) {
       )}
 
       {/* while editing, the form comes right after the heading */}
-      {!editing && <Showcase data={data} />}
+      {!editing && (
+        <Showcase data={data} onPick={formShows ? pickTime : undefined} />
+      )}
 
       {firstSlotted && !editing && (
         <S.Callout>
@@ -184,8 +195,7 @@ export default function PizzaTab({ data, uid, onData }: Props) {
           }}
         />
       ) : (
-        canOrder &&
-        !placed && (
+        formShows && (
           <OrderForm
             key={formKey}
             data={data}
