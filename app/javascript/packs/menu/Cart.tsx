@@ -43,6 +43,7 @@ function CartItem({
             type="button"
             className="close"
             aria-label="Close"
+            data-whats-new="cart-remove"
             onClick={() => rmCartItem(itemId, quantity, pickupDayId)}
           >
             <span aria-hidden="true">&times;</span>

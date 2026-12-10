@@ -62,6 +62,7 @@ export function DayButton({
         aria-label={`${short} (ordering closed)`}
         title="Ordering closed"
         style={{ textDecoration: "line-through" }}
+        data-whats-new="closed-day-button"
       >
         <span className="d-block d-md-none">{short}</span>
         <span className="d-none d-md-block">{day}</span>

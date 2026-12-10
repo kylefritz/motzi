@@ -208,6 +208,7 @@ export default function MenuTabs({
       <TabBar
         role="tablist"
         aria-label="menu selection"
+        data-whats-new="menu-tabs"
         onKeyDown={handleKeyDown}
       >
         {/* short labels; each tab's full menu name is its heading inside */}
@@ -225,7 +226,11 @@ export default function MenuTabs({
           </TabButton>
         )}
         {pizza && (
-          <TabButton {...tabProps("pizza")} title={pizza.data.menu?.name}>
+          <TabButton
+            {...tabProps("pizza")}
+            title={pizza.data.menu?.name}
+            data-whats-new="menu-pizza-tab"
+          >
             Pizza
           </TabButton>
         )}

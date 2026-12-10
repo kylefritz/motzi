@@ -171,7 +171,7 @@ export default function AddBar({ items, onMenu, pickupDays }: AddBarProps) {
   const changed = describeOptions(options, pickupDays, labels);
 
   return (
-    <Wrap>
+    <Wrap data-whats-new="menu-builder-add">
       <BarRow>
         <SearchBox
           onBlur={(event) => {

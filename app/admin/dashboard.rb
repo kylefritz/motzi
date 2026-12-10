@@ -97,7 +97,7 @@ ActiveAdmin.register_page "Dashboard" do
     # Menu / Orders / Sales column sits to its right on a desktop.
     columns do
       column span: 3 do
-        panel "What to bake", id: "what-to-bake" do
+        panel "What to bake", id: "what-to-bake", "data-whats-new": "what-to-bake" do
           render "admin/menus/what_to_bake", { menus: bake_menus }
         end
         pizza_preps = pizza_menu ? PizzaKitchen.prep_for_days(pizza_menu.pickup_days) : []
@@ -238,7 +238,7 @@ ActiveAdmin.register_page "Dashboard" do
         end
       end
 
-      panel "Website traffic", id: "traffic" do
+      panel "Website traffic", id: "traffic", "data-whats-new": "website-traffic" do
         para class: "dash-note" do
           text_node "Visits where the page actually loaded in a browser, so scanners and most bots are left out, "
           text_node "and so are staff and test accounts and the uptime check. A visitor is one browser; "

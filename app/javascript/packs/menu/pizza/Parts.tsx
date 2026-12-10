@@ -225,7 +225,7 @@ export function BookedOrders({
   };
 
   return (
-    <S.Booked data-testid="pizza-booked">
+    <S.Booked data-testid="pizza-booked" data-whats-new="pizza-booked">
       {notice && (
         <S.Small role="status" data-testid="pizza-booked-notice">
           <strong>{notice}</strong>
