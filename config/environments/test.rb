@@ -65,4 +65,9 @@ Rails.application.configure do
 
   # Raise error when a before_action's only/except options reference missing actions.
   config.action_controller.raise_on_missing_callback_actions = true
+
+  # EmailArchive keeps its Parquet files in a local folder in tests, never S3.
+  config.after_initialize do
+    config.x.email_archive_store = EmailArchive::DirStore.new(Rails.root.join("tmp/email_archive_store#{ENV['TEST_ENV_NUMBER']}"))
+  end
 end

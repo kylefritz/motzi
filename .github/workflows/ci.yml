@@ -18,6 +18,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+      # The duckdb gem (EmailArchive) compiles against libduckdb.
+      - uses: ./.github/actions/libduckdb
+
       - uses: ruby/setup-ruby@v1
         with:
           ruby-version: 3.3.13
@@ -33,6 +36,9 @@ jobs:
       RUBOCOP_CACHE_ROOT: tmp/rubocop
     steps:
       - uses: actions/checkout@v5
+      # The duckdb gem (EmailArchive) compiles against libduckdb.
+      - uses: ./.github/actions/libduckdb
+
       - uses: ruby/setup-ruby@v1
         with:
           ruby-version: 3.3.13
@@ -82,6 +88,9 @@ jobs:
         # poppler-utils: PDF item images are previewed (the activestorage-preview
         # buildpack provides a PDF previewer in production).
         run: sudo apt-get -qq -o Acquire::Retries=3 update && sudo apt-get -yqq -o Acquire::Retries=3 install libpq-dev libvips-dev poppler-utils
+
+      # The duckdb gem (EmailArchive) compiles against libduckdb.
+      - uses: ./.github/actions/libduckdb
 
       - uses: ruby/setup-ruby@v1
         with:
@@ -166,6 +175,9 @@ jobs:
 
       - name: Install PostgreSQL client and libvips
         run: sudo apt-get -qq -o Acquire::Retries=3 update && sudo apt-get -yqq -o Acquire::Retries=3 install libpq-dev libvips-dev
+
+      # The duckdb gem (EmailArchive) compiles against libduckdb.
+      - uses: ./.github/actions/libduckdb
 
       - uses: ruby/setup-ruby@v1
         with:

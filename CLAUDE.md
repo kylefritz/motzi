@@ -196,6 +196,14 @@ bin/prod-logs --since 2d -q "status=5"    # filter (case-insensitive)
 
 `LogDrain.fetch(since:)` reads it from Ruby; `CaptureDynoMetricsJob` uses it. **Env vars on Heroku:** `LOG_DRAIN_URL` (`https://logs.thepuff.co/motzi`) and `LOG_DRAIN_READ_TOKEN`. The Heroku drain URL carries the write token (`DRAIN_TOKEN`) as basic auth. Both tokens are worker secrets; see the worker's README to rotate them.
 
+## Email log archive
+
+`ahoy_messages` (one row per email sent) keeps the last 12 months in Postgres. On the 2nd of each month `ArchiveEmailMessagesJob` moves older rows into one Parquet file per year, `s3://motzi/archive/ahoy_messages/<year>.parquet` (private; Parquet is ~30x smaller). Admin loads those files on demand and queries them with DuckDB: "Archived emails" panels on user and menu pages, and Advanced → Email archive for search. `EmailArchive` has the details. The click-tracking token isn't archived, so links in emails over a year old stop redirecting.
+
+- **DuckDB is optional**: `gem "duckdb"` is in the `email_archive` Gemfile group and compiles against libduckdb. Mac: `brew install duckdb`, then `bundle config set --local build.duckdb "--with-duckdb-include=/opt/homebrew/opt/duckdb/include --with-duckdb-lib=/opt/homebrew/opt/duckdb/lib"` and `bundle install`. The Dockerfile and CI install a checksum-pinned libduckdb; bump version + checksums together with the gem. Heroku can't build it (`BUNDLE_WITHOUT=development:test:email_archive`), so there `EmailArchive.available?` is false and nothing is archived.
+- Development and test use a local folder (`tmp/email_archive_store`), never S3.
+- The anomaly eval only replays weeks whose email log is still in Postgres (the week and the 4 before it newer than the cutoff); `rake ai:eval` prints the weeks it skips.
+
 ## Heroku Memory / R14
 
 R14 is a **soft** memory warning — the dyno exceeded its 512MB quota and went to swap. On Heroku's essential tier this is expected behavior; the process keeps running. Do not treat R14 as an error or escalate it. Only R15 (hard kill, dyno terminated) is a real problem. The worker dyno routinely runs above quota in swap — this is acceptable for our workload. `CaptureDynoMetricsJob` counts both (`dyno_metrics.r14_count`, `r15_count`) and reports each R15 to error tracking as `CaptureDynoMetricsJob::DynoKilled`.

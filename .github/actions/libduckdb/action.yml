@@ -1,0 +1,18 @@
+name: Install libduckdb
+description: >
+  Headers and shared library for the duckdb gem (EmailArchive). Same pinned
+  version and checksum as the Dockerfile; bump them together with the gem.
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: |
+        version=2.0.1
+        sum=e25502612fed533a243b61f23a2a574daad030e7e88906222a5f0ab30d06769e
+        curl -fsSL --retry 3 -o /tmp/duckdb.tar.gz "https://install.duckdb.org/v${version}/duckdb-shared-libs-linux-amd64.tar.gz"
+        echo "$sum  /tmp/duckdb.tar.gz" | sha256sum -c -
+        mkdir -p /tmp/duckdb
+        tar -xzf /tmp/duckdb.tar.gz -C /tmp/duckdb
+        sudo cp /tmp/duckdb/*.h /usr/local/include/
+        sudo cp /tmp/duckdb/libduckdb.so /usr/local/lib/
+        sudo ldconfig

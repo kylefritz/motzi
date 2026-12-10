@@ -23,6 +23,7 @@ class RecurringScheduleTest < ActiveSupport::TestCase
       capture_dyno_metrics
       capture_db_backup
       uptime_check
+      archive_email_messages
     ]
 
     expected_jobs.each do |job|
