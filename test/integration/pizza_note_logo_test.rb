@@ -59,12 +59,24 @@ class PizzaNoteLogoTest < ActionDispatch::IntegrationTest
     assert_match %r{\A/rails/active_storage/representations/redirect/}, JSON.parse(response.body)["logo"]
 
     get pizza_kitchen_week_path(@menu)
-    assert_select "form#pizza-logo-reset"
+    assert_select "details#logo form#pizza-logo-reset"
 
     delete pizza_kitchen_logo_path(week: @menu.id)
     assert_nil Setting.pizza_logo_blob_id
     get "/pizza.json"
     assert_match %r{pizza-mazone-logo}, JSON.parse(response.body)["logo"]
+  end
+
+  test "the logo sits small in the note section, its upload form folded behind Change" do
+    sign_in @chef
+    get pizza_kitchen_week_path(@menu)
+    assert_select "section#note details#logo:not([open])" do
+      assert_select "summary img.pk-logo-thumb[alt='Pizza logo']"
+      assert_select "summary .pk-logo-toggle", text: /Change/
+      assert_select "form#pizza-logo-form input#logo_file[type=file]"
+    end
+    assert_select "section#logo", false, "the logo no longer has a section of its own"
+    assert_select "form#pizza-logo-reset", false, "nothing to reset to before an upload"
   end
 
   test "a logo that isn't a picture is refused" do

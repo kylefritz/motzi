@@ -52,24 +52,33 @@
     <p class="pk-small pk-soft">Markdown works: **bold**, *italic*, links.</p>
     <%= submit_tag "Save note", class: "pk-btn pk-btn-primary" %>
   <% end %>
-</section>
 
-<section class="pk-card" id="logo">
-  <h2 class="pk-title">Logo</h2>
-  <p class="pk-small pk-soft">Takes the Motzi logo's place at the top of the page while the Pizza tab is open. The same logo every week.</p>
-  <div class="pk-photo-current">
-    <%= image_tag(PizzaKitchen.logo_path || "pizza-mazone-logo.png", alt: "Pizza logo", class: "pk-logo-preview", height: 120) %>
-    <% if PizzaKitchen.logo_blob %>
-      <%= button_to "Use the original logo", pizza_kitchen_logo_path(week: @menu.id), method: :delete,
-                    class: "pk-btn pk-btn-outline", form: { id: "pizza-logo-reset" } %>
-    <% end %>
-  </div>
-  <%= form_with url: pizza_kitchen_logo_path(week: @menu.id), method: :patch, multipart: true, class: "pk-form", id: "pizza-logo-form" do %>
-    <label for="logo_file" class="pk-small">New logo</label>
-    <%= file_field_tag :logo, id: "logo_file", accept: "image/*", class: "pk-file" %>
-    <p class="pk-small pk-soft">A PNG with a see-through background looks best. Up to 10 MB.</p>
-    <%= submit_tag "Upload logo", class: "pk-btn pk-btn-outline" %>
-  <% end %>
+  <%# The logo: small and tucked away. "Change" opens the upload form. %>
+  <details class="pk-logo" id="logo">
+    <summary class="pk-logo-summary">
+      <%= image_tag(PizzaKitchen.logo_path || "pizza-mazone-logo.png", alt: "Pizza logo", class: "pk-logo-thumb", height: 40) %>
+      <span class="pk-logo-label">
+        <span class="pk-logo-name">Logo</span>
+        <span class="pk-small pk-soft">At the top of the Pizza tab, every week</span>
+      </span>
+      <span class="pk-btn pk-btn-outline pk-logo-toggle" aria-hidden="true">
+        <span class="pk-logo-when-closed">Change</span><span class="pk-logo-when-open">Close</span>
+      </span>
+    </summary>
+    <div class="pk-logo-body">
+      <p class="pk-small pk-soft">Takes the Motzi logo's place at the top of the page while the Pizza tab is open.</p>
+      <%= form_with url: pizza_kitchen_logo_path(week: @menu.id), method: :patch, multipart: true, class: "pk-form", id: "pizza-logo-form" do %>
+        <label for="logo_file" class="pk-small">New logo</label>
+        <%= file_field_tag :logo, id: "logo_file", accept: "image/*", class: "pk-file" %>
+        <p class="pk-small pk-soft">A PNG with a see-through background looks best. Up to 10 MB.</p>
+        <%= submit_tag "Upload logo", class: "pk-btn pk-btn-outline" %>
+      <% end %>
+      <% if PizzaKitchen.logo_blob %>
+        <%= button_to "Use the original logo", pizza_kitchen_logo_path(week: @menu.id), method: :delete,
+                      class: "pk-btn pk-btn-link", form: { id: "pizza-logo-reset" } %>
+      <% end %>
+    </div>
+  </details>
 </section>
 
 <section class="pk-card" id="days">
