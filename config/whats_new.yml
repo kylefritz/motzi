@@ -26,6 +26,8 @@ entries:
     audience: admins
     href: /admin/users
     highlight: member-cards
+    prs: [ 563 ]
+    landed_by: [ kylefritz ]
     screenshots:
       - file: phone.webp
         alt: "Users on a phone: each member is a small card with name, email, credits and last order"
