@@ -232,6 +232,7 @@ export class WeekPicker {
     const weekdays = doc.createElement("div");
     weekdays.className = "week-picker-row week-picker-weekdays";
     weekdays.setAttribute("aria-hidden", "true");
+    weekdays.append(doc.createElement("span"));
     for (const day of WEEKDAYS) {
       const cell = doc.createElement("span");
       cell.textContent = day;
@@ -471,6 +472,18 @@ export class WeekPicker {
       if (week?.note) parts.push(week.note);
       if (reason) parts.push(`unavailable: ${reason}`);
       row.setAttribute("aria-label", parts.join(", "));
+
+      // The week's id ("26w50") in the left margin, so the row connects to
+      // the name used elsewhere. CSS shows it on hover and for the selected
+      // week; the aria-label above already says it.
+      const idLabel = doc.createElement("span");
+      idLabel.className = "week-picker-id";
+      idLabel.setAttribute("aria-hidden", "true");
+      if (week) {
+        row.dataset.weekId = week.id;
+        idLabel.textContent = week.id;
+      }
+      row.append(idLabel);
 
       for (let i = 0; i < 7; i++) {
         const date = addDays(sunday, i);

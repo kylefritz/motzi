@@ -178,6 +178,47 @@ describe("WeekPicker", () => {
     expect(picker.list.getAttribute("aria-activedescendant")).toBe(selected.id);
   });
 
+  test("each offered week carries its id in the margin label", () => {
+    mount(WEEKS);
+    const [picker] = enhanceAll();
+    picker.open();
+    const label = (sunday: string) =>
+      row(picker, sunday).querySelector(".week-picker-id")!;
+
+    // CSS shows the label on hover; every row has one, in the first column.
+    for (const [sunday, id] of [
+      ["2026-12-06", "26w50"],
+      ["2026-12-13", "26w51"],
+      ["2026-12-27", "26w53"],
+    ]) {
+      expect(row(picker, sunday).dataset.weekId).toBe(id);
+      expect(row(picker, sunday).firstElementChild).toBe(label(sunday));
+      expect(label(sunday).textContent).toBe(id);
+      expect(label(sunday).getAttribute("aria-hidden")).toBe("true");
+    }
+
+    // The selected week's label stays visible (CSS: .is-selected), and it
+    // moves with the pick.
+    const selected = picker.list.querySelector(".is-selected")!;
+    expect(selected.querySelector(".week-picker-id")!.textContent).toBe(
+      "26w52"
+    );
+    picker.select("2026-12-27");
+    expect(
+      picker.list.querySelector(".is-selected .week-picker-id")!.textContent
+    ).toBe("26w53");
+
+    // A week the server didn't offer has no id, so its label is empty.
+    expect(row(picker, "2026-11-29").dataset.weekId).toBeUndefined();
+    expect(label("2026-11-29").textContent).toBe("");
+
+    // The weekday header reserves the same margin column.
+    const header = picker.root.querySelector(".week-picker-weekdays")!;
+    expect(header.children.length).toBe(9);
+    expect(header.children[0].textContent).toBe("");
+    expect(header.children[1].textContent).toBe("Sun");
+  });
+
   test("disabled weeks show why and can't be picked", () => {
     mount(WEEKS);
     const [picker] = enhanceAll();

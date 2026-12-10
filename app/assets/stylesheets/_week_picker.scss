@@ -110,14 +110,16 @@ $wp-tap: 44px;
   }
 }
 
-// Seven day columns plus one for "This week" and notes.
+// A margin column for the week id ("26w50"), seven day columns, then one for
+// "This week" and notes. The margin is always reserved so rows never shift
+// when the id appears.
 .week-picker-row {
   display: grid;
-  grid-template-columns: repeat(7, minmax(26px, 1fr)) minmax(72px, 1.6fr);
+  grid-template-columns: 34px repeat(7, minmax(26px, 1fr)) minmax(72px, 1.6fr);
   align-items: center;
 }
 .week-picker-weekdays {
-  font-size: 12px;
+  font-size: 11px;
   color: $wp-ink-soft;
   text-transform: uppercase;
   text-align: center;
@@ -167,6 +169,21 @@ $wp-tap: 44px;
     text-decoration: line-through;
     text-decoration-color: rgba(107, 97, 91, 0.7);
   }
+}
+// The week id in the margin: shown on hover, for the selected week (phones
+// have no hover), and for the keyboard's active row.
+.week-picker-id {
+  font-family: "Oswald", sans-serif;
+  font-size: 11px;
+  color: $wp-ink-soft;
+  text-align: center;
+  white-space: nowrap;
+  visibility: hidden;
+}
+.week-picker-week:hover .week-picker-id,
+.week-picker-week.is-selected .week-picker-id,
+.week-picker-list:focus-visible .is-active .week-picker-id {
+  visibility: visible;
 }
 .week-picker-day {
   text-align: center;
