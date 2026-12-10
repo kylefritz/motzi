@@ -284,11 +284,12 @@ export default function OrderForm({
       ? "Pick your pies"
       : null;
   const shortOfCredits = payingCredits && (credits ?? 0) > memberCredits;
-  // "5 credits (1 more)", for Save changes
+  // "Save changes (1 more)". Same price says nothing: "(no change)" read as
+  // if a new time or note weren't a change.
   const creditChange = (() => {
     if (!editing || !payingCredits || credits === null) return "";
     const diff = credits - heldCredits;
-    if (diff === 0) return " (no change)";
+    if (diff === 0) return "";
     return diff > 0 ? ` (${diff} more)` : ` (${-diff} back to you)`;
   })();
   // spots per time, drawn as circles on each time (empty open, filled booked)

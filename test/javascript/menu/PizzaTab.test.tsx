@@ -745,6 +745,9 @@ test("Edit fills in the form, counts the order's own room, and saves with PUT", 
   expect(chip(plain, /Pepperoni/).disabled).toBe(false);
   expect(screen.getByDisplayValue("extra crispy")).toBeTruthy();
   expect(screen.queryByRole("radiogroup", { name: "Pay with" })).toBeNull();
+  // nothing priced has changed yet: plain "Save changes", not "(no change)",
+  // which read as if a new time weren't a change
+  expect(screen.getByRole("button", { name: "Save changes" })).toBeTruthy();
 
   await user.click(more("Sweet & Spicy"));
   const save = screen.getByRole("button", { name: "Save changes (4 more)" });
