@@ -5,7 +5,7 @@ class AnomalyMailer < OpsMailer
   def anomaly_report
     @analysis = params[:analysis]
 
-    mail(to: User.kyle.email_list,
+    mail(to: User.kyle.email,
          reply_to: "motzi-analysis-replies@thepuff.co",
          subject: subject_for(@analysis, params[:reason]),
          message_id: "analysis-#{@analysis.id}@motzibread.com") do |format|
