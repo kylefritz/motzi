@@ -8,7 +8,7 @@ class User < ApplicationRecord
   has_many :order_items, through: :orders
   has_many :visits, class_name: "Ahoy::Visit"
   # Toggling marketing preview is UI state, not a content change worth a version.
-  has_paper_trail ignore: [ :preview_marketing ]
+  has_paper_trail ignore: VersionPolicy::USER_IGNORE, skip: VersionPolicy::USER_SKIP
   # Users who receive the weekly menu email
   scope :receive_weekly_menu, -> { not_owners.where(receive_weekly_menu: true) }
 

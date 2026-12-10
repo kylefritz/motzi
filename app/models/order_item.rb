@@ -4,7 +4,7 @@ class OrderItem < ApplicationRecord
   belongs_to :pickup_day
   has_many :order_item_modifiers, dependent: :destroy
   has_many :modifiers, through: :order_item_modifiers
-  has_paper_trail
+  has_paper_trail on: VersionPolicy::CHANGES_ONLY_EVENTS
 
   # credits/price are immutable snapshots of the item's pricing at order time,
   # so later repricing an item never changes past order totals or balances (#170).

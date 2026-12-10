@@ -16,8 +16,8 @@ class Admin::VersionsControllerTest < ActionDispatch::IntegrationTest
     get "/admin/versions"
     assert_response :success
 
-    # 3 changes = signin & 2x menu.make_current!
-    assert_select "tbody tr", 3, "num_versions=#{PaperTrail::Version.count}"
+    # 2x menu.make_current! (signing in records no version: VersionPolicy::USER_SKIP)
+    assert_select "tbody tr", 2, "num_versions=#{PaperTrail::Version.count}"
   end
 
   test "get show" do

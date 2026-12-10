@@ -3,7 +3,7 @@
 class OrderItemModifier < ApplicationRecord
   belongs_to :order_item
   belongs_to :modifier
-  has_paper_trail
+  has_paper_trail on: VersionPolicy::CHANGES_ONLY_EVENTS
 
   before_validation(on: :create) { self.price ||= modifier&.price }
 end
