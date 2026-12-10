@@ -1,6 +1,6 @@
 ActiveAdmin.register Ahoy::Message, as: "Email" do
   menu parent: "Advanced", label: "Emails", priority: 2
-  actions :all, except: [ :edit, :update ] # updating doesn't make sense
+  actions :all, except: [ :new, :create, :edit, :update ] # a log of sent mail: nothing to create or edit by hand
   includes :menu, :user, :pickup_day
 
   scope :all, default: true
