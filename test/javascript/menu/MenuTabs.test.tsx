@@ -247,7 +247,7 @@ test("a member sees the subscriber and credits header once on every tab", async 
   const user = userEvent.setup();
   renderMenuTabs({ pizza: true });
 
-  for (const tab of [/^Weekly bread$/, /^Holiday/, /^Pizza$/]) {
+  for (const tab of [/^Weekly$/, /^Holiday/, /^Pizza$/]) {
     const button = screen
       .getAllByRole("tab")
       .find((t) => tab.test(t.textContent || ""))!;
@@ -281,10 +281,10 @@ test("a guest sees no subscriber header on any tab", async () => {
   }
 });
 
-test("tabs say Weekly bread, Holiday with its dates, and Pizza", () => {
+test("tabs say Weekly, Holiday with its dates, and Pizza", () => {
   renderMenuTabs({ pizza: true });
   const tabs = screen.getAllByRole("tab");
-  expect(tabs[0].textContent).toBe("Weekly bread");
+  expect(tabs[0].textContent).toBe("Weekly");
   expect(tabs[1].textContent).toMatch(/^Holiday\d/);
   expect(tabs[2].textContent).toBe("Pizza");
   // the full names are still there on hover

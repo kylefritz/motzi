@@ -201,7 +201,7 @@ export default function MenuTabs({
         {/* short labels; each tab's full menu name is its heading inside */}
         {regularMenu && (
           <TabButton {...tabProps("regular")} title={regularMenu.name}>
-            Weekly bread
+            Weekly
           </TabButton>
         )}
         {holidayMenu && (
