@@ -51,7 +51,7 @@ if menu
     json.extract! item, :id, :name, :description, :price, :credits, :vegan
     json.credit_value item.credits.to_i.positive? ? (item.price / item.credits).round(2) : nil
     json.available menu_item.available
-    json.image item.image_path
+    json.image item.photo_path
     json.modifier_ids menu_item.menu_item_modifiers.map(&:modifier_id)
     json.pickup_days menu.pickup_days do |pickup_day|
       json.id pickup_day.id

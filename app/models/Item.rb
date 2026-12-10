@@ -49,4 +49,25 @@ class Item < ApplicationRecord
       url_helpers.rails_representation_path(image.representation(MENU_IMAGE_SIZE), only_path: true)
     end
   end
+
+  # Pizza photos, uploaded from a phone in the pizza kitchen. Each size is a
+  # JPEG variant, so a 10 MB (or HEIC) original is never what gets served.
+  PHOTO_TYPES = %w[image/jpeg image/png image/webp image/heic image/heif image/gif].freeze
+  PHOTO_MAX_BYTES = 10.megabytes
+  PHOTO_THUMB = { resize_to_fill: [ 160, 160 ], format: :jpeg }.freeze # kitchen, 80px
+  PHOTO_MENU = { resize_to_limit: [ 1200, 1200 ], format: :jpeg }.freeze # Pizza tab
+  PHOTO_EMAIL = { resize_to_fill: [ 960, 640 ], format: :jpeg }.freeze # email, 480px wide
+
+  # A photo (or an admin's PDF) that can be shown at one of the sizes above
+  def photo(size)
+    image.representation(size) if image.attached? && image.representable?
+  end
+
+  # The Pizza tab's picture: a resized copy, or the file itself when it can't be resized
+  def photo_path
+    representation = photo(PHOTO_MENU)
+    return image_path unless representation
+
+    Rails.application.routes.url_helpers.rails_representation_path(representation, only_path: true)
+  end
 end

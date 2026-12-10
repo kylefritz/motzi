@@ -86,13 +86,18 @@
     <% item = menu_item.item %>
     <div class="pk-item <%= "pk-off" unless menu_item.available %>">
       <div class="pk-row">
-        <div class="pk-stack">
-          <span class="pk-heading"><%= item.name %><% if item.vegan %> <span class="pk-tag">Vegan</span><% end %></span>
-          <span class="pk-small pk-soft">
-            <%= number_to_currency(item.price, strip_insignificant_zeros: true) %> · <%= pluralize(item.credits, "credit") %>
-            <% unless menu_item.available %> · Off: customers can't order it<% end %>
-          </span>
-          <%= link_to "Edit", edit_pizza_kitchen_week_pizza_path(@menu, menu_item), class: "pk-link pk-small", aria: { label: "Edit #{item.name}" } %>
+        <div class="pk-with-thumb">
+          <% if (thumb = item.photo(Item::PHOTO_THUMB)) %>
+            <%= image_tag thumb, alt: item.name, class: "pk-thumb", width: 56, height: 56, loading: "lazy" %>
+          <% end %>
+          <div class="pk-stack">
+            <span class="pk-heading"><%= item.name %><% if item.vegan %> <span class="pk-tag">Vegan</span><% end %></span>
+            <span class="pk-small pk-soft">
+              <%= number_to_currency(item.price, strip_insignificant_zeros: true) %> · <%= pluralize(item.credits, "credit") %>
+              <% unless menu_item.available %> · Off: customers can't order it<% end %>
+            </span>
+            <%= link_to "Edit", edit_pizza_kitchen_week_pizza_path(@menu, menu_item), class: "pk-link pk-small", aria: { label: "Edit #{item.name}" } %>
+          </div>
         </div>
         <%= render "pizza/shared/switch", url: toggle_pizza_kitchen_week_pizza_path(@menu, menu_item),
                    on: menu_item.available, label: "Offer #{item.name} this week" %>

@@ -19,6 +19,7 @@ class Pizza::PizzasController < Pizza::BaseController
     @modifier_ids = selected_modifier_ids
     return render(:new, status: :unprocessable_content) unless pizza_valid?
 
+    @item.image = photo_param if photo_param
     Menu.transaction do
       @item.save!
       @menu_item.save!
@@ -40,6 +41,13 @@ class Pizza::PizzasController < Pizza::BaseController
     @modifier_ids = selected_modifier_ids
     return render(:edit, status: :unprocessable_content) unless pizza_valid?
 
+    # A new photo replaces the old one (Active Storage purges it); "Remove
+    # photo" without a new one takes it off.
+    if photo_param
+      @item.image = photo_param
+    elsif params.dig(:pizza, :remove_photo) == "1"
+      @item.image.purge_later
+    end
     Menu.transaction do
       @item.save!
       @menu_item.modifier_ids = @modifier_ids
@@ -79,11 +87,32 @@ class Pizza::PizzasController < Pizza::BaseController
     @menu.modifiers.where(id: ids).pluck(:id)
   end
 
+  # The uploaded photo (a file field, never a string), if one was chosen
+  def photo_param
+    photo = params.dig(:pizza, :photo)
+    photo if photo.is_a?(ActionDispatch::Http::UploadedFile)
+  end
+
   def pizza_valid?
     @item.errors.clear
     @item.errors.add(:name, "is needed") if @item.name.blank?
     @item.errors.add(:price, "must be more than $0") unless @item.price.to_d.positive?
     @item.errors.add(:credits, "must be 1 or more") unless @item.credits.to_i.positive?
+    check_photo(photo_param) if photo_param
     @item.errors.empty?
+  end
+
+  # A phone photo: a picture (judged by its bytes, not the name or the type
+  # the browser sent) of 10 MB at most.
+  def check_photo(photo)
+    if photo.size > Item::PHOTO_MAX_BYTES
+      return @item.errors.add(:base, "Photo is too big: #{Item::PHOTO_MAX_BYTES / 1.megabyte} MB at most.")
+    end
+
+    type = Marcel::MimeType.for(photo.tempfile, name: photo.original_filename, declared_type: photo.content_type)
+    photo.tempfile.rewind
+    return if Item::PHOTO_TYPES.include?(type)
+
+    @item.errors.add(:base, "Photo needs to be a picture (JPEG, PNG, HEIC or WebP).")
   end
 end
