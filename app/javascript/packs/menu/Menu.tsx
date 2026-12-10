@@ -54,8 +54,15 @@ export default function Menu({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { allClosed } = useDeadlineContext();
 
+  const cancelling = !!order && _.isEmpty(cart);
+
   const handleCreateOrder = () => {
-    if (_.isEmpty(cart)) {
+    if (cancelling) {
+      // an empty cart on an order you've placed cancels it
+      if (!window.confirm("Cancel your order? Your credits go back to you.")) {
+        return;
+      }
+    } else if (_.isEmpty(cart)) {
       alert("Make a selection!");
       return;
     }
@@ -144,6 +151,7 @@ export default function Menu({
               menuClosed,
               insufficientCredits,
               isEditing: !!order,
+              cancelling,
               isSubmitting,
             }}
           />
@@ -159,6 +167,7 @@ type SubmitStatus = {
   menuClosed: boolean;
   insufficientCredits: boolean;
   isEditing: boolean;
+  cancelling?: boolean;
   isSubmitting: boolean;
 };
 
@@ -169,6 +178,7 @@ function buttonText({
   menuClosed,
   insufficientCredits,
   isEditing,
+  cancelling = false,
   isSubmitting,
 }: SubmitStatus): ButtonText {
   const no = (text: string, title: string) => ({ disabled: true, title, text });
@@ -183,6 +193,9 @@ function buttonText({
   }
   if (menuClosed) {
     return no("Ordering closed", "Ordering for this menu is closed");
+  }
+  if (cancelling) {
+    return { disabled: false, title: undefined, text: "Cancel Order" };
   }
   if (insufficientCredits) {
     return no(
