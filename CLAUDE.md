@@ -111,6 +111,7 @@ Heroku app `motzibread` auto-deploys from `master` when CI passes. Heroku Postgr
 **Host redirects** (`config/initializers/canonical_host.rb`):
 - `CANONICAL_HOST=motzibread.com` is for the live app: other hostnames redirect to motzibread.com, but health checks and webhooks are still served.
 - `MOVED_TO=motzibread.com` is for a retired deployment (Heroku after the Railway move, #487). It redirects every request: 301 for page loads, 308 for writes. It runs before any other middleware, so it never touches the database.
+- **Visitor IPs**: motzibread.com is proxied by Cloudflare, so without help the app would see Railway's edge (CDN77, 152.233.x.x) as every client. `CloudflareClientIp` (first middleware) uses `CF-Connecting-IP` as the visitor address for `remote_ip`, rack-attack, Ahoy and error tracking.
 - On Heroku at cutover, in this order: scale `worker=0`, `heroku config:set MOVED_TO=motzibread.com`, take Heroku out of maintenance mode. Only one web dyno is needed after that, and the Postgres add-on can go once a backup is safe elsewhere.
 
 ## Analysis Replies (email ingress)
