@@ -1,6 +1,6 @@
 // Ordering on the Pizza tab (#489), time first: 1 · pick a pickup time,
 // 2 · pick pies (as many as the time has room for) and their toppings,
-// 3 · pay with credits or a card. One order is one time; feeding more people
+// 3 · pay with credits or a card. One order is one time; ordering more pies
 // is a second order for another time.
 //
 // With `editing`, the same form changes a booked order instead (#489): it
@@ -485,7 +485,8 @@ export default function OrderForm({
               </S.Small>
             )}
             <S.Small $soft>
-              Feeding more than {numberWord(perOrder)}? Place a second order for
+              Ordering more than {numberWord(perOrder)}{" "}
+              {perOrder === 1 ? "pie" : "pies"}? Place a second order for
               another time.
             </S.Small>
           </>
