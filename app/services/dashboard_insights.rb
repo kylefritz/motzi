@@ -165,7 +165,7 @@ class DashboardInsights
         next if ordered < limit * NEARLY_SOLD_OUT
         {
           item_name: r["item_name"],
-          day: to_time(r["pickup_at"]).strftime("%a %-m/%-d"),
+          day: r["pickup_at"] ? to_time(r["pickup_at"]).strftime("%a %-m/%-d") : "this week",
           ordered: ordered,
           limit: limit,
           left: [ limit - ordered, 0 ].max

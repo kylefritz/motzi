@@ -585,6 +585,10 @@ class OrdersController < ApplicationController
                           .transform_values { |lines| lines.sum { |attrs| attrs[:quantity].to_i } }
     return if requested.empty?
 
+    weekly_item_ids = enforce_weekly_item_limits!(menu, requested, order: order)
+    requested = requested.reject { |(item_id, _), _| item_id.in?(weekly_item_ids) }
+    return if requested.empty?
+
     limits = MenuItemPickupDay.joins(:menu_item)
                               .where(menu_items: { menu_id: menu.id, item_id: requested.keys.map(&:first) },
                                      pickup_day_id: requested.keys.map(&:last))
@@ -615,6 +619,42 @@ class OrdersController < ApplicationController
       end
       raise OrderError.new("Only #{left} #{name} left for #{day}. Please update your cart")
     end
+  end
+
+  # Items limited per week (menu_items.limit_type "week"): the cart's quantity
+  # across every pickup day counts against one weekly_limit, after what's
+  # already ordered all week. Locks the menu_items rows like the per-day check.
+  # Returns the ids of every weekly item in the cart (limited or not), which the
+  # per-day check then skips: their per-day limits don't apply while weekly.
+  def enforce_weekly_item_limits!(menu, requested, order: nil)
+    item_ids = requested.keys.map(&:first).uniq
+    weekly = MenuItem.where(menu_id: menu.id, item_id: item_ids, limit_type: "week")
+                     .order(:id)
+                     .lock("FOR UPDATE")
+                     .pluck(:item_id, :weekly_limit)
+                     .to_h
+    return [] if weekly.empty?
+
+    ordered = menu.item_counts
+    previous = order ? order.order_items.group(:item_id).sum(:quantity) : {}
+
+    weekly.each do |item_id, limit|
+      next if limit.nil?
+
+      quantity = requested.sum { |(id, _), n| id == item_id ? n : 0 }
+      already_had = previous.fetch(item_id, 0)
+      next if quantity <= already_had
+
+      ordered_by_others = (ordered[item_id] || {}).values.sum.to_i - already_had
+      next if ordered_by_others + quantity <= limit
+
+      left = [ limit - ordered_by_others, 0 ].max
+      name = Item.find(item_id).name
+      raise OrderError.new("#{name} is sold out this week. Please remove it from your cart") if left.zero?
+      raise OrderError.new("Only #{left} #{name} left this week. Please update your cart")
+    end
+
+    weekly.keys
   end
 
   def render_ordering_closed

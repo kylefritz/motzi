@@ -489,6 +489,90 @@ class OrdersControllerTest < ActionDispatch::IntegrationTest
                  JSON.parse(response.body)["message"]
   end
 
+  # A weekly limit (menu_items.limit_type "week") is one count shared by every
+  # pickup day. kyle_week2 already has 1 rye for Thursday.
+
+  def rye_week_order(hashid, thursday:, saturday:)
+    { comment: "rye", uid: hashid, cart: [
+      { item_id: items(:rye).id, quantity: thursday, pickup_day_id: pickup_days(:w2_d1_thurs).id },
+      { item_id: items(:rye).id, quantity: saturday, pickup_day_id: pickup_days(:w2_d2_sat).id }
+    ] }
+  end
+
+  test "a weekly limit counts the cart across every pickup day" do
+    menu_items(:w2_rye).update!(limit_type: "week", weekly_limit: 3)
+
+    assert_cart_rejected("Only 2 Rye Five Ways left this week. Please update your cart") do
+      post "/orders.json", params: rye_week_order(users(:ljf).hashid, thursday: 1, saturday: 2), as: :json
+    end
+  end
+
+  test "a weekly limit lets a cart take the last of the week on any day" do
+    menu_items(:w2_rye).update!(limit_type: "week", weekly_limit: 3)
+
+    before_deadline do
+      assert_ordered { post "/orders.json", params: rye_week_order(users(:ljf).hashid, thursday: 1, saturday: 1), as: :json }
+    end
+    assert_success_and_validate
+  end
+
+  test "a weekly limit of 0 is sold out for the week" do
+    menu_items(:w2_rye).update!(limit_type: "week", weekly_limit: 0)
+
+    assert_cart_rejected("Rye Five Ways is sold out this week. Please remove it from your cart") do
+      post "/orders.json", params: rye_thursday_order(users(:ljf).hashid, quantity: 1), as: :json
+    end
+  end
+
+  test "per-day limits don't apply while an item is limited per week" do
+    menu_item_pickup_days(:w2_rye_thurs).update!(limit: 0)
+    menu_items(:w2_rye).update!(limit_type: "week", weekly_limit: 10)
+
+    before_deadline do
+      assert_ordered { post "/orders.json", params: rye_thursday_order(users(:ljf).hashid, quantity: 2), as: :json }
+    end
+    assert_success_and_validate
+  end
+
+  test "switching back to per day brings the per-day limits back" do
+    menu_item_pickup_days(:w2_rye_thurs).update!(limit: 0)
+    menu_items(:w2_rye).update!(limit_type: "day", weekly_limit: 10)
+
+    assert_cart_rejected("Rye Five Ways is sold out for Thursday. Please remove it from your cart") do
+      post "/orders.json", params: rye_thursday_order(users(:ljf).hashid, quantity: 1), as: :json
+    end
+  end
+
+  test "a weekly item with no weekly limit is unlimited" do
+    menu_item_pickup_days(:w2_rye_thurs).update!(limit: 0)
+    menu_items(:w2_rye).update!(limit_type: "week", weekly_limit: nil)
+
+    before_deadline do
+      assert_ordered { post "/orders.json", params: rye_thursday_order(users(:ljf).hashid, quantity: 5), as: :json }
+    end
+    assert_success_and_validate
+  end
+
+  test "editing an order doesn't count it against the weekly limit" do
+    before_deadline do
+      assert_ordered { post "/orders.json", params: rye_thursday_order(users(:ljf).hashid, quantity: 1), as: :json }
+    end
+    order = users(:ljf).current_order
+    menu_items(:w2_rye).update!(limit_type: "week", weekly_limit: 4) # 1 kyle + 1 ljf ordered
+
+    before_deadline { put_order order.id, rye_week_order(users(:ljf).hashid, thursday: 1, saturday: 2) }
+    assert_success_and_validate
+    assert_equal 3, order.reload.order_items.sum(:quantity)
+  end
+
+  test "the menu shows what's left of a weekly limit on every day" do
+    menu_items(:w2_rye).update!(limit_type: "week", weekly_limit: 5) # 1 already ordered
+
+    get "/menu.json"
+    rye = JSON.parse(response.body)["menu"]["items"].find { |i| i["id"] == items(:rye).id }
+    assert_equal [ 4, 4 ], rye["pickupDays"].map { |d| d["remaining"] }
+  end
+
   test "a member's $0 pay-what-you-can order uses no credits" do
     sign_in users(:ljf)
     balance = users(:ljf).credits

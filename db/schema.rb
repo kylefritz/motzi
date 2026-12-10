@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_10_140000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_10_150000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pg_stat_statements"
@@ -352,6 +352,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_140000) do
   create_table "menu_items", force: :cascade do |t|
     t.datetime "created_at", null: false
     t.bigint "item_id"
+    t.string "limit_type", default: "day", null: false
     t.boolean "marketplace", default: true
     t.bigint "menu_id"
     t.boolean "pay_what_you_can", default: true, null: false
@@ -359,6 +360,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_140000) do
     t.boolean "subscriber", default: true
     t.datetime "updated_at", null: false
     t.boolean "available", default: true, null: false
+    t.integer "weekly_limit"
     t.index [ "item_id" ], name: "index_menu_items_on_item_id"
     t.index [ "menu_id" ], name: "index_menu_items_on_menu_id"
   end

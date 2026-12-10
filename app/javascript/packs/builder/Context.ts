@@ -13,6 +13,8 @@ type MenuItemUpdatePayload = {
   marketplace?: boolean;
   payWhatYouCan?: boolean;
   sortOrder?: number | null;
+  limitType?: "day" | "week";
+  weeklyLimit?: number | null;
 };
 
 type PickupDayCreatePayload = {

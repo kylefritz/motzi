@@ -1,19 +1,42 @@
 <%#
-  Every item with a per-pickup-day limit on the menus @menu_ids, with how many
-  have been ordered for that day. No rows when no limits are set.
+  Every limited item on the menus @menu_ids, with how many have been ordered
+  against its limit. An item limited per pickup day (limit_type "day") has a
+  row per day; an item limited per week (limit_type "week") has one row with
+  a null pickup_day_id and pickup_at, counting every day. No rows when no
+  limits are set.
 %>
 <% menu_ids = Array(@menu_ids).map(&:to_i) %>
-select menu_items.menu_id, items.id as item_id, items.name as item_name,
-    pickup_days.id as pickup_day_id, pickup_days.pickup_at,
-    menu_item_pickup_days."limit" as item_limit,
-    coalesce(sum(order_items.quantity), 0)::int as ordered
-from menu_item_pickup_days
-    join menu_items on menu_items.id = menu_item_pickup_days.menu_item_id
-    join items on items.id = menu_items.item_id
-    join pickup_days on pickup_days.id = menu_item_pickup_days.pickup_day_id
-    left join order_items on order_items.item_id = menu_items.item_id
-        and order_items.pickup_day_id = menu_item_pickup_days.pickup_day_id
-where menu_items.menu_id in (<%= menu_ids.join(",") %>)
-    and menu_item_pickup_days."limit" > 0
-group by menu_items.menu_id, items.id, items.name, pickup_days.id, pickup_days.pickup_at, menu_item_pickup_days."limit"
-order by coalesce(sum(order_items.quantity), 0)::float / menu_item_pickup_days."limit" desc, pickup_days.pickup_at
+select * from (
+    select menu_items.menu_id, items.id as item_id, items.name as item_name,
+        pickup_days.id as pickup_day_id, pickup_days.pickup_at,
+        menu_item_pickup_days."limit" as item_limit,
+        coalesce(sum(order_items.quantity), 0)::int as ordered
+    from menu_item_pickup_days
+        join menu_items on menu_items.id = menu_item_pickup_days.menu_item_id
+        join items on items.id = menu_items.item_id
+        join pickup_days on pickup_days.id = menu_item_pickup_days.pickup_day_id
+        left join order_items on order_items.item_id = menu_items.item_id
+            and order_items.pickup_day_id = menu_item_pickup_days.pickup_day_id
+    where menu_items.menu_id in (<%= menu_ids.join(",") %>)
+        and menu_items.limit_type = 'day'
+        and menu_item_pickup_days."limit" > 0
+    group by menu_items.menu_id, items.id, items.name, pickup_days.id, pickup_days.pickup_at, menu_item_pickup_days."limit"
+
+    union all
+
+    select menu_items.menu_id, items.id as item_id, items.name as item_name,
+        null::bigint as pickup_day_id, null::timestamp as pickup_at,
+        menu_items.weekly_limit as item_limit,
+        coalesce(sum(order_items.quantity), 0)::int as ordered
+    from menu_items
+        join items on items.id = menu_items.item_id
+        left join order_items on order_items.item_id = menu_items.item_id
+            and order_items.pickup_day_id in (
+                select pickup_days.id from pickup_days where pickup_days.menu_id = menu_items.menu_id
+            )
+    where menu_items.menu_id in (<%= menu_ids.join(",") %>)
+        and menu_items.limit_type = 'week'
+        and menu_items.weekly_limit > 0
+    group by menu_items.menu_id, items.id, items.name, menu_items.weekly_limit
+) limited
+order by ordered::float / item_limit desc, pickup_at nulls first

@@ -351,6 +351,8 @@ class Menu < ApplicationRecord
         marketplace: original_mi.marketplace,
         pay_what_you_can: original_mi.pay_what_you_can,
         sort_order: sort_offset + index,
+        limit_type: original_mi.limit_type,
+        weekly_limit: original_mi.weekly_limit&.positive? ? original_mi.weekly_limit : nil,
       )
       menu_item_map[original_mi.id] = new_mi
 

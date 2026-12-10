@@ -44,6 +44,8 @@ const menuResponse = {
       marketplace: true,
       payWhatYouCan: true,
       sortOrder: 1,
+      limitType: "day",
+      weeklyLimit: null,
       pickupDays: [
         {
           id: 501,
@@ -66,7 +68,17 @@ const menuResponse = {
       marketplace: true,
       payWhatYouCan: true,
       sortOrder: null,
-      pickupDays: [],
+      limitType: "week",
+      weeklyLimit: 20,
+      pickupDays: [
+        {
+          id: 502,
+          pickupAt: "2024-01-10T10:00:00Z",
+          orderDeadlineAt: "2024-01-09T10:00:00Z",
+          deadlineText: "Wed 10am",
+          limit: 6,
+        },
+      ],
     },
   ],
 };
@@ -227,6 +239,47 @@ test("edits menu items", async () => {
       itemId: 100,
     }
   );
+});
+
+test("switches an item's limit from per day to per week", async () => {
+  const user = userEvent.setup();
+  await renderBuilder();
+  const card = within(await screen.findByTestId("menu-item-card-100"));
+
+  expect(
+    (card.getByLabelText("Per day") as HTMLInputElement).checked
+  ).toBeTrue();
+  expect(card.queryByLabelText("limit per week")).toBeNull();
+
+  await user.click(card.getByLabelText("Per week"));
+  expect(patchMock).toHaveBeenCalledWith("/admin/menu_items/10.json", {
+    limitType: "week",
+  });
+});
+
+test("a per-week item edits one weekly limit and hides the per-day ones", async () => {
+  const user = userEvent.setup();
+  await renderBuilder();
+  const card = within(await screen.findByTestId("menu-item-card-101"));
+
+  expect(
+    (card.getByLabelText("Per week") as HTMLInputElement).checked
+  ).toBeTrue();
+  expect(card.queryByText("limit:")).toBeNull();
+
+  const weekly = card.getByLabelText("limit per week") as HTMLInputElement;
+  expect(weekly.value).toBe("20");
+  fireEvent.change(weekly, { target: { value: "15" } });
+  await user.click(card.getByRole("button", { name: "Save" }));
+  expect(patchMock).toHaveBeenCalledWith("/admin/menu_items/11.json", {
+    weeklyLimit: 15,
+  });
+
+  fireEvent.change(weekly, { target: { value: "" } });
+  await user.click(card.getByRole("button", { name: "Save" }));
+  expect(patchMock).toHaveBeenCalledWith("/admin/menu_items/11.json", {
+    weeklyLimit: null,
+  });
 });
 
 test("adds a pickup day", async () => {

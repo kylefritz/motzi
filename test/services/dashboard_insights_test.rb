@@ -279,6 +279,17 @@ class DashboardInsightsTest < ActiveSupport::TestCase
     assert_equal "1 sold out", tile[:delta]
   end
 
+  test "nearly sold out: a weekly limit counts every pickup day and ignores the per-day limits" do
+    report = -> { DashboardInsights.new(menu: menus(:week1)).nearly_sold_out }
+    # week1 has one classic ordered for Thursday (adrian) and one for Saturday (ljf)
+    menu_item_pickup_days(:w1_classic_thurs).update!(limit: 1)
+    menu_items(:w1_classic).update!(limit_type: "week", weekly_limit: 10)
+    assert_equal [], report.call, "2 of 10 for the week; Thursday's limit of 1 is set aside"
+
+    menu_items(:w1_classic).update!(weekly_limit: 2)
+    assert_equal [ { item_name: items(:classic).name, day: "this week", ordered: 2, limit: 2, left: 0 } ], report.call
+  end
+
   test "chart data carries no member names or emails" do
     current = build_usual_weeks
     json = insights(current, holiday_menu: menus(:passover_2026)).chart_data.to_json

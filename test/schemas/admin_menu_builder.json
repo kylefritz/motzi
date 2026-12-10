@@ -57,6 +57,8 @@
           "marketplace",
           "payWhatYouCan",
           "sortOrder",
+          "limitType",
+          "weeklyLimit",
           "pickupDays"
         ],
         "properties": {
@@ -77,6 +79,8 @@
           "marketplace": { "type": "boolean" },
           "payWhatYouCan": { "type": "boolean" },
           "sortOrder": { "type": ["integer", "null"] },
+          "limitType": { "type": "string", "enum": ["day", "week"] },
+          "weeklyLimit": { "type": ["integer", "null"] },
           "pickupDays": {
             "type": "array",
             "items": {
