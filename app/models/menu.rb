@@ -11,9 +11,10 @@ class Menu < ApplicationRecord
 
   # Explicit attribute needed so older migrations can load Menu before the column exists
   attribute :menu_type, :string, default: "regular"
-  # preorder: a guest-chef night like Pizza Mazone (#449). Card only, fixed
-  # prices, pickup time slots, toppings, and it goes live on its own at
-  # opens_at (no "make current" step).
+  # preorder: a guest-chef night like Pizza Mazone (#449). Fixed prices, pickup
+  # time slots and toppings; paid by card, or with a member's credits (#489).
+  # It opens for orders by itself when the same week's regular menu is emailed
+  # (no "make current" step). opens_at is no longer used.
   enum :menu_type, { regular: "regular", holiday: "holiday", preorder: "preorder" }
 
   validates :week_id, presence: true, uniqueness: { scope: :menu_type }
@@ -86,11 +87,11 @@ class Menu < ApplicationRecord
   end
 
   # The pre-order menu /pizza shows: the one with the next pickup day that
-  # hasn't ended (today's counts until midnight), among those given an
-  # opens_at. Before opens_at it is shown with "pre-orders open ..."; after
-  # its deadline, as closed.
+  # hasn't ended (today's counts until midnight). Until the week's menu is
+  # emailed it shows as opening then (not_open_yet?); after its last
+  # deadline, as closed.
   def self.current_preorder
-    unscoped.preorder.where.not(opens_at: nil)
+    unscoped.preorder
             .joins(:pickup_days)
             .where("pickup_days.pickup_at >= ?", Time.zone.now.beginning_of_day)
             .group("menus.id")
@@ -98,14 +99,20 @@ class Menu < ApplicationRecord
             .first
   end
 
-  # Before opens_at, a pre-order menu takes no orders (admins excepted).
+  # The regular menu for the week a pre-order menu is picked up in.
+  def weekly_menu
+    Menu.for_pickup_week(pickup_week_id || week_id).regular.first
+  end
+
+  # A pre-order menu opens for orders once the same week's regular menu has
+  # been emailed (#489); until then it takes none (admins excepted).
   def not_open_yet?
-    opens_at.present? && Time.zone.now < opens_at
+    preorder? && weekly_menu&.emailed_at.blank?
   end
 
   # A preorder menu goes live by itself, so there's nothing to make current.
   def make_current!
-    raise "Pre-order menus go live by themselves at their opens-at time." if preorder?
+    raise "Pre-order menus go live by themselves when the week's menu is emailed." if preorder?
     if holiday?
       Setting.holiday_menu_id = self.id
     else
@@ -235,19 +242,24 @@ class Menu < ApplicationRecord
     Time.zone.now > self.latest_deadline
   end
 
-  # "Thursday 12/10, pickup 6pm–8:30pm. Pre-orders open Tue 12/8 at 12pm."
-  # for the weekly menu email, the /menu banner and the /pizza preview card.
+  # "Thursday 12/10, pickup 6:00pm–8:30pm. Order by Thu 12/10 at 4:00pm."
+  # Several days are joined: "Thursday 12/10, pickup 6:00pm–8:30pm and
+  # Saturday 12/12, pickup 5:00pm–7:00pm." For the weekly menu email, the
+  # /menu banner and the /pizza preview card.
   def preorder_summary
-    day = pickup_days.first
-    return "" unless day
+    days = pickup_days.to_a
+    return "" if days.empty?
 
-    times = PickupDay.slot_label(day.pickup_at)
-    times += "–#{PickupDay.slot_label(day.pickup_end_at)}" if day.pickup_end_at
-    text = "#{day.long_name}, pickup #{times}."
+    text = days.map do |day|
+      times = PickupDay.slot_label(day.pickup_at)
+      times += "–#{PickupDay.slot_label(day.pickup_end_at)}" if day.pickup_end_at
+      "#{day.long_name}, pickup #{times}"
+    end.to_sentence + "."
+    next_deadline = days.map(&:order_deadline_at).select { |at| at > Time.zone.now }.min
     if not_open_yet?
-      text + " Pre-orders open #{opens_at.strftime('%a %-m/%-d at %-l:%M%P')}."
-    elsif !ordering_closed?
-      text + " Order by #{day.order_deadline_at.strftime('%a %-m/%-d at %-l:%M%P')}."
+      text + " Orders open when this week's menu goes out."
+    elsif next_deadline
+      text + " Order by #{next_deadline.strftime('%a %-m/%-d at %-l:%M%P')}."
     else
       text
     end
@@ -256,7 +268,7 @@ class Menu < ApplicationRecord
   # A pre-order menu picked up in this week (#449), for the weekly menu email
   # and the /menu banner.
   def self.preorder_for_week(week_id)
-    for_pickup_week(week_id).preorder.where.not(opens_at: nil).first
+    for_pickup_week(week_id).preorder.first
   end
 
   def earliest_deadline
@@ -306,13 +318,14 @@ class Menu < ApplicationRecord
     copy_modifiers_from(original_menu, menu_item_map)
   end
 
-  # Toppings and which pizza types allow them (#449). Stock limits carry over
-  # like item limits do: a 0 (sold out) becomes unlimited.
+  # Toppings and which pizza types allow them (#449), with their stock limits
+  # (#489). Every topping starts the new week available: an 86 is for a night.
   def copy_modifiers_from(original_menu, menu_item_map)
     original_menu.modifiers.includes(:menu_item_modifiers).each do |original|
+      limited = original.limit&.positive?
       modifier = modifiers.create!(
         name: original.name, price: original.price, sort_order: original.sort_order,
-        limit: original.limit&.positive? ? original.limit : nil
+        limit: (original.limit if limited), limit_period: (original.limit_period if limited)
       )
       original.menu_item_modifiers.each do |mim|
         new_mi = menu_item_map[mim.menu_item_id]

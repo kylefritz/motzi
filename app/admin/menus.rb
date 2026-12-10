@@ -1,6 +1,6 @@
 ActiveAdmin.register Menu do
   menu priority: 2
-  permit_params :name, :menu_note, :subscriber_note, :week_id, :day_of_note, :menu_type, :opens_at, :max_per_order
+  permit_params :name, :menu_note, :subscriber_note, :week_id, :day_of_note, :menu_type, :max_per_order
   includes :pickup_days, menu_items: [ :item ]
   config.sort_order = "LOWER(week_id) desc"
 
@@ -173,11 +173,9 @@ ActiveAdmin.register Menu do
     end
     inputs "Pre-orders (pizza night)" do
       para "For pre-order menus only. The menu shows up at #{preorder_url} and in the weekly menu email by itself; " \
-           "online ordering opens at this time and closes at the pickup day's order deadline " \
-           "(set that before service, so walk-ups go on Square).",
+           "online ordering opens when that week's regular menu is emailed and closes at each pickup day's " \
+           "order deadline (set that before service, so walk-ups go on Square).",
            style: "margin-left: 20%; padding-left: 8px; color: #6B615B"
-      input :opens_at, as: :string, hint: "e.g. Tuesday at noon. Leave blank to keep the menu hidden.",
-            input_html: { type: "datetime-local", value: menu.opens_at&.strftime("%Y-%m-%dT%H:%M") }
       input :max_per_order, hint: "e.g. 2 pizzas per order. Blank for no limit."
     end
     actions

@@ -196,6 +196,8 @@ export type PreorderResponse = {
     isCurrent: boolean;
     notOpenYet: boolean;
     orderingClosed: boolean;
+    orderingStatus: "opens_with_weekly_menu" | "open" | "closed";
+    adminCanOrder: boolean;
   } | null;
   pickupDays: Array<{
     id: number;
@@ -206,18 +208,32 @@ export type PreorderResponse = {
       at: string;
       remaining: number;
     }>;
+    slotMinutes: null | number;
+    slotCapacity: null | number;
+    orderingClosed: boolean;
   }>;
   modifiers: Array<{
     id: number;
     name: string;
     price: number;
     remaining: null | number;
+    available: boolean;
+    limitPeriod: null | "night" | "week";
+    limit: null | number;
+    pickupDays: Array<{
+      id: number;
+      remaining: null | number;
+    }>;
   }>;
   items: Array<{
     id: number;
     name: string;
     description: null | string;
     price: number;
+    credits: number;
+    creditValue: null | number;
+    vegan: boolean;
+    available: boolean;
     image: null | string;
     modifierIds: Array<number>;
     pickupDays: Array<{
@@ -225,6 +241,27 @@ export type PreorderResponse = {
       remaining: null | number;
     }>;
   }>;
+  myOrders: Array<{
+    id: number;
+    pickupSlotAt: null | string;
+    comments: null | string;
+    stripeChargeAmount: null | number;
+    pickupDayId: null | number;
+    paidWith: "credits" | "card";
+    credits: number;
+    items: Array<{
+      name: string;
+      quantity: number;
+      price: number;
+    }>;
+  }>;
+  member: {
+    firstName: null | string;
+    email: string;
+    hasPhone: boolean;
+    credits: number;
+    canPayWithCredits: boolean;
+  } | null;
   placedOrder: {
     id: number;
     pickupSlotAt: null | string;
@@ -236,6 +273,9 @@ export type PreorderResponse = {
       name: string;
       quantity: number;
       price: number;
+      credits: number;
     }>;
+    paidWith: "credits" | "card";
+    credits: number;
   } | null;
 };

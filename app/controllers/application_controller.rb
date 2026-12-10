@@ -35,11 +35,20 @@ class ApplicationController < ActionController::Base
     end
   end
 
+  # Ezra's pizza kitchen at /pizza/admin (#489): pizza chefs and admins. A
+  # pizza chef never gets ActiveAdmin.
+  def redirect_unless_pizza_kitchen!
+    return if current_user&.pizza_kitchen_access?
+    return authenticate_user! if current_user.blank?
+
+    redirect_to "/", alert: "That page is for the pizza kitchen"
+  end
+
   # Pizza pre-orders (#449) are admin-only until Setting.preorders_public.
   def preorders_visible?
     Setting.preorders_public? || current_admin_user.present?
   end
-  helper_method :preorders_visible?
+  helper_method :preorders_visible?, :current_admin_user
 
   def push_gon
     gon.push({

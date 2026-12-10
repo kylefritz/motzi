@@ -2,7 +2,15 @@
   "definitions": {},
   "$id": "/preorder.json",
   "type": "object",
-  "required": ["menu", "pickupDays", "modifiers", "items", "placedOrder"],
+  "required": [
+    "menu",
+    "pickupDays",
+    "modifiers",
+    "items",
+    "myOrders",
+    "member",
+    "placedOrder"
+  ],
   "properties": {
     "menu": {
       "type": ["object", "null"],
@@ -14,39 +22,94 @@
         "maxPerOrder",
         "isCurrent",
         "notOpenYet",
-        "orderingClosed"
+        "orderingClosed",
+        "orderingStatus",
+        "adminCanOrder"
       ],
       "properties": {
-        "id": { "type": "integer" },
-        "name": { "type": "string" },
-        "menuNote": { "type": ["null", "string"] },
-        "opensAt": { "type": ["null", "string"] },
-        "maxPerOrder": { "type": ["null", "integer"] },
-        "isCurrent": { "type": "boolean" },
-        "notOpenYet": { "type": "boolean" },
-        "orderingClosed": { "type": "boolean" }
+        "id": {
+          "type": "integer"
+        },
+        "name": {
+          "type": "string"
+        },
+        "menuNote": {
+          "type": ["null", "string"]
+        },
+        "opensAt": {
+          "type": ["null", "string"]
+        },
+        "maxPerOrder": {
+          "type": ["null", "integer"]
+        },
+        "isCurrent": {
+          "type": "boolean"
+        },
+        "notOpenYet": {
+          "type": "boolean"
+        },
+        "orderingClosed": {
+          "type": "boolean"
+        },
+        "orderingStatus": {
+          "type": "string",
+          "enum": ["opens_with_weekly_menu", "open", "closed"]
+        },
+        "adminCanOrder": {
+          "type": "boolean"
+        }
       }
     },
     "pickupDays": {
       "type": "array",
       "items": {
         "type": "object",
-        "required": ["id", "pickupAt", "pickupEndAt", "orderDeadlineAt", "slots"],
+        "required": [
+          "id",
+          "pickupAt",
+          "pickupEndAt",
+          "orderDeadlineAt",
+          "slots",
+          "slotMinutes",
+          "slotCapacity",
+          "orderingClosed"
+        ],
         "properties": {
-          "id": { "type": "integer" },
-          "pickupAt": { "type": "string" },
-          "pickupEndAt": { "type": ["null", "string"] },
-          "orderDeadlineAt": { "type": "string" },
+          "id": {
+            "type": "integer"
+          },
+          "pickupAt": {
+            "type": "string"
+          },
+          "pickupEndAt": {
+            "type": ["null", "string"]
+          },
+          "orderDeadlineAt": {
+            "type": "string"
+          },
           "slots": {
             "type": "array",
             "items": {
               "type": "object",
               "required": ["at", "remaining"],
               "properties": {
-                "at": { "type": "string" },
-                "remaining": { "type": "integer" }
+                "at": {
+                  "type": "string"
+                },
+                "remaining": {
+                  "type": "integer"
+                }
               }
             }
+          },
+          "slotMinutes": {
+            "type": ["null", "integer"]
+          },
+          "slotCapacity": {
+            "type": ["null", "integer"]
+          },
+          "orderingClosed": {
+            "type": "boolean"
           }
         }
       }
@@ -55,12 +118,54 @@
       "type": "array",
       "items": {
         "type": "object",
-        "required": ["id", "name", "price", "remaining"],
+        "required": [
+          "id",
+          "name",
+          "price",
+          "available",
+          "limitPeriod",
+          "limit",
+          "remaining",
+          "pickupDays"
+        ],
         "properties": {
-          "id": { "type": "integer" },
-          "name": { "type": "string" },
-          "price": { "type": "number" },
-          "remaining": { "type": ["null", "integer"] }
+          "id": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "price": {
+            "type": "number"
+          },
+          "remaining": {
+            "type": ["null", "integer"]
+          },
+          "available": {
+            "type": "boolean"
+          },
+          "limitPeriod": {
+            "type": ["null", "string"],
+            "enum": [null, "night", "week"]
+          },
+          "limit": {
+            "type": ["null", "integer"]
+          },
+          "pickupDays": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["id", "remaining"],
+              "properties": {
+                "id": {
+                  "type": "integer"
+                },
+                "remaining": {
+                  "type": ["null", "integer"]
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -68,25 +173,153 @@
       "type": "array",
       "items": {
         "type": "object",
-        "required": ["id", "name", "description", "price", "image", "modifierIds", "pickupDays"],
+        "required": [
+          "id",
+          "name",
+          "description",
+          "price",
+          "credits",
+          "creditValue",
+          "vegan",
+          "available",
+          "image",
+          "modifierIds",
+          "pickupDays"
+        ],
         "properties": {
-          "id": { "type": "integer" },
-          "name": { "type": "string" },
-          "description": { "type": ["null", "string"] },
-          "price": { "type": "number" },
-          "image": { "type": ["null", "string"] },
-          "modifierIds": { "type": "array", "items": { "type": "integer" } },
+          "id": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": ["null", "string"]
+          },
+          "price": {
+            "type": "number"
+          },
+          "credits": {
+            "type": "integer"
+          },
+          "creditValue": {
+            "type": ["null", "number"]
+          },
+          "vegan": {
+            "type": "boolean"
+          },
+          "available": {
+            "type": "boolean"
+          },
+          "image": {
+            "type": ["null", "string"]
+          },
+          "modifierIds": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            }
+          },
           "pickupDays": {
             "type": "array",
             "items": {
               "type": "object",
               "required": ["id", "remaining"],
               "properties": {
-                "id": { "type": "integer" },
-                "remaining": { "type": ["null", "integer"] }
+                "id": {
+                  "type": "integer"
+                },
+                "remaining": {
+                  "type": ["null", "integer"]
+                }
               }
             }
           }
+        }
+      }
+    },
+    "myOrders": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "pickupSlotAt",
+          "comments",
+          "stripeChargeAmount",
+          "pickupDayId",
+          "paidWith",
+          "credits",
+          "items"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "pickupSlotAt": {
+            "type": ["null", "string"]
+          },
+          "comments": {
+            "type": ["null", "string"]
+          },
+          "stripeChargeAmount": {
+            "type": ["null", "number"]
+          },
+          "pickupDayId": {
+            "type": ["null", "integer"]
+          },
+          "paidWith": {
+            "type": "string",
+            "enum": ["credits", "card"]
+          },
+          "credits": {
+            "type": "integer"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["name", "quantity", "price"],
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "quantity": {
+                  "type": "integer"
+                },
+                "price": {
+                  "type": "number"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "member": {
+      "type": ["object", "null"],
+      "required": [
+        "firstName",
+        "email",
+        "hasPhone",
+        "credits",
+        "canPayWithCredits"
+      ],
+      "properties": {
+        "firstName": {
+          "type": ["null", "string"]
+        },
+        "email": {
+          "type": "string"
+        },
+        "hasPhone": {
+          "type": "boolean"
+        },
+        "credits": {
+          "type": "integer"
+        },
+        "canPayWithCredits": {
+          "type": "boolean"
         }
       }
     },
@@ -99,26 +332,56 @@
         "stripeReceiptUrl",
         "stripeChargeAmount",
         "email",
-        "items"
+        "items",
+        "paidWith",
+        "credits"
       ],
       "properties": {
-        "id": { "type": "integer" },
-        "pickupSlotAt": { "type": ["null", "string"] },
-        "comments": { "type": ["null", "string"] },
-        "stripeReceiptUrl": { "type": ["null", "string"] },
-        "stripeChargeAmount": { "type": ["null", "number"] },
-        "email": { "type": "string" },
+        "id": {
+          "type": "integer"
+        },
+        "pickupSlotAt": {
+          "type": ["null", "string"]
+        },
+        "comments": {
+          "type": ["null", "string"]
+        },
+        "stripeReceiptUrl": {
+          "type": ["null", "string"]
+        },
+        "stripeChargeAmount": {
+          "type": ["null", "number"]
+        },
+        "email": {
+          "type": "string"
+        },
         "items": {
           "type": "array",
           "items": {
             "type": "object",
-            "required": ["name", "quantity", "price"],
+            "required": ["name", "quantity", "price", "credits"],
             "properties": {
-              "name": { "type": "string" },
-              "quantity": { "type": "integer" },
-              "price": { "type": "number" }
+              "name": {
+                "type": "string"
+              },
+              "quantity": {
+                "type": "integer"
+              },
+              "price": {
+                "type": "number"
+              },
+              "credits": {
+                "type": "integer"
+              }
             }
           }
+        },
+        "paidWith": {
+          "type": "string",
+          "enum": ["credits", "card"]
+        },
+        "credits": {
+          "type": "integer"
         }
       }
     }

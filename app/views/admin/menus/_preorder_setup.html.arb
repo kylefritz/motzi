@@ -1,9 +1,16 @@
 # Pre-order settings (#449): when it opens, the per-order cap, pickup time
 # slots and toppings.
 attributes_table_for menu do
-  row("Opens at") { menu.opens_at ? menu.opens_at.strftime("%a %-m/%-d at %-l:%M%P") : em("not set (hidden)") }
+  row("Opens") do
+    weekly = menu.weekly_menu
+    if weekly&.emailed_at
+      "when #{weekly.name} was emailed (#{weekly.emailed_at.strftime('%a %-m/%-d at %-l:%M%P')})"
+    else
+      "when this week's regular menu is emailed"
+    end
+  end
   row("Max per order") { menu.max_per_order || em("no limit") }
-  row("Edit") { a "Edit opens at / max per order", href: edit_admin_menu_path(menu) }
+  row("Edit") { a "Edit max per order", href: edit_admin_menu_path(menu) }
 end
 
 h4 "Pickup times"
@@ -29,13 +36,18 @@ table_for menu.pickup_days do
 end
 
 h4 "Toppings"
-para "Each topping lists the pizzas that can have it. Its stock is for the whole night, across those pizzas.",
+para "Each topping lists the pizzas that can have it. Its stock is per night (pickup day) or per week, across those pizzas.",
      style: "color: #6B615B"
-ordered = Modifier.ordered_counts(menu)
+ordered = Modifier.ordered_counts_by_day(menu)
 table_for menu.modifiers.includes(menu_items: :item) do
   column(:name)
   column(:price) { |m| number_to_currency(m.price) }
-  column("Stock") { |m| m.limit.nil? ? "unlimited" : "#{m.remaining(ordered.fetch(m.id, 0))} of #{m.limit} left" }
+  column("Stock") do |m|
+    next "no limit" unless m.limited?
+    next "#{m.remaining(ordered)} of #{m.limit} left this week" if m.limit_period == "week"
+    menu.pickup_days.map { |day| "#{day.day_abbr} #{m.remaining(ordered, day.id)} of #{m.limit}" }.join(", ")
+  end
+  column("Available") { |m| m.available? ? "yes" : status_tag("86'd") }
   column("Pizzas") { |m| m.menu_items.map { |mi| mi.item.name }.sort.join(", ") }
   column("") { |m| a "Edit", href: edit_admin_modifier_path(m) }
 end

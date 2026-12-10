@@ -56,4 +56,17 @@ class OrderPricingTest < ActiveSupport::TestCase
   def pricing_for(*cart_items, shop_pay_what_you_can: true)
     OrderPricing.new(menu: @menu, cart_items:, shop_pay_what_you_can:)
   end
+
+  test "a pre-order pie in credits: its credits plus its toppings at its credit value, rounded up (#489)" do
+    pie = Item.new(name: "Pie", price: 30, credits: 4) # $7.50 a credit
+    topping = ->(price) { Modifier.new(name: "t", price: price) }
+
+    assert_equal 4, OrderPricing.preorder_credits(pie, [])
+    assert_equal 4, OrderPricing.preorder_credits(pie, [ topping.call(0) ]), "free toppings are free"
+    assert_equal 5, OrderPricing.preorder_credits(pie, [ topping.call(2) ])
+    assert_equal 5, OrderPricing.preorder_credits(pie, [ topping.call(4), topping.call(2) ])
+    assert_equal 5, OrderPricing.preorder_credits(pie, [ topping.call(7.5) ]), "exactly one credit"
+    assert_equal 6, OrderPricing.preorder_credits(pie, [ topping.call(4), topping.call(4) ])
+    assert_nil OrderPricing.preorder_credits(Item.new(price: 30, credits: 0), []), "no credit price"
+  end
 end

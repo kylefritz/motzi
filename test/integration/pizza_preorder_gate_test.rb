@@ -10,6 +10,7 @@ class PizzaPreorderGateTest < ActionDispatch::IntegrationTest
   def setup
     @menu = menus(:pizza_night)
     @day = pickup_days(:pizza_thu)
+    @weekly = email_pizza_week_menu!
     menus(:week2).make_current!
     travel_to Time.zone.parse("2026-12-09 10:00") # pre-orders are open
     stub_payment_intent_create

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_29_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_09_120000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pg_stat_statements"
@@ -319,6 +319,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_29_120000) do
     t.string "name"
     t.decimal "price", precision: 8, scale: 2, default: "5.0", null: false
     t.datetime "updated_at", null: false
+    t.boolean "vegan", default: false, null: false
     t.index "lower((name)::text)", name: "index_items_on_LOWER_name"
   end
 
@@ -352,6 +353,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_29_120000) do
     t.integer "sort_order"
     t.boolean "subscriber", default: true
     t.datetime "updated_at", null: false
+    t.boolean "available", default: true, null: false
     t.index [ "item_id" ], name: "index_menu_items_on_item_id"
     t.index [ "menu_id" ], name: "index_menu_items_on_menu_id"
   end
@@ -379,6 +381,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_29_120000) do
     t.decimal "price", precision: 8, scale: 2, default: "0.0", null: false
     t.integer "sort_order"
     t.datetime "updated_at", null: false
+    t.boolean "available", default: true, null: false
+    t.string "limit_period"
     t.index [ "menu_id" ], name: "index_modifiers_on_menu_id"
   end
 
@@ -419,6 +423,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_29_120000) do
     t.string "stripe_receipt_url"
     t.datetime "updated_at", null: false
     t.bigint "user_id"
+    t.datetime "picked_up_at"
     t.index [ "menu_id", "pickup_slot_at" ], name: "index_orders_on_menu_id_and_pickup_slot_at"
     t.index [ "menu_id" ], name: "index_orders_on_menu_id"
     t.index [ "stripe_payment_intent_id" ], name: "index_orders_on_stripe_payment_intent_id", unique: true, where: "(stripe_payment_intent_id IS NOT NULL)"
@@ -653,6 +658,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_29_120000) do
     t.string "reset_password_token"
     t.integer "sign_in_count", default: 0, null: false
     t.datetime "updated_at", null: false
+    t.boolean "pizza_chef", default: false, null: false
     t.index "lower((first_name)::text), lower((last_name)::text)", name: "index_users_on_LOWER_first_name_LOWER_last_name"
     t.index [ "email" ], name: "index_users_on_email", unique: true
     t.index [ "reset_password_token" ], name: "index_users_on_reset_password_token", unique: true

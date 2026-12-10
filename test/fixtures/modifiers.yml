@@ -4,6 +4,7 @@ pepperoni:
   name: Pepperoni
   price: 3.00
   limit: 3
+  limit_period: night
   sort_order: 1
 
 basil:
