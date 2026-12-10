@@ -18,6 +18,19 @@
 
 entries:
   - date: 2026-12-10
+    title: "Pizza tab: your name off the copy, and card only for now"
+    body: >-
+      The oven box on the Pizza tab now says "We bake two pies every ten minutes..." and the order
+      note is "Note for us" (e.g. allergies), so no chef's name shows. Pizza is card only for now:
+      members can't pay with Motzi credits. Orders already paid with credits can still be changed
+      and cancelled.
+    audience: chefs
+    href: /menu#pizza
+    highlight: pizza-pay
+    prs: [ 562 ]
+    landed_by: [ kylefritz ]
+
+  - date: 2026-12-10
     title: Edit the marketing pages on the page
     body: >-
       On the marketing site, press Edit page (bottom left) and type right where the words are. Add,
