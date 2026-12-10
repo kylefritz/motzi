@@ -19,9 +19,13 @@ class Admin::OrderItemsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
   end
 
-  test "get edit" do
+  # The generated new/edit forms listed every order (~28k) in a dropdown.
+  test "no new or edit pages" do
     obj = Menu.current.orders.first.order_items.first
-    get "/admin/order_items/#{obj.id}/edit"
-    assert_response :success
+
+    assert_no_route :get, "/admin/order_items/#{obj.id}/edit"
+    assert_no_route :patch, "/admin/order_items/#{obj.id}"
+    get "/admin/order_items/new"
+    assert_response :not_found, "new is read as a show of id \"new\""
   end
 end

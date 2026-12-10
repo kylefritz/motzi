@@ -14,4 +14,10 @@ class Admin::EmailsControllerTest < ActionDispatch::IntegrationTest
     get "/admin/emails"
     assert_response :success
   end
+
+  # The generated new form listed every order (~28k) in a dropdown.
+  test "no new page" do
+    get "/admin/emails/new"
+    assert_response :not_found
+  end
 end
