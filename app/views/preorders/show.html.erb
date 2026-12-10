@@ -1,15 +1,27 @@
 <%-
+  # /pizza (#489): a link preview card for Instagram and texts, which then
+  # sends the browser on to the Pizza tab at /menu#pizza. Link previewers
+  # read the og tags here and don't follow the refresh.
   title = @menu&.name || "Pre-orders"
   description = @menu&.pickup_days&.any? ? "#{Setting.shop.name}: #{@menu.preorder_summary}" : "Pre-order from #{Setting.shop.name}."
-  content_for :title, title
 -%>
-<%- content_for :head do %>
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title><%= title %> · <%= Setting.shop.name %></title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
   <meta name="description" content="<%= description %>">
   <meta property="og:title" content="<%= title %>">
   <meta property="og:description" content="<%= description %>">
   <meta property="og:type" content="website">
   <meta property="og:url" content="<%= preorder_url %>">
   <meta property="og:image" content="<%= image_url("#{Setting.shop.id}-logo.png") %>">
-<%- end %>
-<div id="react-preorder"<%= " data-menu-id=#{@menu.id}".html_safe if @menu && params[:menu_id].present? %>></div>
-<%= vite_typescript_tag 'preorder.tsx' %>
+  <meta http-equiv="refresh" content="0; url=<%= @menu_url %>">
+  <script>window.location.replace(<%== @menu_url.to_json %>);</script>
+</head>
+<body>
+  <p><a href="<%= @menu_url %>" id="pizza-menu-link">See <%= title %> on our menu</a></p>
+</body>
+</html>

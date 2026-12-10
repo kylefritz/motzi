@@ -158,14 +158,19 @@ class PizzaPreorderAdminTest < ActionDispatch::IntegrationTest
     refute_includes other_week.text_part.body.to_s, "Pizza Mazone"
   end
 
-  test "/menu links to the pre-order while it's open" do
+  test "/menu has a Pizza tab until pizza night is over" do
     menus(:week2).make_current!
     get "/menu"
-    assert_select "#preorder-banner a[href='/pizza']"
+    assert_select "#react-menu[data-pizza-menu-id='#{@menu.id}']"
 
     travel_to Time.zone.parse("2026-12-10 17:00") do
       get "/menu"
-      assert_select "#preorder-banner", 0, "closed: no banner"
+      assert_select "#react-menu[data-pizza-menu-id='#{@menu.id}']", 1, "closed: the tab says so"
+    end
+
+    travel_to Time.zone.parse("2026-12-11 09:00") do
+      get "/menu"
+      assert_select "#react-menu[data-pizza-menu-id]", 0, "over: no tab"
     end
   end
 

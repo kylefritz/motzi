@@ -2,7 +2,7 @@ require "test_helper"
 
 # Pizza pre-orders (#449) ship hidden: until Setting.preorders_public is true,
 # only admins (Kyle, Russell, Maya and other staff) can see /pizza, the /menu
-# banner, or order from a pre-order menu, and the weekly email leaves it out.
+# Pizza tab (#489), or order from a pre-order menu, and the weekly email leaves it out.
 class PizzaPreorderGateTest < ActionDispatch::IntegrationTest
   include Devise::Test::IntegrationHelpers
   include StripeStubs
@@ -39,7 +39,7 @@ class PizzaPreorderGateTest < ActionDispatch::IntegrationTest
 
     get "/menu"
     assert_response :success
-    assert_select "#preorder-banner", 0
+    assert_select "#react-menu[data-pizza-menu-id]", 0
     assert_no_match "/pizza", response.body
 
     assert_no_difference "Order.count" do
@@ -54,21 +54,21 @@ class PizzaPreorderGateTest < ActionDispatch::IntegrationTest
     assert_response :not_found
 
     get "/menu"
-    assert_select "#preorder-banner", 0
+    assert_select "#react-menu[data-pizza-menu-id]", 0
   end
 
   test "visible to an admin" do
     sign_in users(:russell)
     get "/pizza"
     assert_response :success
-    assert_select "#react-preorder"
+    assert_select "meta[http-equiv='refresh'][content='0; url=/menu#pizza']"
 
     get "/pizza.json"
     assert_response :success
     assert_equal "Pizza Mazone", JSON.parse(response.body)["menu"]["name"]
 
     get "/menu"
-    assert_select "#preorder-banner a[href='/pizza']"
+    assert_select "#react-menu[data-pizza-menu-id='#{@menu.id}']"
   end
 
   test "the weekly menu email leaves it out until launch" do
@@ -86,6 +86,6 @@ class PizzaPreorderGateTest < ActionDispatch::IntegrationTest
     assert_response :success
 
     get "/menu"
-    assert_select "#preorder-banner a[href='/pizza']"
+    assert_select "#react-menu[data-pizza-menu-id='#{@menu.id}']"
   end
 end

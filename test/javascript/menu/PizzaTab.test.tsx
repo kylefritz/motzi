@@ -1,0 +1,539 @@
+import { afterEach, beforeEach, expect, mock, test } from "bun:test";
+import {
+  act,
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import React from "react";
+
+import type { PreorderResponse } from "../../../app/javascript/types/api";
+import { parse, shortTime } from "../../../app/javascript/lib/dates";
+import { SettingsContext } from "menu/Contexts";
+import { chipState, joinAnd, numberWord, pieCredits } from "menu/pizza/logic";
+
+// Pizza night, Thursday 12/10: 6:00–6:30 in 10-minute slots of 2 (#449, #489)
+function pizzaJson(
+  overrides: Partial<PreorderResponse["menu"] & object> = {}
+): PreorderResponse {
+  return {
+    menu: {
+      id: 9,
+      name: "Pizza Mazone",
+      menuNote: null,
+      opensAt: null,
+      maxPerOrder: 2,
+      isCurrent: true,
+      notOpenYet: false,
+      orderingClosed: false,
+      orderingStatus: "open",
+      adminCanOrder: false,
+      ...overrides,
+    },
+    pickupDays: [
+      {
+        id: 40,
+        pickupAt: "2099-12-10T18:00:00-05:00",
+        pickupEndAt: "2099-12-10T18:30:00-05:00",
+        orderDeadlineAt: "2099-12-10T16:00:00-05:00",
+        slotMinutes: 10,
+        slotCapacity: 2,
+        orderingClosed: false,
+        slots: [
+          { at: "2099-12-10T18:00:00-05:00", remaining: 0 },
+          { at: "2099-12-10T18:10:00-05:00", remaining: 1 },
+          { at: "2099-12-10T18:20:00-05:00", remaining: 2 },
+        ],
+      },
+    ],
+    modifiers: [
+      {
+        id: 1,
+        name: "Pepperoni",
+        price: 3,
+        available: true,
+        limitPeriod: "night",
+        limit: 3,
+        remaining: 1,
+        pickupDays: [{ id: 40, remaining: 1 }],
+      },
+      {
+        id: 2,
+        name: "Extra basil",
+        price: 0,
+        available: true,
+        limitPeriod: null,
+        limit: null,
+        remaining: null,
+        pickupDays: [{ id: 40, remaining: null }],
+      },
+      {
+        id: 3,
+        name: "Olives",
+        price: 4,
+        available: false,
+        limitPeriod: null,
+        limit: null,
+        remaining: null,
+        pickupDays: [{ id: 40, remaining: null }],
+      },
+    ],
+    items: [
+      {
+        id: 100,
+        name: "Plain Red",
+        description: '18" red pie',
+        price: 30,
+        credits: 4,
+        creditValue: 7.5,
+        vegan: false,
+        available: true,
+        image: null,
+        modifierIds: [1, 2, 3],
+        pickupDays: [{ id: 40, remaining: null }],
+      },
+      {
+        id: 101,
+        name: "Sweet & Spicy",
+        description: "Hot honey",
+        price: 30,
+        credits: 4,
+        creditValue: 7.5,
+        vegan: true,
+        available: true,
+        image: null,
+        modifierIds: [2],
+        pickupDays: [{ id: 40, remaining: null }],
+      },
+      {
+        id: 102,
+        name: "Carrot Cream",
+        description: null,
+        price: 30,
+        credits: 4,
+        creditValue: 7.5,
+        vegan: false,
+        available: false,
+        image: null,
+        modifierIds: [],
+        pickupDays: [{ id: 40, remaining: null }],
+      },
+    ],
+    myOrders: [],
+    member: null,
+    placedOrder: null,
+  };
+}
+
+const member = {
+  firstName: "Laura",
+  email: "laura@example.com",
+  hasPhone: true,
+  credits: 10,
+  canPayWithCredits: true,
+};
+
+const placed = (paidWith: "card" | "credits") => ({
+  id: 77,
+  pickupSlotAt: "2099-12-10T18:20:00-05:00",
+  comments: "light on the sauce",
+  stripeReceiptUrl: null,
+  stripeChargeAmount: paidWith === "card" ? 63 : null,
+  email: "pizza@example.com",
+  paidWith,
+  credits: paidWith === "credits" ? 9 : 0,
+  items: [
+    { name: "Plain Red + Pepperoni", quantity: 1, price: 33, credits: 5 },
+    { name: "Sweet & Spicy", quantity: 1, price: 30, credits: 4 },
+  ],
+});
+
+let response = pizzaJson();
+let postResult: () => Promise<unknown> = () =>
+  Promise.resolve({ data: { ...response, placedOrder: placed("card") } });
+const postMock = mock((_url: string, _body: unknown) => postResult());
+
+mock.module("axios", () => ({
+  default: Object.assign(mock(), {
+    get: mock(() => Promise.resolve({ data: response })),
+    post: postMock,
+  }),
+}));
+
+const onData = mock((_data: PreorderResponse) => {});
+const onRefresh = mock(() => {});
+
+async function renderTab(data = response) {
+  const { default: PizzaTab } = await import("menu/PizzaTab");
+  return render(
+    <SettingsContext.Provider value={{ onRefresh }}>
+      <PizzaTab data={data} onData={onData} />
+    </SettingsContext.Provider>
+  );
+}
+
+const slot = (time: string) =>
+  screen.getByTestId(
+    `slot-2099-12-10T18:${time}:00-05:00`
+  ) as HTMLButtonElement;
+const more = (name: string) =>
+  screen.getByRole<HTMLButtonElement>("button", { name: `One more ${name}` });
+const chip = (pie: HTMLElement, name: RegExp) =>
+  within(pie).getByRole<HTMLButtonElement>("button", { name });
+
+beforeEach(() => {
+  response = pizzaJson();
+  postResult = () =>
+    Promise.resolve({ data: { ...response, placedOrder: placed("card") } });
+  postMock.mockClear();
+  onData.mockClear();
+  onRefresh.mockClear();
+});
+afterEach(cleanup);
+
+test("pie credits, chip states and number words", () => {
+  const { items, modifiers } = pizzaJson();
+  const pie = (modifierIds: number[]) => ({ key: 1, itemId: 100, modifierIds });
+  expect(pieCredits(pie([]), items, modifiers)).toBe(4);
+  expect(pieCredits(pie([1]), items, modifiers)).toBe(5); // $3 at $7.50 a credit
+  expect(pieCredits(pie([1, 3]), items, modifiers)).toBe(5); // $7 → 1 credit
+  const [pepperoni, , olives] = modifiers;
+  expect(chipState(olives, pie([]), [], 40).sub).toBe("Out tonight");
+  expect(chipState(pepperoni, pie([]), [], 40).sub).toBe("+$3 · 1 left!");
+  const taken = { key: 2, itemId: 100, modifierIds: [1] };
+  expect(chipState(pepperoni, pie([]), [taken], 40).sub).toBe("All taken");
+  expect(numberWord(2)).toBe("two");
+  expect(numberWord(10)).toBe("ten");
+  expect(joinAnd(["Thu", "Sat"])).toBe("Thu & Sat");
+});
+
+test("shows the week's pies and the oven note", async () => {
+  await renderTab();
+  const showcase = screen.getByTestId("pizza-showcase");
+  expect(showcase.textContent).toContain("Plain Red");
+  expect(showcase.textContent).toContain("Vegan");
+  expect(showcase.textContent).toContain("$30 a pie. Toppings extra.");
+  expect(
+    screen.getByText(/Ezra fires two pies every ten minutes/)
+  ).toBeTruthy();
+});
+
+test("time first: pies stay locked until a time is picked", async () => {
+  const user = userEvent.setup();
+  await renderTab();
+
+  expect(screen.getByTestId("pizza-pies-locked").textContent).toContain(
+    "Pick a time first. Then choose up to two pies for it."
+  );
+  expect(screen.queryByRole("button", { name: /One more/ })).toBeNull();
+  expect(slot("00").disabled).toBe(true);
+  expect(slot("00").textContent).toContain("Full");
+  expect(slot("10").textContent).toContain("1 left!");
+
+  const action = within(screen.getByTestId("pizza-bar")).getByRole("button");
+  expect(action.textContent).toBe("Pick a time");
+
+  await user.click(slot("20"));
+  expect(screen.getByTestId("pizza-room").textContent).toContain(
+    `fits up to 2 pies`
+  );
+  expect(
+    within(screen.getByTestId("pizza-bar")).getByRole("button").textContent
+  ).toBe("Pick your pies");
+  // switched off tonight: no stepper
+  expect(screen.getByTestId("pizza-102").textContent).toContain("Sold out");
+  expect(screen.queryByRole("button", { name: "One more Carrot Cream" })).toBe(
+    null
+  );
+});
+
+test("the stepper is capped by the time's room, and says why", async () => {
+  const user = userEvent.setup();
+  await renderTab();
+
+  await user.click(slot("10"));
+  expect(screen.getByTestId("pizza-room").textContent).toContain("fits 1 pie");
+  await user.click(more("Plain Red"));
+  expect(more("Plain Red").disabled).toBe(true);
+  expect(more("Sweet & Spicy").disabled).toBe(true);
+  expect(screen.getByTestId("pizza-cap").textContent).toBe(
+    "Your time fits one pie."
+  );
+
+  await user.click(slot("20"));
+  await user.click(more("Sweet & Spicy"));
+  expect(more("Plain Red").disabled).toBe(true);
+  expect(screen.getByTestId("pizza-cap").textContent).toBe("2 pies per order.");
+
+  // back to a one-pie time drops the second pie
+  await user.click(slot("10"));
+  expect(
+    screen.getByTestId("pizza-101").querySelector("output")!.textContent
+  ).toBe("0");
+  expect(
+    screen.getByTestId("pizza-100").querySelector("output")!.textContent
+  ).toBe("1");
+});
+
+test("toppings are per pie, with stock and 86'd ones crossed out", async () => {
+  const user = userEvent.setup();
+  await renderTab();
+
+  await user.click(slot("20"));
+  await user.click(more("Plain Red"));
+  await user.click(more("Plain Red"));
+  const plain = screen.getByTestId("pizza-100");
+  expect(plain.textContent).toContain("Toppings for pie 1");
+  expect(plain.textContent).toContain("Toppings for pie 2");
+
+  const [pie1, pie2] = within(plain).getAllByTestId("pie-toppings");
+  expect(chip(pie1, /Olives/).disabled).toBe(true);
+  expect(chip(pie1, /Olives/).textContent).toContain("Out tonight");
+  expect(chip(pie1, /Pepperoni/).textContent).toContain("1 left!");
+
+  await user.click(chip(pie1, /Pepperoni/));
+  expect(chip(pie1, /Pepperoni/).getAttribute("aria-pressed")).toBe("true");
+  expect(chip(pie2, /Pepperoni/).disabled).toBe(true);
+  expect(chip(pie2, /Pepperoni/).textContent).toContain("All taken");
+
+  // Sweet & Spicy only offers its own toppings
+  await user.click(
+    screen.getAllByRole("button", { name: "One less Plain Red" })[0]
+  );
+  await user.click(more("Sweet & Spicy"));
+  expect(screen.getByTestId("pizza-101").textContent).not.toContain(
+    "Pepperoni"
+  );
+  expect(screen.getByTestId("pizza-bar").textContent).toContain("$63.00");
+});
+
+test("a guest pays by card, with no credits option", async () => {
+  const user = userEvent.setup();
+  await renderTab();
+
+  expect(screen.queryByRole("radiogroup", { name: "Pay with" })).toBeNull();
+  await user.click(slot("20"));
+  await user.click(more("Plain Red"));
+  const plain = screen.getByTestId("pizza-100");
+  await user.click(within(plain).getByRole("button", { name: /Pepperoni/ }));
+  await user.click(more("Sweet & Spicy"));
+  await user.type(screen.getByLabelText(/Note for Ezra/), "light on the sauce");
+
+  // the form says what's missing, inline
+  await user.type(screen.getByTestId("payment-element"), "4242");
+  const pay = screen.getByRole<HTMLButtonElement>("button", {
+    name: "Charge credit card $63.00",
+  });
+  await waitFor(() => expect(pay.disabled).toBe(false));
+  await act(async () => {
+    await user.click(pay);
+  });
+  expect(screen.getByTestId("pizza-error").textContent).toBe("Enter your name");
+  expect(postMock).not.toHaveBeenCalled();
+
+  await user.type(screen.getByLabelText("First Name"), "Pizza");
+  await user.type(screen.getByLabelText("Last Name"), "Fan");
+  await user.type(screen.getByLabelText("Email"), "pizza@example.com");
+  await user.type(screen.getByLabelText("Phone"), "410-555-0100");
+  await act(async () => {
+    await user.click(pay);
+  });
+
+  await waitFor(() => expect(postMock).toHaveBeenCalledTimes(1));
+  const [url, body] = postMock.mock.calls[0];
+  expect(url).toBe("/orders.json");
+  expect(body).toMatchObject({
+    menuId: 9,
+    pickupSlotAt: "2099-12-10T18:20:00-05:00",
+    comments: "light on the sauce",
+    price: 63,
+    firstName: "Pizza",
+    email: "pizza@example.com",
+    phone: "410-555-0100",
+    confirmationTokenId: "ctoken_test",
+    cart: [
+      { itemId: 100, quantity: 1, pickupDayId: 40, modifierIds: [1] },
+      { itemId: 101, quantity: 1, pickupDayId: 40, modifierIds: [] },
+    ],
+  });
+  expect(body).not.toHaveProperty("payWith");
+
+  const confirmation = await screen.findByTestId("pizza-confirmation");
+  expect(confirmation.textContent).toContain("We've got your order!");
+  expect(confirmation.textContent).toContain(
+    `at ${shortTime(parse("2099-12-10T18:20:00-05:00"))}`
+  );
+  expect(confirmation.textContent).toContain("Paid $63.00 by card.");
+  expect(onData).toHaveBeenCalledTimes(1);
+  expect(onRefresh).not.toHaveBeenCalled();
+
+  // a fresh form for another time
+  await user.click(screen.getByRole("button", { name: "Place another order" }));
+  expect(screen.queryByTestId("pizza-confirmation")).toBeNull();
+  expect(screen.getByTestId("pizza-pies-locked")).toBeTruthy();
+});
+
+test("a member can pay with credits", async () => {
+  response = { ...pizzaJson(), member };
+  postResult = () =>
+    Promise.resolve({ data: { ...response, placedOrder: placed("credits") } });
+  const user = userEvent.setup();
+  await renderTab();
+
+  const payWith = screen.getByRole("radiogroup", { name: "Pay with" });
+  expect(within(payWith).getAllByRole("radio")[0].textContent).toContain(
+    "You have 10"
+  );
+  expect(
+    screen.getByText("$30 or 4 credits a pie. Toppings extra.")
+  ).toBeTruthy();
+
+  await user.click(slot("20"));
+  await user.click(more("Plain Red"));
+  await user.click(
+    within(screen.getByTestId("pizza-100")).getByRole("button", {
+      name: /Pepperoni/,
+    })
+  );
+  await user.click(more("Sweet & Spicy"));
+  // 4 + 1 for the pepperoni, + 4
+  expect(within(payWith).getAllByRole("radio")[0].textContent).toContain(
+    "9 credits"
+  );
+  expect(screen.getByTestId("pizza-bar").textContent).toContain("9 credits");
+  expect(screen.queryByLabelText("First Name")).toBeNull();
+
+  await act(async () => {
+    await user.click(screen.getByRole("button", { name: "Place order" }));
+  });
+  await waitFor(() => expect(postMock).toHaveBeenCalledTimes(1));
+  const [, body] = postMock.mock.calls[0];
+  expect(body).toMatchObject({ payWith: "credits", menuId: 9 });
+  expect(body).not.toHaveProperty("email");
+  expect(body).not.toHaveProperty("price");
+
+  const confirmation = await screen.findByTestId("pizza-confirmation");
+  expect(confirmation.textContent).toContain("Paid with 9 credits.");
+  expect(onRefresh).toHaveBeenCalledTimes(1);
+});
+
+test("a member short on credits is told so", async () => {
+  response = { ...pizzaJson(), member: { ...member, credits: 3 } };
+  const user = userEvent.setup();
+  await renderTab();
+  await user.click(slot("20"));
+  await user.click(more("Plain Red"));
+  const action = screen.getByRole<HTMLButtonElement>("button", {
+    name: "Not enough credits",
+  });
+  expect(action.disabled).toBe(true);
+
+  // a card still works
+  await user.click(screen.getAllByRole("radio", { name: /Card/ })[0]);
+  expect(
+    screen.getByRole("button", { name: /Charge credit card \$30\.00/ })
+  ).toBeTruthy();
+});
+
+test("the server's refusal shows inline", async () => {
+  response = { ...pizzaJson(), member };
+  postResult = () =>
+    Promise.reject(
+      Object.assign(new Error("422"), {
+        response: { status: 422, data: { message: "Pepperoni is sold out" } },
+      })
+    );
+  const user = userEvent.setup();
+  await renderTab();
+  await user.click(slot("20"));
+  await user.click(more("Plain Red"));
+  await act(async () => {
+    await user.click(screen.getByRole("button", { name: "Place order" }));
+  });
+  expect((await screen.findByTestId("pizza-error")).textContent).toBe(
+    "Couldn't place your order: Pepperoni is sold out"
+  );
+  expect(window.alert).not.toHaveBeenCalled();
+});
+
+test("before the week's menu goes out: the pies, and when orders open", async () => {
+  response = pizzaJson({ orderingStatus: "opens_with_weekly_menu" });
+  await renderTab();
+  expect(screen.getByTestId("pizza-showcase")).toBeTruthy();
+  expect(screen.getByTestId("pizza-status").textContent).toBe(
+    "Orders open when this week's menu goes out."
+  );
+  expect(screen.queryByText("1 · Pick your pickup time")).toBeNull();
+});
+
+test("an admin can order before it opens", async () => {
+  response = pizzaJson({
+    orderingStatus: "opens_with_weekly_menu",
+    adminCanOrder: true,
+  });
+  await renderTab();
+  expect(screen.getByText(/Admin preview/)).toBeTruthy();
+  expect(screen.getByText("1 · Pick your pickup time")).toBeTruthy();
+});
+
+test("closed", async () => {
+  response = pizzaJson({ orderingStatus: "closed" });
+  await renderTab();
+  expect(screen.getByTestId("pizza-status").textContent).toContain("closed");
+  expect(screen.queryByText("1 · Pick your pickup time")).toBeNull();
+});
+
+test("a member's booked orders", async () => {
+  response = {
+    ...pizzaJson(),
+    member,
+    myOrders: [
+      {
+        id: 5,
+        pickupSlotAt: "2099-12-10T18:10:00-05:00",
+        comments: null,
+        stripeChargeAmount: null,
+        pickupDayId: 40,
+        paidWith: "credits",
+        credits: 4,
+        items: [{ name: "Plain Red", quantity: 1, price: 30 }],
+      },
+    ],
+  };
+  await renderTab();
+  const booked = screen.getByTestId("pizza-booked");
+  expect(booked.textContent).toContain("You're booked");
+  expect(booked.textContent).toContain(
+    `${shortTime(parse("2099-12-10T18:10:00-05:00"))}: Plain Red · 4 credits`
+  );
+});
+
+test("several pickup days: a closed one can't be picked", async () => {
+  const data = pizzaJson();
+  data.pickupDays = [
+    { ...data.pickupDays[0], orderingClosed: true },
+    {
+      ...data.pickupDays[0],
+      id: 41,
+      pickupAt: "2099-12-12T17:00:00-05:00",
+      pickupEndAt: "2099-12-12T17:20:00-05:00",
+      orderDeadlineAt: "2099-12-12T15:00:00-05:00",
+      orderingClosed: false,
+      slots: [
+        { at: "2099-12-12T17:00:00-05:00", remaining: 2 },
+        { at: "2099-12-12T17:10:00-05:00", remaining: 2 },
+      ],
+    },
+  ];
+  response = data;
+  await renderTab();
+  const days = screen.getByRole("radiogroup", { name: "Pickup day" });
+  const [thu, sat] = within(days).getAllByRole<HTMLButtonElement>("radio");
+  expect(thu.disabled).toBe(true);
+  expect(thu.textContent).toContain("Closed");
+  expect(sat.getAttribute("aria-checked")).toBe("true");
+  expect(screen.getByTestId("slot-2099-12-12T17:00:00-05:00")).toBeTruthy();
+});

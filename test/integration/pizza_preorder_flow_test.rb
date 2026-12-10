@@ -108,12 +108,30 @@ class PizzaPreorderFlowTest < ActionDispatch::IntegrationTest
     assert_nil json["modifiers"].find { |m| m["name"] == "Extra basil" }["remaining"]
   end
 
-  test "/pizza renders for guests with a preview card" do
+  # #489: the menu lives in the Pizza tab on /menu; /pizza keeps the link
+  # preview card for Instagram and texts, then sends the browser on
+  test "/pizza is a preview card that sends you to /menu#pizza" do
     get "/pizza"
     assert_response :success
     assert_select "title", /Pizza Mazone/
     assert_select "meta[property='og:title'][content='Pizza Mazone']"
-    assert_select "#react-preorder"
+    assert_select "meta[http-equiv='refresh'][content='0; url=/menu#pizza']"
+    assert_select "a#pizza-menu-link[href='/menu#pizza']"
+
+    get "/pizza", params: { uid: "abc123" }
+    assert_select "a#pizza-menu-link[href='/menu?uid=abc123#pizza']"
+
+    get "/preorder"
+    assert_redirected_to "/menu#pizza"
+  end
+
+  test "an admin's preview of a pre-order menu opens it in the Pizza tab" do
+    sign_in users(:kyle)
+    get "/pizza", params: { menu_id: @menu.id }
+    assert_select "a#pizza-menu-link[href='/menu?pizza_menu_id=#{@menu.id}#pizza']"
+
+    get "/menu", params: { pizza_menu_id: @menu.id }
+    assert_select "#react-menu[data-pizza-menu-id='#{@menu.id}']"
   end
 
   test "/pizza.json with no pre-order menu" do

@@ -9,10 +9,12 @@ import { isPending, isRequiresAction } from "../buy/Card";
 import { DayContext, SettingsContext } from "./Contexts";
 import Layout from "./Layout";
 import MenuTabs from "./MenuTabs";
+import PizzaTab from "./PizzaTab";
 import type {
   MenuOrderRequest,
   MenuResponse,
   MarketplaceOrderRequest,
+  PreorderResponse,
 } from "../../types/api";
 
 // Network blips (no response at all) get retried before we report an error
@@ -25,8 +27,18 @@ export const menuFetchRetry = { delaysMs: [500, 1500] };
 const isPaidPostBack = (order: MenuOrderRequest | MarketplaceOrderRequest) =>
   "paymentIntentId" in order && !!order.paymentIntentId;
 
-export default function App() {
+type AppProps = {
+  // set when the page has a pizza menu to show (#489): its id, from
+  // menus/show.html.erb. Only then is /pizza.json fetched.
+  pizzaMenuId?: number;
+};
+
+export default function App({ pizzaMenuId }: AppProps = {}) {
   const [data, setData] = useState<MenuResponse | null>(null); // expect: menu, user, order
+  // undefined while loading; null when there's no pizza menu to show
+  const [pizza, setPizza] = useState<PreorderResponse | null | undefined>(
+    pizzaMenuId ? undefined : null
+  );
   const [error, setError] = useState<string | undefined>();
   const [isEditingOrder, setIsEditingOrder] = useState(false);
   const {
@@ -73,6 +85,23 @@ export default function App() {
   // Load once on mount; later reloads go through fetchMenu (onRefresh) directly.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(fetchMenu, []);
+
+  // The Pizza tab (#489). A failure leaves the tab out rather than the menu.
+  const fetchPizza = () => {
+    if (!pizzaMenuId) return;
+    axios
+      .get<PreorderResponse>("/pizza.json", {
+        params: { menu_id: pizzaMenuId, uid },
+      })
+      .then(({ data: newData }) => setPizza(newData.menu ? newData : null))
+      .catch((err) => {
+        console.error("cant load pizza menu", err);
+        reportException(err, httpErrorContext("pizza_fetch", err));
+        setPizza(null);
+      });
+  };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(fetchPizza, []);
 
   const handleCreateOrder = (
     order: MenuOrderRequest | MarketplaceOrderRequest
@@ -146,6 +175,9 @@ export default function App() {
   const holidayMenu = data?.holidayMenu || null;
   const holidayOrder = data?.holidayOrder || null;
   const { enablePayWhatYouCan } = menu || {};
+  // waits for the pizza menu too, so its tab doesn't appear late
+  const loading = !data || pizza === undefined;
+  const showTabs = !error && !loading && (!!holidayMenu || !!pizza);
 
   return (
     <SettingsContext.Provider
@@ -161,7 +193,7 @@ export default function App() {
           ignoreDeadline,
         }}
       >
-        {holidayMenu ? (
+        {showTabs ? (
           <MenuTabs
             handleCreateRegularOrder={handleCreateOrder}
             handleCreateHolidayOrder={handleCreateHolidayOrder}
@@ -173,13 +205,23 @@ export default function App() {
             setIsEditingOrder={setIsEditingOrder}
             user={user}
             initialTab={tab}
+            pizza={
+              pizza
+                ? {
+                    data: pizza,
+                    panel: (
+                      <PizzaTab data={pizza} uid={uid} onData={setPizza} />
+                    ),
+                  }
+                : null
+            }
           />
         ) : (
           <Layout
             error={error}
             handleCreateOrder={handleCreateOrder}
             isEditingOrder={isEditingOrder}
-            menu={menu}
+            menu={loading ? null : menu}
             order={order}
             setIsEditingOrder={setIsEditingOrder}
             user={user}

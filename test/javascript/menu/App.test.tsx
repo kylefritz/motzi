@@ -121,3 +121,56 @@ test("?tab=email opens Email Settings while a holiday menu is open", async () =>
 
   await waitFor(() => expect(screen.getByText("Email Settings")).toBeTruthy());
 });
+
+// #489: with a pizza menu on the page, /pizza.json gives the Pizza tab
+const pizzaResponse = {
+  menu: {
+    id: 9,
+    name: "Pizza Mazone",
+    menuNote: null,
+    opensAt: null,
+    maxPerOrder: 2,
+    isCurrent: true,
+    notOpenYet: false,
+    orderingClosed: false,
+    orderingStatus: "open",
+    adminCanOrder: false,
+  },
+  pickupDays: [],
+  modifiers: [],
+  items: [],
+  myOrders: [],
+  member: null,
+  placedOrder: null,
+};
+
+test("a pizza menu adds the Pizza tab, opened by #pizza", async () => {
+  getMock.mockImplementation(((url: string) =>
+    Promise.resolve({
+      data: url === "/pizza.json" ? pizzaResponse : menuResponse,
+    })) as any);
+  window.history.pushState({}, "", "/menu?uid=abc#pizza");
+  const App = await importApp();
+
+  render(<App pizzaMenuId={9} />);
+
+  const tab = await screen.findByRole("tab", { name: /Pizza Mazone/ });
+  expect(tab.getAttribute("aria-selected")).toBe("true");
+  expect(getMock).toHaveBeenCalledWith("/pizza.json", {
+    params: { menu_id: 9, uid: "abc" },
+  });
+});
+
+test("a pizza menu that fails to load leaves the tab out", async () => {
+  getMock.mockImplementation(((url: string) =>
+    url === "/pizza.json"
+      ? Promise.reject(new Error("pizza down"))
+      : Promise.resolve({ data: menuResponse })) as any);
+  const App = await importApp();
+
+  render(<App pizzaMenuId={9} />);
+
+  await waitFor(() => expect(reportExceptionMock).toHaveBeenCalledTimes(1));
+  expect(reportExceptionMock.mock.calls[0][1]!.kind).toBe("pizza_fetch");
+  expect(screen.queryByRole("tab", { name: /Pizza/ })).toBeNull();
+});

@@ -1,0 +1,195 @@
+// The Pizza tab's rules (#489), kept apart from the React so they're easy to
+// test: how many pies a time fits, what each topping chip says, and what a
+// pie costs in dollars or credits. The server checks all of it again under
+// its locks (OrdersController); this is only so nobody picks what's gone.
+import { parse, shortTime } from "../../../lib/dates";
+import type {
+  PreorderItem,
+  PreorderModifier,
+  PreorderPickupDay,
+  PreorderResponse,
+  PreorderSlot,
+} from "../../../types/api";
+
+// One pie in the cart: toppings are per pie, so each is its own cart line.
+export type Pie = { key: number; itemId: number; modifierIds: number[] };
+
+export type PayWith = "credits" | "card";
+
+const WORDS = [
+  "zero",
+  "one",
+  "two",
+  "three",
+  "four",
+  "five",
+  "six",
+  "seven",
+  "eight",
+  "nine",
+  "ten",
+  "eleven",
+  "twelve",
+  "thirteen",
+  "fourteen",
+  "fifteen",
+];
+// "two", "ten"; past fifteen, digits
+export const numberWord = (n: number) => WORDS[n] ?? String(n);
+
+// "Thu"
+export const shortDay = (iso: string) => parse(iso).toFormat("ccc");
+// "Thursday"
+export const longDay = (iso: string) => parse(iso).toFormat("cccc");
+
+// ["Thu", "Sat"] → "Thu & Sat"; ["Wed", "Thu", "Sat"] → "Wed, Thu & Sat"
+export function joinAnd(words: string[]) {
+  if (words.length < 2) return words.join("");
+  return `${words.slice(0, -1).join(", ")} & ${words[words.length - 1]}`;
+}
+
+// "6:30p"
+export const slotTime = (slot: PreorderSlot | string) =>
+  shortTime(parse(typeof slot === "string" ? slot : slot.at));
+
+// "Dec 17 · 6–8:30p"
+export function dayWindow(day: PreorderPickupDay) {
+  const date = parse(day.pickupAt).toFormat("LLL d");
+  if (!day.pickupEndAt) return `${date} · ${slotTime(day.pickupAt)}`;
+  const start = shortTime(parse(day.pickupAt)).replace(/[ap]$/, "");
+  return `${date} · ${start}–${slotTime(day.pickupEndAt)}`;
+}
+
+// The days pizza is here, for the Bread tab's card: "Thu & Sat"
+export const pizzaDays = (data: PreorderResponse) =>
+  joinAnd(data.pickupDays.map((d) => shortDay(d.pickupAt)));
+
+// How many pies one order may hold at a time: the slot's room, capped by the
+// menu's most per order.
+export function slotRoom(slot: PreorderSlot, maxPerOrder: number | null) {
+  return Math.max(0, Math.min(slot.remaining, maxPerOrder ?? Infinity));
+}
+
+// Why the + stops: the time is the tighter limit, or the per-order cap is.
+export function capReason(
+  room: number,
+  slot: PreorderSlot,
+  maxPerOrder: number | null
+) {
+  if (maxPerOrder !== null && maxPerOrder <= slot.remaining) {
+    return `${maxPerOrder} ${maxPerOrder === 1 ? "pie" : "pies"} per order`;
+  }
+  return room === 1
+    ? "Your time fits one pie"
+    : `Your time fits ${numberWord(room)} pies`;
+}
+
+const toppingsFor = (pie: Pie, modifiers: PreorderModifier[]) =>
+  modifiers.filter((m) => pie.modifierIds.includes(m.id));
+
+// A pie's dollars: the pizza plus its toppings
+export function pieDollars(
+  pie: Pie,
+  items: PreorderItem[],
+  modifiers: PreorderModifier[]
+) {
+  const item = items.find((i) => i.id === pie.itemId);
+  const toppings = toppingsFor(pie, modifiers).reduce((s, m) => s + m.price, 0);
+  return (item?.price ?? 0) + toppings;
+}
+
+// A pie's credits (OrderPricing.preorder_credits): the pizza's credits plus
+// its toppings' dollars at the pizza's credit value (price ÷ credits), rounded
+// up. null when the pizza has no credit price.
+export function pieCredits(
+  pie: Pie,
+  items: PreorderItem[],
+  modifiers: PreorderModifier[]
+): number | null {
+  const item = items.find((i) => i.id === pie.itemId);
+  if (!item || item.credits <= 0 || item.price <= 0) return null;
+  const toppingDollars = toppingsFor(pie, modifiers).reduce(
+    (s, m) => s + m.price,
+    0
+  );
+  // in cents, so $4 × 4 ÷ $30 doesn't pick up float error before ceil
+  const extra = Math.ceil(
+    (Math.round(toppingDollars * 100) * item.credits) /
+      Math.round(item.price * 100)
+  );
+  return item.credits + extra;
+}
+
+export function orderTotals(
+  pies: Pie[],
+  items: PreorderItem[],
+  modifiers: PreorderModifier[]
+) {
+  const dollars = pies.reduce((s, p) => s + pieDollars(p, items, modifiers), 0);
+  const perPie = pies.map((p) => pieCredits(p, items, modifiers));
+  const credits = perPie.every((c) => c !== null)
+    ? perPie.reduce<number>((s, c) => s + (c ?? 0), 0)
+    : null;
+  return { dollars, credits };
+}
+
+// "$30", "$7.50"
+export const dollars = (n: number) =>
+  Number.isInteger(n) ? `$${n}` : `$${n.toFixed(2)}`;
+
+// Toppings left on a pickup day before this cart: null is no limit
+export function toppingRemaining(m: PreorderModifier, pickupDayId: number) {
+  const day = m.pickupDays.find((d) => d.id === pickupDayId);
+  return day ? day.remaining : m.remaining;
+}
+
+export type Chip = {
+  on: boolean;
+  disabled: boolean;
+  crossedOut: boolean;
+  sub: string;
+  warn: boolean;
+};
+
+// What a topping chip under one pie says. Out tonight: 86'd or none left
+// on the day. All taken: the rest are on this cart's other pies.
+export function chipState(
+  m: PreorderModifier,
+  pie: Pie,
+  pies: Pie[],
+  pickupDayId: number
+): Chip {
+  const on = pie.modifierIds.includes(m.id);
+  const remaining = toppingRemaining(m, pickupDayId);
+  const used = pies.filter((p) => p.modifierIds.includes(m.id)).length;
+  const price = m.price > 0 ? `+${dollars(m.price)}` : "";
+  if (!m.available || remaining === 0) {
+    return {
+      on,
+      disabled: !on,
+      crossedOut: true,
+      sub: "Out tonight",
+      warn: false,
+    };
+  }
+  if (remaining !== null && !on && used >= remaining) {
+    return {
+      on,
+      disabled: true,
+      crossedOut: true,
+      sub: "All taken",
+      warn: false,
+    };
+  }
+  const left = remaining === null ? null : remaining - used;
+  if (left !== null && left <= 2 && !on) {
+    return {
+      on,
+      disabled: false,
+      crossedOut: false,
+      sub: [price, `${left} left!`].filter(Boolean).join(" · "),
+      warn: true,
+    };
+  }
+  return { on, disabled: false, crossedOut: false, sub: price, warn: false };
+}

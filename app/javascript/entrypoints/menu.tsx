@@ -10,9 +10,11 @@ document.addEventListener("DOMContentLoaded", () => {
   const container = document.getElementById("react-menu");
   if (!container) return;
 
+  // the week's pizza menu, when it has a Pizza tab (#489)
+  const pizzaMenuId = Number(container.dataset.pizzaMenuId) || undefined;
   createRoot(container).render(
     <ErrorBoundary>
-      <App />
+      <App pizzaMenuId={pizzaMenuId} />
     </ErrorBoundary>
   );
 });

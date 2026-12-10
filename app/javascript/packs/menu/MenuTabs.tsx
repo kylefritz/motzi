@@ -1,16 +1,20 @@
-import React, { useState, useRef, useEffect } from "react";
+import React, { useState, useEffect } from "react";
 import styled from "styled-components";
 
 import Layout from "./Layout";
 import HolidayMenuTab from "./HolidayMenuTab";
 import EmailSettings from "./EmailSettings";
+import { BreadTabCard } from "./PizzaTab";
 import type {
   Menu as MenuType,
   MenuOrder,
   MenuUser,
   MenuOrderRequest,
   MarketplaceOrderRequest,
+  PreorderResponse,
 } from "../../types/api";
+
+export type TabId = "regular" | "holiday" | "pizza";
 
 type MenuTabsProps = {
   handleCreateHolidayOrder: (
@@ -19,7 +23,7 @@ type MenuTabsProps = {
   handleCreateRegularOrder: (
     order: MenuOrderRequest | MarketplaceOrderRequest
   ) => Promise<unknown>;
-  holidayMenu: MenuType;
+  holidayMenu: MenuType | null;
   holidayOrder: MenuOrder | null;
   isEditingOrder: boolean;
   regularMenu: MenuType | null;
@@ -27,6 +31,8 @@ type MenuTabsProps = {
   setIsEditingOrder: React.Dispatch<React.SetStateAction<boolean>>;
   user: MenuUser | null;
   initialTab?: string;
+  // the week's pizza menu (#489) and its tab's content (PizzaTab)
+  pizza?: { data: PreorderResponse; panel: React.ReactNode } | null;
 };
 
 // "Thanksgiving Pre-Order 2026" → "thanksgiving-pre-order-2026"
@@ -36,21 +42,39 @@ export const menuSlug = (name: string) =>
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "");
 
+const decodeHash = (hash: string) => {
+  const raw = hash.replace(/^#/, "");
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    return raw; // malformed escape: match on the raw text
+  }
+};
+
 // Does a URL hash point at the holiday menu? "#holiday" always does; otherwise
 // every word of the hash must be a word of the menu's name, so "#thanksgiving"
 // opens "Thanksgiving Pre-Order 2026" and keeps working next year.
 export function hashOpensHoliday(hash: string, holidayName: string) {
-  let raw = hash.replace(/^#/, "");
-  try {
-    raw = decodeURIComponent(raw);
-  } catch {
-    // malformed escape: match on the raw text
-  }
-  const want = menuSlug(raw);
+  const want = menuSlug(decodeHash(hash));
   if (!want) return false;
   if (want === "holiday") return true;
   const words = menuSlug(holidayName).split("-");
   return want.split("-").every((word) => words.includes(word));
+}
+
+// /menu#pizza (where /pizza redirects) opens the Pizza tab
+export const hashOpensPizza = (hash: string) =>
+  menuSlug(decodeHash(hash)) === "pizza";
+
+// The tab a hash points at, if that tab is showing
+function tabForHash(
+  hash: string,
+  tabs: TabId[],
+  holidayName: string | undefined
+): TabId | null {
+  if (tabs.includes("pizza") && hashOpensPizza(hash)) return "pizza";
+  if (holidayName && hashOpensHoliday(hash, holidayName)) return "holiday";
+  return null;
 }
 
 export default function MenuTabs({
@@ -64,26 +88,37 @@ export default function MenuTabs({
   setIsEditingOrder,
   user,
   initialTab,
+  pizza,
 }: MenuTabsProps) {
-  // ?tab=email (the unsubscribe and email-preferences links) wins over both
-  // menus, the same as it does in Layout when there is no holiday menu.
+  // ?tab=email (the unsubscribe and email-preferences links) wins over the
+  // menus, the same as it does in Layout when there is only one menu.
   const [showEmailSettings, setShowEmailSettings] = useState(
     initialTab === "email"
   );
-  const hasRegularMenu = !!regularMenu;
-  const holidayName = holidayMenu.name;
-  // /menu#thanksgiving (or #holiday) lands on the holiday tab.
-  const [showHoliday, setShowHoliday] = useState(
-    () => !hasRegularMenu || hashOpensHoliday(location.hash, holidayName)
+  const holidayName = holidayMenu?.name;
+  const tabs: TabId[] = [
+    ...(regularMenu ? (["regular"] as const) : []),
+    ...(holidayMenu ? (["holiday"] as const) : []),
+    ...(pizza ? (["pizza"] as const) : []),
+  ];
+  const tabsKey = tabs.join(",");
+  // /menu#thanksgiving (or #holiday) lands on the holiday tab, #pizza on pizza
+  const [chosen, setChosen] = useState<TabId>(
+    () => tabForHash(location.hash, tabs, holidayName) ?? tabs[0]
   );
-  const regularTabRef = useRef<HTMLButtonElement>(null);
-  const holidayTabRef = useRef<HTMLButtonElement>(null);
+  // a tab that went away (the pizza menu failed to load) falls back to the first
+  const active = tabs.includes(chosen) ? chosen : tabs[0];
 
   // Keep the address bar in step with the open tab, so copying the URL
   // shares the menu you're looking at. replaceState: no extra history entry.
-  const selectTab = (holiday: boolean) => {
-    setShowHoliday(holiday);
-    const hash = holiday ? `#${menuSlug(holidayName)}` : "";
+  const selectTab = (tab: TabId) => {
+    setChosen(tab);
+    const hash =
+      tab === "holiday" && holidayName
+        ? `#${menuSlug(holidayName)}`
+        : tab === "pizza"
+          ? "#pizza"
+          : "";
     window.history.replaceState(
       null,
       "",
@@ -93,25 +128,35 @@ export default function MenuTabs({
 
   // A hash typed or followed while the page is open (e.g. the nav link).
   useEffect(() => {
+    const showing = tabsKey.split(",") as TabId[];
     const onHashChange = () => {
-      if (hashOpensHoliday(location.hash, holidayName)) {
-        setShowHoliday(true);
-      } else if (!location.hash && hasRegularMenu) {
-        setShowHoliday(false);
+      const tab = tabForHash(location.hash, showing, holidayName);
+      if (tab) {
+        setChosen(tab);
+      } else if (!location.hash && showing.includes("regular")) {
+        setChosen("regular");
       }
     };
     window.addEventListener("hashchange", onHashChange);
     return () => window.removeEventListener("hashchange", onHashChange);
-  }, [holidayName, hasRegularMenu]);
+  }, [holidayName, tabsKey]);
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (!hasRegularMenu) return; // one tab: nothing to switch to
-    if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
-      e.preventDefault();
-      const next = !showHoliday;
-      selectTab(next);
-      (next ? holidayTabRef : regularTabRef).current?.focus();
+    if (tabs.length < 2) return; // one tab: nothing to switch to
+    const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+    let next: TabId | undefined;
+    if (step) {
+      const index = tabs.indexOf(active);
+      next = tabs[(index + step + tabs.length) % tabs.length];
+    } else if (e.key === "Home") {
+      next = tabs[0];
+    } else if (e.key === "End") {
+      next = tabs[tabs.length - 1];
     }
+    if (!next) return;
+    e.preventDefault();
+    selectTab(next);
+    document.getElementById(`tab-${next}`)?.focus();
   };
 
   if (showEmailSettings && user) {
@@ -119,6 +164,16 @@ export default function MenuTabs({
       <EmailSettings user={user} onBack={() => setShowEmailSettings(false)} />
     );
   }
+
+  const tabProps = (tab: TabId) => ({
+    role: "tab",
+    id: `tab-${tab}`,
+    "aria-selected": active === tab,
+    "aria-controls": `panel-${tab}`,
+    tabIndex: active === tab ? 0 : -1,
+    active: active === tab,
+    onClick: () => selectTab(tab),
+  });
 
   return (
     <>
@@ -128,35 +183,25 @@ export default function MenuTabs({
         onKeyDown={handleKeyDown}
       >
         {regularMenu && (
-          <TabButton
-            ref={regularTabRef}
-            role="tab"
-            id="tab-regular"
-            aria-selected={!showHoliday}
-            aria-controls="panel-regular"
-            tabIndex={!showHoliday ? 0 : -1}
-            active={!showHoliday}
-            onClick={() => selectTab(false)}
-          >
-            {regularMenu.name}
+          <TabButton {...tabProps("regular")}>{regularMenu.name}</TabButton>
+        )}
+        {holidayMenu && (
+          <TabButton {...tabProps("holiday")}>
+            <Badge aria-hidden="true">Holiday</Badge>
+            <span>{holidayMenu.name}</span>
           </TabButton>
         )}
-        <TabButton
-          ref={holidayTabRef}
-          role="tab"
-          id="tab-holiday"
-          aria-selected={showHoliday}
-          aria-controls="panel-holiday"
-          tabIndex={showHoliday ? 0 : -1}
-          active={showHoliday}
-          onClick={() => selectTab(true)}
-        >
-          <HolidayBadge aria-hidden="true">Holiday</HolidayBadge>
-          <span>{holidayMenu.name}</span>
-        </TabButton>
+        {pizza && (
+          <TabButton {...tabProps("pizza")}>
+            <Badge aria-hidden="true" $pizza>
+              Pizza
+            </Badge>
+            <span>{pizza.data.menu?.name}</span>
+          </TabButton>
+        )}
       </TabBar>
 
-      {!showHoliday && regularMenu && (
+      {active === "regular" && regularMenu && (
         <div role="tabpanel" id="panel-regular" aria-labelledby="tab-regular">
           <Layout
             handleCreateOrder={handleCreateRegularOrder}
@@ -166,10 +211,19 @@ export default function MenuTabs({
             setIsEditingOrder={setIsEditingOrder}
             user={user}
           />
+          {pizza && (
+            <BreadTabCard
+              data={pizza.data}
+              onOpen={() => {
+                selectTab("pizza");
+                window.scrollTo(0, 0);
+              }}
+            />
+          )}
         </div>
       )}
 
-      {showHoliday && (
+      {active === "holiday" && holidayMenu && (
         <div role="tabpanel" id="panel-holiday" aria-labelledby="tab-holiday">
           <HolidayMenuTab
             handleCreateOrder={handleCreateHolidayOrder}
@@ -177,6 +231,18 @@ export default function MenuTabs({
             order={holidayOrder}
             user={user}
           />
+        </div>
+      )}
+
+      {/* kept mounted, so switching tabs doesn't lose a pizza order in progress */}
+      {pizza && (
+        <div
+          role="tabpanel"
+          id="panel-pizza"
+          aria-labelledby="tab-pizza"
+          hidden={active !== "pizza"}
+        >
+          {pizza.panel}
         </div>
       )}
     </>
@@ -192,7 +258,8 @@ const TabBar = styled.div`
 const TabButton = styled.button<{ active: boolean }>`
   flex: 1;
   min-width: 0;
-  padding: 10px 16px;
+  min-height: 44px;
+  padding: 10px 12px;
   background: ${({ active }) => (active ? "#352c63" : "transparent")};
   color: ${({ active }) => (active ? "white" : "#352c63")};
   border: 1.5px solid #352c63;
@@ -227,14 +294,15 @@ const TabButton = styled.button<{ active: boolean }>`
   }
 `;
 
-const HolidayBadge = styled.span`
+// Holiday in red, Pizza in Crust (the design system's pre-order color)
+const Badge = styled.span<{ $pizza?: boolean }>`
   flex-shrink: 0;
   font-family: "Oswald", sans-serif;
   font-size: 0.7rem;
   font-weight: 500;
   text-transform: uppercase;
   letter-spacing: 0.1em;
-  background: #d5482c;
+  background: ${({ $pizza }) => ($pizza ? "#b8793a" : "#d5482c")};
   color: white;
   padding: 2px 6px;
   border-radius: 2px;
