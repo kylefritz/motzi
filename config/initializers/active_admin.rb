@@ -49,6 +49,7 @@ ActiveAdmin.setup do |config|
   # users to your main site. Defaults to no link.
   #
   # config.site_title_link = "/"
+  config.site_title_link = "/admin"
 
   # Set an optional image to be displayed for the header
   # instead of a string (overrides :site_title)
@@ -282,6 +283,12 @@ ActiveAdmin.setup do |config|
   # If you wanted to add a static menu item to the default menu provided:
   #
   config.namespace :admin do |admin|
+    # Top right on a desktop, the bottom of the "Menu" drawer on a phone.
+    admin.build_menu :utility_navigation do |menu|
+      menu.add label: "Pizza kitchen", id: "pizza_kitchen", url: "/admin/pizza", priority: 5
+      admin.add_current_user_to_menu menu
+      admin.add_logout_button_to_menu menu
+    end
     admin.build_menu :default do |menu|
       menu.add label: "Credits", id: "credits", priority: 6
       menu.add label: "Advanced", id: "advanced", priority: 100 do |dev|

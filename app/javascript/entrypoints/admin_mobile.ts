@@ -1,8 +1,10 @@
 // Responsive shell for /admin: plain DOM, no dependencies. Loaded on every
 // ActiveAdmin page by config/initializers/active_admin_mobile.rb. Everything
-// here only adds classes, labels and buttons; the look (and the 768px
-// breakpoint) is in app/assets/stylesheets/admin/_mobile.scss.
+// here only adds classes, labels and buttons (and wraps the header's tabs in
+// a <nav>); the look (and the 768px breakpoint) is in
+// app/assets/stylesheets/admin/_mobile.scss.
 import { filtersActive, isDeleteLink, stampTables } from "../lib/adminMobile";
+import { setupNavDrawer, setupNestedMenus } from "../lib/adminNavDrawer";
 
 function button(label: string, className: string): HTMLButtonElement {
   const el = document.createElement("button");
@@ -13,52 +15,13 @@ function button(label: string, className: string): HTMLButtonElement {
   return el;
 }
 
-// "Menu" button in the header: opens the tabs as a full-width list on a phone.
-function addNavToggle() {
+// The phone top bar: site title, section name and a "Menu" button that opens
+// the tabs as a drawer (lib/adminNavDrawer.ts).
+function addNavDrawer() {
   const header = document.getElementById("header");
-  if (!header || header.querySelector(".am-nav-toggle")) return;
-  const toggle = button("Menu", "am-nav-toggle");
-  toggle.setAttribute("aria-controls", "tabs");
-  toggle.addEventListener("click", () => {
-    const open = header.classList.toggle("am-nav-open");
-    toggle.setAttribute("aria-expanded", String(open));
-    toggle.textContent = open ? "Close" : "Menu";
-  });
-  const title = header.querySelector("#site_title");
-  if (title) title.after(toggle);
-  else header.prepend(toggle);
-}
-
-// Credits / Advanced open on hover, which a touch screen doesn't have: the
-// first tap opens the sub-menu, a tap elsewhere closes it.
-function addNestedMenus() {
-  const parents = document.querySelectorAll<HTMLElement>(
-    "#header ul.tabs > li.has_nested"
-  );
-  parents.forEach((li) => {
-    const link = li.querySelector<HTMLAnchorElement>(":scope > a");
-    if (!link || link.dataset.amNested) return;
-    link.dataset.amNested = "1";
-    link.setAttribute("aria-haspopup", "true");
-    link.addEventListener("click", (event) => {
-      if (link.getAttribute("href") !== "#" && li.classList.contains("open"))
-        return;
-      event.preventDefault();
-      parents.forEach(
-        (other) => other !== li && other.classList.remove("open")
-      );
-      li.classList.toggle("open");
-    });
-  });
-  if (parents.length === 0) return;
-  document.addEventListener("click", (event) => {
-    if (
-      event.target instanceof Element &&
-      event.target.closest("li.has_nested")
-    )
-      return;
-    parents.forEach((li) => li.classList.remove("open"));
-  });
+  if (!header) return;
+  setupNavDrawer(header);
+  setupNestedMenus(header);
 }
 
 // Sidebar sections (Filters) collapse behind a button on a phone.
@@ -96,8 +59,7 @@ function markDeleteActions() {
 }
 
 function init() {
-  addNavToggle();
-  addNestedMenus();
+  addNavDrawer();
   addSidebarToggles();
   markDeleteActions();
   stampTables(document);

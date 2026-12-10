@@ -1,8 +1,8 @@
 // ─── The phone shell (768px and under) ───
 // ActiveAdmin's layout is tables and floats sized for a desktop. This turns
-// it into one column: a sticky header with a "Menu" button, filters behind a
-// toggle above the content, index tables as cards, 16px text and 44px
-// controls. The buttons, data-labels and am-* classes come from
+// it into one column: a slim sticky bar whose "Menu" button opens the tabs as
+// a drawer, filters behind a toggle above the content, index tables as cards,
+// 16px text and 44px controls. The buttons, data-labels and am-* classes come from
 // app/javascript/entrypoints/admin_mobile.ts; rules that hide something are
 // keyed on body.am-js so a page without the script stays usable.
 //
@@ -67,18 +67,38 @@
     bottom: 0;
   }
 
-  // ─── Header: site title + Menu button; tabs open as a list ───
+  // ─── Header: one slim bar (site title, section, Menu); tabs in a drawer ───
   #header {
     position: sticky;
     top: 0;
+    z-index: 1000;
+    gap: 0;
     padding: 0 12px;
-    max-height: 100vh;
-    max-height: 100dvh;
-    overflow-y: auto;
 
     h1 {
-      flex: 1 1 auto;
+      flex: 0 0 auto;
       margin: 0;
+
+      a {
+        display: block;
+      }
+    }
+
+    // the section the page belongs to ("Users"), beside the site title
+    .am-section {
+      display: block;
+      flex: 1 1 0;
+      min-width: 0;
+      margin-left: 12px;
+      padding-left: 12px;
+      border-left: 1px solid rgba(#fff, 0.32);
+      overflow: hidden;
+      font-size: 15px;
+      font-weight: 500;
+      line-height: 20px;
+      color: rgba(#fff, 0.86);
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
 
     .am-nav-toggle {
@@ -86,6 +106,7 @@
       flex: 0 0 auto;
       min-width: 76px;
       min-height: $tap;
+      margin: 4px 0 4px auto;
       padding: 0 14px;
       border: 1px solid rgba(#fff, 0.6);
       border-radius: $radius;
@@ -102,6 +123,50 @@
       }
     }
 
+    &.am-nav-open .am-nav-toggle {
+      border-color: #fff;
+      background: #fff;
+      color: $purple;
+    }
+
+    // The drawer hangs under the bar, full width, and scrolls by itself.
+    .am-drawer {
+      display: block;
+      position: absolute;
+      top: 100%;
+      left: 0;
+      right: 0;
+      z-index: 1;
+      box-sizing: border-box;
+      max-height: calc(100vh - 53px);
+      max-height: calc(100dvh - 53px);
+      padding-bottom: env(safe-area-inset-bottom);
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      -webkit-overflow-scrolling: touch;
+      border-top: 1px solid rgba(#fff, 0.16);
+      background: $purple;
+      box-shadow: 0 10px 24px rgba($ink, 0.28);
+    }
+
+    // What shows of the page under a short drawer: a tap there closes it.
+    .am-backdrop {
+      display: block;
+      position: absolute;
+      top: 100%;
+      left: 0;
+      right: 0;
+      height: 100vh;
+      background: rgba($ink, 0.5);
+    }
+
+    &:not(.am-nav-open) {
+      .am-drawer,
+      .am-backdrop {
+        display: none;
+      }
+    }
+
     ul.tabs,
     #tabs,
     #utility_nav {
@@ -110,48 +175,56 @@
       width: 100%;
     }
 
+    // Every link is a full-width row, 44px or taller.
     ul.tabs > li {
       display: block;
-      border-top: 1px solid rgba(#fff, 0.16);
+
+      + li {
+        border-top: 1px solid rgba(#fff, 0.1);
+      }
 
       > a,
       > ul li a,
       > ul li a:link,
       > ul li a:visited {
-        display: block;
-        min-height: 48px;
-        padding: 14px 4px;
+        display: flex;
+        align-items: center;
+        box-sizing: border-box;
+        min-height: $tap;
+        padding: 10px 12px;
         background: none;
         font-size: 16px;
-        line-height: 20px;
+        font-weight: 500;
+        line-height: 24px;
         color: rgba(#fff, 0.92);
         white-space: normal;
+        outline-offset: -3px;
       }
 
       &:hover > a,
       &.open > a,
       &.current > a {
         box-shadow: none;
+        color: rgba(#fff, 0.92);
       }
 
-      &.current > a,
+      // The page you're on: a Wheat bar, a lighter row and bold Wheat text
+      &.current:not(.has_nested) > a,
       > ul li.current a {
+        background: rgba(#fff, 0.1);
+        box-shadow: inset 4px 0 0 $wheat;
+        font-weight: 700;
         color: $wheat;
-        font-weight: 600;
       }
 
-      // Credits / Advanced: a label with its pages listed under it
+      // Credits / Advanced: a row that shows or hides its pages
       &.has_nested > a,
+      &.has_nested.current > a,
       &.has_nested:hover > a {
-        min-height: 0;
-        padding: 12px 4px 0;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 10px 12px;
         background: none;
-        font-size: 12px;
-        font-weight: 600;
-        letter-spacing: 0.08em;
-        text-transform: uppercase;
-        color: rgba(#fff, 0.62);
-        pointer-events: none;
       }
 
       > ul {
@@ -160,47 +233,98 @@
         float: none;
         width: auto;
         min-width: 0;
-        padding: 0 0 4px;
+        max-width: none;
+        margin: 0;
+        padding: 0 0 6px;
         border: 0;
         border-radius: 0;
         background: transparent;
         box-shadow: none;
 
-        li a:hover,
-        li.current a {
+        li a,
+        li a:link,
+        li a:visited {
+          padding-left: 28px;
+        }
+
+        li a:hover {
           background: none;
         }
       }
     }
 
+    // Account and the way out sit apart at the bottom of the drawer
     #utility_nav {
-      padding-bottom: 8px;
+      padding: 0;
+      border-top: 1px solid rgba(#fff, 0.16);
+      background: rgba(#000, 0.22);
       font-size: 16px;
       text-align: left;
-
-      li {
-        display: block;
-      }
 
       li > a,
       li > a:link,
       li > a:visited {
-        padding: 14px 4px;
+        padding: 10px 12px;
         color: rgba(#fff, 0.92);
+      }
+
+      #current_user > a::before {
+        content: "Signed in as";
+        margin-right: 6px;
+        font-weight: 400;
+        color: rgba(#fff, 0.7);
       }
     }
   }
 
-  // Closed until "Menu" is tapped. Closed from the first paint (no flash of
-  // the whole list); if the script never arrives, am-reveal opens it anyway.
-  #header:not(.am-nav-open) {
-    #tabs,
-    #utility_nav {
-      @include am-collapsed;
+  // With the script: "Show" / "Hide" on each group, folded groups hidden.
+  body.am-js #header ul.tabs > li.has_nested {
+    > a::after {
+      content: "Show";
+      flex: 0 0 auto;
+      font-size: 12px;
+      font-weight: 600;
+      line-height: 16px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: rgba(#fff, 0.7);
+    }
+
+    &.am-expanded > a::after {
+      content: "Hide";
+    }
+
+    &:not(.am-expanded) > ul {
+      display: none;
     }
   }
 
-  // ─── Title bar: title, then the actions on their own row ───
+  // The page behind an open drawer stays put.
+  html.am-nav-locked,
+  html.am-nav-locked body {
+    overflow: hidden;
+  }
+
+  // Until the script has built the drawer the tabs are closed (no flash of
+  // the whole list). If it never arrives, am-reveal opens them inside the
+  // header, which then scrolls by itself.
+  body:not(.am-js) #header {
+    max-height: 100vh;
+    max-height: 100dvh;
+    overflow-y: auto;
+
+    > #tabs,
+    > #utility_nav {
+      max-height: 0;
+      padding-top: 0;
+      padding-bottom: 0;
+      overflow: hidden;
+      visibility: hidden;
+      animation: am-reveal 0s linear 4s forwards;
+    }
+  }
+
+  // ─── Title bar: breadcrumb, title, then the actions on their own row ───
   #title_bar {
     display: block;
     padding: 14px 12px 2px;
@@ -211,6 +335,7 @@
     }
 
     .breadcrumb {
+      display: block;
       margin-bottom: 0;
       line-height: 1.4;
 
@@ -218,6 +343,16 @@
         display: inline-block;
         min-width: 32px;
         padding: 8px 0;
+      }
+
+      // no slash left dangling after the last crumb
+      .breadcrumb_sep:last-child {
+        display: none;
+      }
+
+      // "Admin" alone says nothing the bar above doesn't
+      &:not(:has(a ~ a)) {
+        display: none;
       }
     }
 
@@ -234,6 +369,16 @@
         min-height: $tap;
         padding: 12px 16px;
         font-size: 15px;
+      }
+
+      // three or more: the buttons share each row edge to edge
+      &:has(> .action_item:nth-child(3)) > span.action_item {
+        flex: 1 1 auto;
+
+        > a {
+          display: block;
+          text-align: center;
+        }
       }
     }
 

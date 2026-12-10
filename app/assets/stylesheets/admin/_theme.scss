@@ -302,6 +302,8 @@ body {
       display: flex;
       align-items: center;
       gap: 2px;
+      // stays on the right when a narrow window wraps it under the tabs
+      margin-left: auto;
       padding: 0;
       font-size: 13px;
 
@@ -327,10 +329,18 @@ body {
     }
   }
 
-  // The phone "Menu" button and sidebar toggles only exist under 768px
+  // The phone "Menu" button, section name and sidebar toggles only exist
+  // under 768px. admin_mobile.ts wraps the tabs in nav.am-drawer; here that
+  // wrapper has no box of its own, so the header row is the same with it.
   .am-nav-toggle,
+  .am-section,
+  .am-backdrop,
   .am-sidebar-toggle {
     display: none;
+  }
+
+  .am-drawer {
+    display: contents;
   }
 
   // ─── Title bar ───
