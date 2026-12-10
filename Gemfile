@@ -19,7 +19,6 @@ gem "concurrent-ruby", "~> 1.3", ">= 1.3.7" # was pinned to 1.3.4 for the pre-Ra
 gem "devise" # for authentication
 gem "gon" # rails variables in javascript
 gem "hashid-rails" # lookup models by hashid
-gem "heroku-api-postgres" # Heroku Postgres API for automated backups
 gem "image_processing", "~> 2.1" # Active Storage variants (item thumbnails in admin)
 gem "jbuilder", "~> 2.7" # Build JSON APIs with ease. Read more: https://github.com/rails/jbuilder
 gem "json", "~> 2.21", ">= 2.21.2" # json 3.0 (Sep 2026) dropped the positional options hash and breaks ActiveSupport::JSON.decode on Rails 8.1.3; 2.21.2 has the CVE fix

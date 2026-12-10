@@ -1,13 +1,8 @@
 class BackupAlertMailer < OpsMailer
-  def api_key_expired
-    mail(to: User.kyle.email_list, subject: "Motzi: Heroku API key has expired") do |format|
-      format.text
-    end
-  end
-
-  def api_key_expiring(days_remaining)
-    @days_remaining = days_remaining
-    mail(to: User.kyle.email_list, subject: "Motzi: Heroku API key expires in #{days_remaining} days") do |format|
+  def backup_failed(error_class, error_message)
+    @error_class = error_class
+    @error_message = error_message
+    mail(to: User.kyle.email_list, subject: "Motzi: database backup failed") do |format|
       format.text
     end
   end

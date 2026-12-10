@@ -204,6 +204,10 @@ bin/prod-logs --since 2d -q "status=5"    # filter (case-insensitive)
 - Development and test use a local folder (`tmp/email_archive_store`), never S3.
 - The anomaly eval only replays weeks whose email log is still in Postgres (the week and the 4 before it newer than the cutoff); `rake ai:eval` prints the weeks it skips.
 
+## Database backups
+
+`CaptureDbBackupJob` runs nightly at 3:07am ET: `DbBackup` runs `pg_dump -Fc` of `DATABASE_URL` and uploads it to the private `s3://motzi/backups/postgres/<YYYY-MM-DD>.dump` (checked by size), then keeps the 14 newest dumps plus the earliest of each of the 12 newest months. The same code runs on Heroku (its stack ships pg_dump 18) and Railway (the Dockerfile installs `postgresql-client-18`). A failure goes to error tracking and emails Kyle (`BackupAlertMailer`). To restore: `aws s3 cp s3://motzi/backups/postgres/<date>.dump .`, then `pg_restore --clean --if-exists --no-owner --no-acl -d <database url> <date>.dump` (use `-l` first to list its contents; restore into a scratch database before touching production).
+
 ## Heroku Memory / R14
 
 R14 is a **soft** memory warning — the dyno exceeded its 512MB quota and went to swap. On Heroku's essential tier this is expected behavior; the process keeps running. Do not treat R14 as an error or escalate it. Only R15 (hard kill, dyno terminated) is a real problem. The worker dyno routinely runs above quota in swap — this is acceptable for our workload. `CaptureDynoMetricsJob` counts both (`dyno_metrics.r14_count`, `r15_count`) and reports each R15 to error tracking as `CaptureDynoMetricsJob::DynoKilled`.

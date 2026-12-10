@@ -1,0 +1,6 @@
+Last night's database backup failed, so no new dump reached S3.
+
+<%= @error_class %>: <%= @error_message %>
+
+The full error is in /admin/error_events. Backups live in s3://motzi/backups/postgres/
+(CaptureDbBackupJob → DbBackup). Older dumps are kept until a new one uploads.

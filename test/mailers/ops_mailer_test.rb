@@ -22,7 +22,7 @@ class OpsMailerTest < ActionMailer::TestCase
   test "OPS_MAIL_FROM overrides the ops from-address" do
     with_env("OPS_MAIL_FROM", "Bakery Robot <robot@motzibread.com>") do
       assert_equal "Bakery Robot <robot@motzibread.com>", OpsMailer.from_address
-      email = BackupAlertMailer.api_key_expired
+      email = BackupAlertMailer.backup_failed("RuntimeError", "boom")
       assert_equal [ "robot@motzibread.com" ], email.from
     end
   end
@@ -37,8 +37,7 @@ class OpsMailerTest < ActionMailer::TestCase
   end
 
   test "backup alerts come from the ops address" do
-    assert_equal [ OPS_FROM ], BackupAlertMailer.api_key_expired.from
-    assert_equal [ OPS_FROM ], BackupAlertMailer.api_key_expiring(5).from
+    assert_equal [ OPS_FROM ], BackupAlertMailer.backup_failed("RuntimeError", "boom").from
   end
 
   test "feedback notifications come from the ops address" do

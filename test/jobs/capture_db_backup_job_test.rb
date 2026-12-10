@@ -1,126 +1,73 @@
 require "test_helper"
-require "webmock/minitest"
+require "minitest/mock"
 
 class CaptureDbBackupJobTest < ActiveJob::TestCase
   include ActionMailer::TestHelper
 
-  FAKE_API_KEY = "test-heroku-api-key"
-  FAKE_ADDON_ID = "pg-abc-123"
+  class FakeBackup
+    def initialize(error: nil) = @error = error
+    attr_reader :ran
 
-  setup do
-    @original_heroku_key = ENV["HEROKU_API_KEY"]
-    @original_addon_id = ENV["HEROKU_POSTGRESQL_ADDON_ID"]
-    ENV["HEROKU_API_KEY"] = FAKE_API_KEY
-    ENV["HEROKU_POSTGRESQL_ADDON_ID"] = FAKE_ADDON_ID
-  end
+    def run!
+      @ran = true
+      raise @error if @error
 
-  teardown do
-    ENV["HEROKU_API_KEY"] = @original_heroku_key
-    ENV["HEROKU_POSTGRESQL_ADDON_ID"] = @original_addon_id
-  end
-
-  test "raises when HEROKU_API_KEY is not set" do
-    ENV["HEROKU_API_KEY"] = nil
-
-    error = assert_raises(RuntimeError) { CaptureDbBackupJob.perform_now }
-    assert_match(/HEROKU_API_KEY not set/, error.message)
-  end
-
-  test "succeeds when authorizations response body is empty" do
-    stub_authorizations_request(status: 200, body: "")
-    backup = stub_backup_capture
-
-    CaptureDbBackupJob.perform_now
-    assert_requested backup
-  end
-
-  test "succeeds with valid authorizations (no expiring token)" do
-    authorizations = [
-      { "access_token" => { "token" => "some-other-key", "expires_in" => 86_400 } }
-    ]
-    stub_authorizations_request(status: 200, body: authorizations.to_json)
-    backup = stub_backup_capture
-
-    CaptureDbBackupJob.perform_now
-    assert_requested backup
-  end
-
-  test "sends alert email when API key is expiring within 14 days" do
-    authorizations = [
-      { "access_token" => { "token" => FAKE_API_KEY, "expires_in" => 10 * 86_400 } }
-    ]
-    stub_authorizations_request(status: 200, body: authorizations.to_json)
-    backup = stub_backup_capture
-
-    assert_emails 1 do
-      CaptureDbBackupJob.perform_now
-    end
-    assert_requested backup
-  end
-
-  test "does not send alert when API key expires in more than 14 days" do
-    authorizations = [
-      { "access_token" => { "token" => FAKE_API_KEY, "expires_in" => 30 * 86_400 } }
-    ]
-    stub_authorizations_request(status: 200, body: authorizations.to_json)
-    backup = stub_backup_capture
-
-    assert_no_emails do
-      CaptureDbBackupJob.perform_now
-    end
-    assert_requested backup
-  end
-
-  test "raises and sends alert when API key is invalid (401)" do
-    stub_authorizations_request(status: 401, body: "Unauthorized")
-
-    assert_emails 1 do
-      error = assert_raises(RuntimeError) { CaptureDbBackupJob.perform_now }
-      assert_match(/Heroku API key is invalid/, error.message)
+      DbBackup::Result.new(key: "backups/postgres/2026-12-10.dump", bytes: 42, pruned: [ "backups/postgres/2026-11-01.dump" ])
     end
   end
 
-  test "raises on unexpected HTTP status" do
-    stub_authorizations_request(status: 500, body: "Internal Server Error")
-
-    error = assert_raises(RuntimeError) { CaptureDbBackupJob.perform_now }
-    assert_match(/HTTP 500/, error.message)
+  def with_env(values)
+    previous = values.keys.index_with { |key| ENV[key] }
+    values.each { |key, value| ENV[key] = value }
+    yield
+  ensure
+    previous.each { |key, value| ENV[key] = value }
   end
 
-  test "resolves addon ID from API when env var not set" do
-    ENV["HEROKU_POSTGRESQL_ADDON_ID"] = nil
+  test "runs the pg_dump backup without sending mail" do
+    fake = FakeBackup.new
 
-    stub_authorizations_request(status: 200, body: "[]")
-    attachments = stub_addon_attachments_request(body: [
-      { "name" => "DATABASE", "addon" => { "id" => "pg-resolved-456" } },
-      { "name" => "HEROKU_POSTGRESQL_SILVER", "addon" => { "id" => "pg-other" } }
-    ].to_json)
-    backup = stub_backup_capture(addon_id: "pg-resolved-456")
-
-    CaptureDbBackupJob.perform_now
-    assert_requested attachments
-    assert_requested backup
+    DbBackup.stub(:new, fake) do
+      assert_no_emails { CaptureDbBackupJob.perform_now }
+    end
+    assert fake.ran
   end
 
-  private
+  # One path everywhere: Heroku's stack ships pg_dump 18 (same major as the
+  # server), so the job no longer needs HEROKU_API_KEY or the backups API.
+  test "uses pg_dump on Heroku too, with no Heroku API key" do
+    fake = FakeBackup.new
 
-  def stub_authorizations_request(status:, body:)
-    stub_request(:get, "https://api.heroku.com/oauth/authorizations")
-      .with(headers: { "Authorization" => "Bearer #{FAKE_API_KEY}" })
-      .to_return(status: status, body: body)
+    with_env("DYNO" => "worker.1", "HEROKU_API_KEY" => nil) do
+      DbBackup.stub(:new, fake) { CaptureDbBackupJob.perform_now }
+    end
+    assert fake.ran
   end
 
-  def stub_addon_attachments_request(body:)
-    stub_request(:get, "https://api.heroku.com/apps/motzibread/addon-attachments")
-      .with(headers: { "Authorization" => "Bearer #{FAKE_API_KEY}" })
-      .to_return(status: 200, body: body)
+  test "a failed backup is reported to error tracking, emails Kyle and re-raises" do
+    error = DbBackup::Error.new("pg_dump exited 1: connection refused")
+
+    DbBackup.stub(:new, FakeBackup.new(error: error)) do
+      assert_emails 1 do
+        assert_error_reported(DbBackup::Error) do
+          raised = assert_raises(DbBackup::Error) { CaptureDbBackupJob.perform_now }
+          assert_same error, raised
+        end
+      end
+    end
+
+    mail = ActionMailer::Base.deliveries.last
+    assert_equal "Motzi: database backup failed", mail.subject
+    assert_includes mail.body.to_s, "pg_dump exited 1: connection refused"
   end
 
-  def stub_backup_capture(addon_id: FAKE_ADDON_ID)
-    # The heroku-api-postgres gem hits one of two hosts for backups (postgres-api
-    # or postgres-starter-api). Returns the stub so tests can assert_requested it:
-    # without that, deleting the capture call left every test here green.
-    stub_request(:post, %r{postgres(-starter)?-api\.heroku\.com.*#{addon_id}.*backups})
-      .to_return(status: 200, body: { "uuid" => "b001" }.to_json)
+  test "a broken alert email doesn't hide the backup error" do
+    error = DbBackup::Error.new("boom")
+
+    DbBackup.stub(:new, FakeBackup.new(error: error)) do
+      BackupAlertMailer.stub(:backup_failed, ->(*) { raise Net::SMTPFatalError, "smtp down" }) do
+        assert_raises(DbBackup::Error) { CaptureDbBackupJob.perform_now }
+      end
+    end
   end
 end
