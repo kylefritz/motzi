@@ -342,6 +342,31 @@ export const Booked = styled.div`
   }
 `;
 
+// Edit / Cancel under a booked order (#489)
+export const BookedActions = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 0 4px;
+`;
+
+// A quiet action: words, no box, still a full tap target
+export const TextButton = styled.button`
+  ${oswald}
+  min-height: 44px;
+  padding: 0 4px;
+  border: none;
+  background: none;
+  color: ${PURPLE};
+  text-decoration: underline;
+  cursor: pointer;
+  &:disabled {
+    color: ${INK_SOFT};
+    cursor: not-allowed;
+  }
+`;
+
 export const Field = styled.label`
   display: flex;
   flex-direction: column;

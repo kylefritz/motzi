@@ -10,20 +10,15 @@ import type {
   Menu as MenuType,
   MenuOrder,
   MenuUser,
-  MenuOrderRequest,
-  MarketplaceOrderRequest,
   PreorderResponse,
+  SaveOrder,
 } from "../../types/api";
 
 export type TabId = "regular" | "holiday" | "pizza";
 
 type MenuTabsProps = {
-  handleCreateHolidayOrder: (
-    order: MenuOrderRequest | MarketplaceOrderRequest
-  ) => Promise<unknown>;
-  handleCreateRegularOrder: (
-    order: MenuOrderRequest | MarketplaceOrderRequest
-  ) => Promise<unknown>;
+  handleCreateHolidayOrder: SaveOrder;
+  handleCreateRegularOrder: SaveOrder;
   holidayMenu: MenuType | null;
   holidayOrder: MenuOrder | null;
   isEditingOrder: boolean;

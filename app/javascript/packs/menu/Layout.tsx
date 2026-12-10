@@ -8,16 +8,13 @@ import EmailSettings from "./EmailSettings";
 import type {
   Menu as MenuType,
   MenuOrder,
-  MenuOrderRequest,
   MenuUser,
-  MarketplaceOrderRequest,
+  SaveOrder,
 } from "../../types/api";
 
 export type LayoutProps = {
   error?: string;
-  handleCreateOrder: (
-    order: MenuOrderRequest | MarketplaceOrderRequest
-  ) => Promise<unknown>;
+  handleCreateOrder: SaveOrder;
   isEditingOrder: boolean;
   menu: MenuType | null;
   order: MenuOrder | null;
@@ -83,8 +80,17 @@ export default function Layout({
     );
   }
 
-  if (!user) {
-    return <Marketplace {...{ menu, onCreateOrder: handleCreateOrder }} />;
+  // a card order is changed in the card menu, and never charged again
+  const editingCardOrder =
+    order && isEditingOrder && order.stripeChargeAmount != null;
+  if (!user || editingCardOrder) {
+    return (
+      <Marketplace
+        {...{ menu, onCreateOrder: handleCreateOrder }}
+        editingOrder={editingCardOrder ? order : null}
+        onStopEditing={() => setIsEditingOrder(false)}
+      />
+    );
   }
 
   return (

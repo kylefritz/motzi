@@ -61,10 +61,7 @@ class OrdersController < ApplicationController
     @user, @order = Order.transaction do
       # Advisory lock prevents race condition where two simultaneous requests
       # both pass the duplicate check before either commits.
-      lock_key = Order.creation_lock_key(user_id: current_user&.id, menu_id: @menu.id)
-      ActiveRecord::Base.connection.execute(
-        ActiveRecord::Base.sanitize_sql_array([ "SELECT pg_advisory_xact_lock(?)", lock_key ])
-      )
+      lock_member_menu!(current_user&.id, @menu.id)
 
       # one order per member per menu, except pre-orders: one order is one
       # pickup time, and a member may book several (#489)
@@ -123,14 +120,10 @@ class OrdersController < ApplicationController
       if order.menu.ordering_closed?
         return render_ordering_closed
       end
-
-      # A pizza order holds a slot and toppings; changing it is done by us.
-      if order.menu.preorder?
-        return render_validation_failed(
-          "To change a pre-order, email us at #{Setting.shop.email_reply_to} and we'll sort it out."
-        )
-      end
     end
+
+    # A pizza order holds a pickup time and toppings, and may be cancelled
+    return update_preorder(order) if order.menu.preorder?
 
     cart_items = order_item_attrs_for_cart(
       order.menu, params[:cart],
@@ -159,19 +152,119 @@ class OrdersController < ApplicationController
 
   private
 
+  # Editing or cancelling a pizza order (#489). A member may change their own
+  # order until its pickup day closes (admins any time): move it to another
+  # time or night, change pies, toppings and the note. A credit order is
+  # repriced in credits; a card order may change as long as its total doesn't
+  # go up (reject_adding_to_paid_order!). An empty cart cancels a credit
+  # order (its credits come back on their own: balances are derived). A card
+  # order isn't cancelled here, since that needs a refund.
+  def update_preorder(order)
+    @menu = menu = order.menu
+    admin = current_admin_user.present?
+    card = order.stripe_charge_amount.present?
+
+    current_day = order.order_items.first&.pickup_day
+    if !admin && current_day && Time.zone.now > current_day.order_deadline_at
+      raise OrderError.new("Ordering for #{current_day.long_name} has closed, so this order can't be changed. " \
+                           "Email us at #{Setting.shop.email_reply_to}.")
+    end
+
+    return cancel_preorder(order, card:) if params.key?(:cart) && params[:cart].blank?
+
+    cart_items = order_item_attrs_for_cart(
+      menu, params[:cart] || [],
+      existing: order.order_items.pluck(:item_id, :pickup_day_id).to_set
+    )
+    raise OrderError.new("Add a pie to your order") if cart_items.empty?
+
+    pickup_slot_at = pickup_slot_for_cart(menu, cart_items)
+    if card
+      reject_adding_to_paid_order!(order, cart_items)
+    else
+      assign_preorder_credits!(menu, cart_items)
+    end
+
+    Order.transaction do
+      # the same locks as create, then the order itself
+      lock_member_menu!(order.user_id, menu.id)
+      order.lock!
+      enforce_preorder_limits!(menu, cart_items, pickup_slot_at, order: order)
+      enforce_credit_balance!(order.user, cart_items, giving_back: order.credits) unless card
+
+      order.order_items.destroy_all
+      order.order_items.reset
+      cart_items.each { |attrs| order.order_items.build(attrs) }
+      order.assign_attributes(comments: params[:comments].presence, pickup_slot_at: pickup_slot_at)
+      order.save!
+
+      ConfirmationMailer.with(order: order).order_email.deliver_later
+      logger.info "[ConfirmationMailer] enqueued order_email source=order_update order_id=#{order.id} user_id=#{order.user_id}"
+      ahoy.track "order_updated"
+    end
+
+    render_order(order.reload, current_user)
+  end
+
+  # Credits orders only (for a member); the reply is the menu's data with the
+  # order gone, and cancelledOrderId set.
+  def cancel_preorder(order, card:)
+    if card && current_admin_user.blank?
+      raise OrderError.new("To cancel a card order, email us at #{Setting.shop.email_reply_to}.")
+    end
+
+    Order.transaction do
+      order.lock!
+      order.destroy!
+    end
+    ahoy.track "order_cancelled"
+    logger.info "[orders] cancelled pre-order order_id=#{order.id} user_id=#{order.user_id}"
+
+    @cancelled_order_id = order.id
+    render "preorders/show", formats: [ :json ]
+  end
+
+  # Serializes order changes per member and menu. Advisory locks are
+  # cluster-wide; creation_lock_key keeps parallel test databases apart.
+  def lock_member_menu!(user_id, menu_id)
+    lock_key = Order.creation_lock_key(user_id: user_id, menu_id: menu_id)
+    ActiveRecord::Base.connection.execute(
+      ActiveRecord::Base.sanitize_sql_array([ "SELECT pg_advisory_xact_lock(?)", lock_key ])
+    )
+  end
+
   # Editing an order swaps its items and never charges a card, so a
   # marketplace order (paid by card, or a $0 pay-what-you-can order) can only
   # be edited to a cart that costs the same or less than what it held when it
-  # was paid for. Items already on the order are priced as they were then, so
-  # a later price rise doesn't block moving them to another day. Admins are
-  # the bakery, and settle any difference themselves.
+  # was paid for. Lines already on the order (the same item, with the same
+  # toppings on a pizza) are priced as they were then, so a later price rise
+  # doesn't block moving them to another day or time; they keep that price on
+  # the order too. A pizza order is held to what was charged, a bread order to
+  # what its items cost (pay what you can may have charged less). One rule for
+  # bread, holiday and pizza; admins are the bakery, and settle any
+  # difference themselves.
   def reject_adding_to_paid_order!(order, cart_items)
-    return if order.stripe_charge_amount.nil? || current_admin_user.present?
+    return if order.stripe_charge_amount.nil?
 
-    paid_prices = order.order_items.to_h { |oi| [ oi.item_id, oi.price ] }
-    current_prices = Item.where(id: cart_items.map { |attrs| attrs[:item_id] }).pluck(:id, :price).to_h
+    paid_prices = order.order_items.includes(:order_item_modifiers).to_h do |oi|
+      [ [ oi.item_id, oi.order_item_modifiers.map(&:modifier_id).sort ], oi.price ]
+    end
+    item_prices = Item.where(id: cart_items.map { |attrs| attrs[:item_id] }).pluck(:id, :price).to_h
+    modifier_prices = Modifier.where(id: cart_items.flat_map { |attrs| Array(attrs[:modifier_ids]) }).pluck(:id, :price).to_h
     new_total = cart_items.sum(BigDecimal("0")) do |attrs|
-      (paid_prices[attrs[:item_id]] || current_prices[attrs[:item_id]]).to_d * attrs[:quantity].to_i
+      modifier_ids = Array(attrs[:modifier_ids]).map(&:to_i).sort
+      paid = paid_prices[[ attrs[:item_id].to_i, modifier_ids ]]
+      attrs[:price] = paid if paid && order.menu.preorder?
+      unit = paid || (item_prices[attrs[:item_id].to_i].to_d + modifier_ids.sum(BigDecimal("0")) { |id| modifier_prices[id].to_d })
+      unit * attrs[:quantity].to_i
+    end
+    return if current_admin_user.present?
+
+    if order.menu.preorder?
+      return if new_total <= order.stripe_charge_amount
+      raise OrderError.new(
+        "This would cost more than you paid. Email us at #{Setting.shop.email_reply_to} to add to a card order."
+      )
     end
     return if new_total <= order.retail_price
 
@@ -297,7 +390,8 @@ class OrdersController < ApplicationController
       pickup_day_id = (cart_item_params[:pickup_day_id] || pickup_days.first&.id).to_i
       modifier_ids = Array(cart_item_params[:modifier_ids]).map(&:to_i).uniq.sort
 
-      if switched_off.include?(item_id)
+      # a pie already on the order being edited may stay
+      if switched_off.include?(item_id) && !existing.include?([ item_id, pickup_day_id ])
         raise OrderError.new("#{Item.find(item_id).name} is off the menu tonight. Please remove it")
       end
 
@@ -356,7 +450,11 @@ class OrdersController < ApplicationController
   # at most max_per_order items, at most slot_capacity items per slot, and no
   # more of a topping than its stock. Locks go pickup day, then modifiers in
   # id order, the same order every time, so concurrent carts can't deadlock.
-  def enforce_preorder_limits!(menu, cart_items, pickup_slot_at)
+  #
+  # When editing, `order`'s own pies don't count against its time or its
+  # toppings, so keeping your time or a topping that has since hit its limit
+  # (or been 86'd) is fine.
+  def enforce_preorder_limits!(menu, cart_items, pickup_slot_at, order: nil)
     quantities = cart_items.map { |attrs| attrs[:quantity].to_i }
     total = quantities.sum
     if menu.max_per_order.present? && total > menu.max_per_order
@@ -368,6 +466,9 @@ class OrdersController < ApplicationController
     if pickup_slot_at
       pickup_day = PickupDay.lock.find(cart_items.first[:pickup_day_id])
       taken = pickup_day.slot_counts.fetch(pickup_slot_at.to_i, 0)
+      if order && order.pickup_slot_at.to_i == pickup_slot_at.to_i
+        taken -= order.order_items.select { |oi| oi.pickup_day_id == pickup_day.id }.sum(&:quantity)
+      end
       if taken + total > pickup_day.slot_capacity
         left = [ pickup_day.slot_capacity - taken, 0 ].max
         time = PickupDay.slot_label(pickup_slot_at)
@@ -382,14 +483,20 @@ class OrdersController < ApplicationController
     # Every chosen topping is locked, so an 86 can't slip past. Stock counts
     # pizzas on this pickup day ("night") or the whole menu ("week") (#489).
     modifiers = menu.modifiers.unscope(:order).where(id: wanted.keys).order(:id).lock.to_a
-    unavailable = modifiers.find { |modifier| !modifier.available? }
+    pickup_day_id = cart_items.first[:pickup_day_id]
+    # [modifier id, pickup day id] => pies on the order being edited
+    own = Hash.new(0)
+    order&.order_items&.includes(:order_item_modifiers)&.each do |oi|
+      oi.order_item_modifiers.each { |oim| own[[ oim.modifier_id, oi.pickup_day_id ]] += oi.quantity }
+    end
+    unavailable = modifiers.find { |modifier| !modifier.available? && own[[ modifier.id, pickup_day_id ]].zero? }
     raise OrderError.new("#{unavailable.name} is out tonight. Please remove it") if unavailable
 
     limited = modifiers.select(&:limited?)
     return if limited.empty?
 
-    pickup_day_id = cart_items.first[:pickup_day_id]
     ordered = Modifier.ordered_counts_by_day(menu)
+    own.each { |key, n| ordered[key] = ordered.fetch(key, 0) - n }
     limited.each do |modifier|
       left = modifier.remaining(ordered, pickup_day_id)
       next if wanted[modifier.id] <= left
@@ -423,11 +530,19 @@ class OrdersController < ApplicationController
 
   # Checked inside the order transaction, after the advisory lock on this
   # member and menu, so two pizza orders can't both spend the same credits.
-  def enforce_credit_balance!(user, cart_items)
+  # When editing, giving_back is the credits the order already holds: they
+  # count toward the balance, so the new total must fit balance + old total.
+  def enforce_credit_balance!(user, cart_items, giving_back: 0)
     needed = cart_items.sum { |attrs| attrs[:credits] * attrs[:quantity].to_i }
-    balance = user.credits
+    balance = user.credits + giving_back
     return if needed <= balance
 
+    if giving_back.positive?
+      raise OrderError.new(
+        "These changes take #{needed} credits and you have #{balance}, counting the #{giving_back} " \
+        "this order already holds. Buy more credits, or change less."
+      )
+    end
     raise OrderError.new(
       "This order takes #{needed} credits and you have #{balance}. Pay by card instead, or buy more credits."
     )

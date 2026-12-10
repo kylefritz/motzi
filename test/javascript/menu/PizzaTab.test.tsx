@@ -125,6 +125,8 @@ function pizzaJson(
     myOrders: [],
     member: null,
     placedOrder: null,
+    cancelledOrderId: null,
+    contactEmail: "orders@example.com",
   };
 }
 
@@ -155,11 +157,15 @@ let response = pizzaJson();
 let postResult: () => Promise<unknown> = () =>
   Promise.resolve({ data: { ...response, placedOrder: placed("card") } });
 const postMock = mock((_url: string, _body: unknown) => postResult());
+let putResult: () => Promise<unknown> = () =>
+  Promise.resolve({ data: response });
+const putMock = mock((_url: string, _body: unknown) => putResult());
 
 mock.module("axios", () => ({
   default: Object.assign(mock(), {
     get: mock(() => Promise.resolve({ data: response })),
     post: postMock,
+    put: putMock,
   }),
 }));
 
@@ -189,6 +195,8 @@ beforeEach(() => {
   postResult = () =>
     Promise.resolve({ data: { ...response, placedOrder: placed("card") } });
   postMock.mockClear();
+  putResult = () => Promise.resolve({ data: response });
+  putMock.mockClear();
   onData.mockClear();
   onRefresh.mockClear();
 });
@@ -553,7 +561,17 @@ test("a member's booked orders", async () => {
         pickupDayId: 40,
         paidWith: "credits",
         credits: 4,
-        items: [{ name: "Plain Red", quantity: 1, price: 30 }],
+        editable: true,
+        cancellable: true,
+        items: [
+          {
+            name: "Plain Red",
+            itemId: 100,
+            quantity: 1,
+            price: 30,
+            modifierIds: [],
+          },
+        ],
       },
     ],
   };
@@ -630,4 +648,160 @@ test("chips keep their box when picked: same border width and padding", async ()
   expect(chip(pie, /Extra basil/).getAttribute("aria-pressed")).toBe("true");
   expect(box(chip(pie, /Extra basil/))).toEqual(offBox);
   expect(offBox).toEqual(before);
+});
+
+// Plain Red + Pepperoni at 6:10, the time's last spot and the night's last
+// pepperoni until this order gives them back
+const bookedOrder = (
+  paidWith: "credits" | "card"
+): PreorderResponse["myOrders"][number] => ({
+  id: 5,
+  pickupSlotAt: "2099-12-10T18:10:00.000-05:00",
+  comments: "extra crispy",
+  stripeChargeAmount: paidWith === "card" ? 33 : null,
+  pickupDayId: 40,
+  paidWith,
+  credits: paidWith === "credits" ? 5 : 0,
+  editable: true,
+  cancellable: paidWith === "credits",
+  items: [
+    {
+      name: "Plain Red + Pepperoni",
+      itemId: 100,
+      quantity: 1,
+      price: 33,
+      modifierIds: [1],
+    },
+  ],
+});
+
+test("Edit fills in the form, counts the order's own room, and saves with PUT", async () => {
+  response = { ...pizzaJson(), member, myOrders: [bookedOrder("credits")] };
+  putResult = () =>
+    Promise.resolve({ data: { ...response, placedOrder: placed("credits") } });
+  const user = userEvent.setup();
+  await renderTab();
+
+  await user.click(screen.getByRole("button", { name: "Edit" }));
+  expect(screen.getByTestId("pizza-editing")).toBeTruthy();
+  expect(screen.queryByTestId("pizza-booked")).toBeNull();
+  expect(slot("10").getAttribute("aria-checked")).toBe("true");
+  // 6:10 had 1 spot left; with this order's pie back it fits 2
+  expect(screen.getByTestId("pizza-room").textContent).toContain("up to 2");
+  const plain = screen.getByTestId("pizza-100");
+  expect(within(plain).getByRole("status").textContent).toBe("1");
+  expect(chip(plain, /Pepperoni/).getAttribute("aria-pressed")).toBe("true");
+  expect(chip(plain, /Pepperoni/).disabled).toBe(false);
+  expect(screen.getByDisplayValue("extra crispy")).toBeTruthy();
+  expect(screen.queryByRole("radiogroup", { name: "Pay with" })).toBeNull();
+
+  await user.click(more("Sweet & Spicy"));
+  const save = screen.getByRole("button", { name: "Save changes (4 more)" });
+  await act(async () => {
+    await user.click(save);
+  });
+  await waitFor(() => expect(putMock).toHaveBeenCalledTimes(1));
+  const [url, body] = putMock.mock.calls[0];
+  expect(url).toBe("/orders/5.json");
+  expect(body).toMatchObject({
+    pickupSlotAt: "2099-12-10T18:10:00-05:00",
+    comments: "extra crispy",
+    cart: [
+      { itemId: 100, quantity: 1, pickupDayId: 40, modifierIds: [1] },
+      { itemId: 101, quantity: 1, pickupDayId: 40, modifierIds: [] },
+    ],
+  });
+  expect(postMock).not.toHaveBeenCalled();
+
+  const notice = await screen.findByTestId("pizza-booked-notice");
+  expect(notice.textContent).toContain("Saved your changes");
+  expect(screen.queryByTestId("pizza-confirmation")).toBeNull();
+  expect(onRefresh).toHaveBeenCalledTimes(1);
+});
+
+test("Keep my order as is leaves the form", async () => {
+  response = { ...pizzaJson(), member, myOrders: [bookedOrder("credits")] };
+  const user = userEvent.setup();
+  await renderTab();
+  await user.click(screen.getByRole("button", { name: "Edit" }));
+  await user.click(screen.getByRole("button", { name: "Keep my order as is" }));
+  expect(screen.queryByTestId("pizza-editing")).toBeNull();
+  expect(screen.getByTestId("pizza-booked")).toBeTruthy();
+  expect(putMock).not.toHaveBeenCalled();
+});
+
+test("Cancel order asks first, then gives the credits back", async () => {
+  response = { ...pizzaJson(), member, myOrders: [bookedOrder("credits")] };
+  putResult = () =>
+    Promise.resolve({
+      data: { ...response, myOrders: [], cancelledOrderId: 5 },
+    });
+  const user = userEvent.setup();
+  await renderTab();
+
+  await user.click(screen.getByRole("button", { name: "Cancel order" }));
+  expect(putMock).not.toHaveBeenCalled();
+  const confirm = screen.getByTestId("pizza-cancel-confirm");
+  expect(confirm.textContent).toContain(
+    "Cancel this order? Your 5 credits come back."
+  );
+  await act(async () => {
+    await user.click(screen.getByRole("button", { name: "Yes, cancel it" }));
+  });
+  await waitFor(() => expect(putMock).toHaveBeenCalledTimes(1));
+  expect(putMock.mock.calls[0]).toEqual(["/orders/5.json", { cart: [] }]);
+  expect(onData).toHaveBeenCalledTimes(1);
+  expect(onRefresh).toHaveBeenCalledTimes(1);
+  expect(
+    (await screen.findByTestId("pizza-booked-notice")).textContent
+  ).toContain("Order cancelled. Your 5 credits are back.");
+});
+
+test("a refused cancel shows the server's reason inline", async () => {
+  response = { ...pizzaJson(), member, myOrders: [bookedOrder("credits")] };
+  putResult = () =>
+    Promise.reject({
+      response: { status: 422, data: { message: "Ordering has closed" } },
+    });
+  const user = userEvent.setup();
+  await renderTab();
+  await user.click(screen.getByRole("button", { name: "Cancel order" }));
+  await act(async () => {
+    await user.click(screen.getByRole("button", { name: "Yes, cancel it" }));
+  });
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "Ordering has closed"
+  );
+});
+
+test("a card order: edit only up to what was paid, and email to cancel", async () => {
+  response = { ...pizzaJson(), member, myOrders: [bookedOrder("card")] };
+  const user = userEvent.setup();
+  await renderTab();
+
+  expect(screen.queryByRole("button", { name: "Cancel order" })).toBeNull();
+  expect(screen.getByTestId("pizza-card-cancel-note").textContent).toBe(
+    "To cancel a card order, email us at orders@example.com."
+  );
+
+  await user.click(screen.getByRole("button", { name: "Edit" }));
+  expect(screen.getByTestId("pizza-card-edit-note").textContent).toContain(
+    "Card orders can be changed as long as the total doesn't go up."
+  );
+  // pepperoni off: $30, under the $33 paid
+  await user.click(chip(screen.getByTestId("pizza-100"), /Pepperoni/));
+  expect(
+    screen.getByRole<HTMLButtonElement>("button", { name: "Save changes" })
+      .disabled
+  ).toBe(false);
+
+  await user.click(more("Sweet & Spicy"));
+  expect(screen.getByTestId("pizza-over-paid").textContent).toBe(
+    "This would cost more than you paid. Email us at orders@example.com to add to a card order."
+  );
+  expect(
+    screen.getByRole<HTMLButtonElement>("button", {
+      name: "Costs more than you paid",
+    }).disabled
+  ).toBe(true);
 });

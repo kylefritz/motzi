@@ -15,6 +15,7 @@ import type {
   MenuResponse,
   MarketplaceOrderRequest,
   PreorderResponse,
+  SaveOrderOptions,
 } from "../../types/api";
 
 // Network blips (no response at all) get retried before we report an error
@@ -104,7 +105,8 @@ export default function App({ pizzaMenuId }: AppProps = {}) {
   useEffect(fetchPizza, []);
 
   const handleCreateOrder = (
-    order: MenuOrderRequest | MarketplaceOrderRequest
+    order: MenuOrderRequest | MarketplaceOrderRequest,
+    { throwErrors = false }: SaveOrderOptions = {}
   ) => {
     const orderId = _.get(data, "order.id");
 
@@ -130,12 +132,14 @@ export default function App({ pizzaMenuId }: AppProps = {}) {
         if (isPaidPostBack(order)) {
           throw err; // Card retries it; the customer has already paid
         }
+        if (throwErrors) throw new Error(message || String(err));
         window.alert(`Couldn't create order: ${message || err}`);
       });
   };
 
   const handleCreateHolidayOrder = (
-    order: MenuOrderRequest | MarketplaceOrderRequest
+    order: MenuOrderRequest | MarketplaceOrderRequest,
+    { throwErrors = false }: SaveOrderOptions = {}
   ) => {
     const holidayOrderId = _.get(data, "holidayOrder.id");
     const method: "put" | "post" = holidayOrderId ? "put" : "post";
@@ -164,6 +168,7 @@ export default function App({ pizzaMenuId }: AppProps = {}) {
         if (isPaidPostBack(order)) {
           throw err; // Card retries it; the customer has already paid
         }
+        if (throwErrors) throw new Error(message || String(err));
         window.alert(`Couldn't create holiday order: ${message || err}`);
       });
   };

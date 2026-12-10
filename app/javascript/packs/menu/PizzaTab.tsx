@@ -3,8 +3,10 @@
 // pickup schedule (the same Title as the Bread and Holiday tabs), this week's
 // pies, the "hot from the oven" note, then ordering time first (see
 // pizza/OrderForm). Before the week's menu is emailed it shows the pies and
-// when orders open; admins can always order, to test.
+// when orders open; admins can always order, to test. A booked order can be
+// changed (the same form, filled in) or cancelled until its night closes.
 import React, { useRef, useState } from "react";
+import axios from "axios";
 
 import BakersNote from "./BakersNote";
 import { useSettingsContext } from "./Contexts";
@@ -16,9 +18,16 @@ import {
   Confirmation,
   Showcase,
 } from "./pizza/Parts";
-import { numberWord } from "./pizza/logic";
+import { freeUp, numberWord } from "./pizza/logic";
 import * as S from "./pizza/styles";
-import type { PlacedPreorder, PreorderResponse } from "../../types/api";
+import { reportException } from "../../lib/errorReporter";
+import { httpErrorContext } from "../../lib/httpErrorContext";
+import type {
+  MyPreorder,
+  PlacedPreorder,
+  PreorderEditRequest,
+  PreorderResponse,
+} from "../../types/api";
 
 export { BreadTabCard };
 
@@ -34,6 +43,9 @@ export default function PizzaTab({ data, uid, onData }: Props) {
   const [placed, setPlaced] = useState<PlacedPreorder | null>(null);
   // a new key starts a fresh form for "Place another order"
   const [formKey, setFormKey] = useState(0);
+  // the booked order being changed, and what happened to the last one
+  const [editing, setEditing] = useState<MyPreorder | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const top = useRef<HTMLDivElement>(null);
   const menu = data.menu;
   if (!menu) return null;
@@ -49,11 +61,50 @@ export default function PizzaTab({ data, uid, onData }: Props) {
 
   const handlePlaced = (newData: PreorderResponse) => {
     onData(newData);
-    setPlaced(newData.placedOrder);
+    if (editing) {
+      setEditing(null);
+      setNotice("Saved your changes. We emailed you the new order.");
+    } else {
+      setNotice(null);
+      setPlaced(newData.placedOrder);
+    }
     if (newData.placedOrder?.paidWith === "credits") {
-      onRefresh?.(); // the Bread tab shows the member's credit balance
+      onRefresh?.(); // the subscriber header shows the credit balance
     }
     scrollUp();
+  };
+
+  const startEditing = (order: MyPreorder) => {
+    setNotice(null);
+    setPlaced(null);
+    setEditing(order);
+    scrollUp();
+  };
+
+  // An empty cart cancels; rejects with the message BookedOrders shows
+  const cancelOrder = (order: MyPreorder) => {
+    const body: PreorderEditRequest = { ...(uid ? { uid } : {}), cart: [] };
+    console.debug("cancelling pizza order", order.id);
+    return axios
+      .put<PreorderResponse>(`/orders/${order.id}.json`, body)
+      .then(({ data: newData }) => {
+        console.log("pizza order cancelled", order.id);
+        onData(newData);
+        setNotice(
+          order.paidWith === "credits"
+            ? `Order cancelled. Your ${order.credits} credits are back.`
+            : "Order cancelled."
+        );
+        onRefresh?.();
+      })
+      .catch((err) => {
+        const { message } = err.response?.data || {};
+        console.error("Couldn't cancel pizza order", err, err.response?.data);
+        if (!err.response || err.response.status >= 500) {
+          reportException(err, httpErrorContext("cancel_pizza_order", err));
+        }
+        throw message || `Couldn't cancel your order: ${err.message || err}`;
+      });
   };
 
   return (
@@ -78,11 +129,24 @@ export default function PizzaTab({ data, uid, onData }: Props) {
           }}
         />
       )}
-      {!placed && <BookedOrders data={data} />}
+      {!placed && !editing && (
+        <BookedOrders
+          data={data}
+          notice={notice}
+          onEdit={startEditing}
+          onCancel={cancelOrder}
+        />
+      )}
+      {editing && (
+        <S.Status data-testid="pizza-editing">
+          Changing your order. Save when you're done.
+        </S.Status>
+      )}
 
-      <Showcase data={data} />
+      {/* while editing, the form comes right after the heading */}
+      {!editing && <Showcase data={data} />}
 
-      {firstSlotted && (
+      {firstSlotted && !editing && (
         <S.Callout>
           <strong>Hot from the oven at your time</strong>
           <p>
@@ -110,13 +174,28 @@ export default function PizzaTab({ data, uid, onData }: Props) {
         </S.Small>
       )}
 
-      {canOrder && !placed && (
+      {editing ? (
         <OrderForm
-          key={formKey}
-          data={data}
+          key={`edit-${editing.id}`}
+          data={freeUp(data, editing)}
           uid={uid}
+          editing={editing}
           onPlaced={handlePlaced}
+          onStopEditing={() => {
+            setEditing(null);
+            scrollUp();
+          }}
         />
+      ) : (
+        canOrder &&
+        !placed && (
+          <OrderForm
+            key={formKey}
+            data={data}
+            uid={uid}
+            onPlaced={handlePlaced}
+          />
+        )
       )}
     </S.Tab>
   );

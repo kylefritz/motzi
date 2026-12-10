@@ -4,6 +4,7 @@
 // its locks (OrdersController); this is only so nobody picks what's gone.
 import { parse, shortTime } from "../../../lib/dates";
 import type {
+  MyPreorder,
   PreorderItem,
   PreorderModifier,
   PreorderPickupDay,
@@ -205,4 +206,77 @@ export function chipState(
     };
   }
   return { on, disabled: false, crossedOut: false, sub: price, warn: false };
+}
+
+// The pies of a booked order, as the form holds them: one per pie
+export function piesOf(order: MyPreorder): Pie[] {
+  const pies: Pie[] = [];
+  order.items.forEach((line) => {
+    for (let i = 0; i < line.quantity; i++) {
+      pies.push({
+        key: pies.length + 1,
+        itemId: line.itemId,
+        modifierIds: [...line.modifierIds],
+      });
+    }
+  });
+  return pies;
+}
+
+const sameTime = (a: string | null, b: string | null) =>
+  !!a && !!b && parse(a).toMillis() === parse(b).toMillis();
+
+// The menu as the order being edited sees it: its own pies give back their
+// room at its time and the toppings they hold, and pizzas or toppings
+// switched off since are still allowed on it (on its night). The server
+// counts the same way (OrdersController#enforce_preorder_limits!).
+export function freeUp(
+  data: PreorderResponse,
+  order: MyPreorder
+): PreorderResponse {
+  const pies = piesOf(order);
+  const dayId = order.pickupDayId;
+  const toppingCount = (id: number) =>
+    pies.filter((p) => p.modifierIds.includes(id)).length;
+  const back = (remaining: number | null, n: number) =>
+    remaining === null ? null : remaining + n;
+
+  return {
+    ...data,
+    pickupDays: data.pickupDays.map((d) =>
+      d.id !== dayId
+        ? d
+        : {
+            ...d,
+            slots: d.slots.map((s) =>
+              sameTime(s.at, order.pickupSlotAt)
+                ? { ...s, remaining: s.remaining + pies.length }
+                : s
+            ),
+          }
+    ),
+    modifiers: data.modifiers.map((m) => {
+      const n = toppingCount(m.id);
+      if (!n) return m;
+      // a weekly limit is shared by every night
+      const weekly = m.limitPeriod === "week";
+      const firstDayId = data.pickupDays[0]?.id;
+      return {
+        ...m,
+        available: m.available || !!n,
+        remaining:
+          weekly || firstDayId === dayId ? back(m.remaining, n) : m.remaining,
+        pickupDays: m.pickupDays.map((d) =>
+          weekly || d.id === dayId
+            ? { ...d, remaining: back(d.remaining, n) }
+            : d
+        ),
+      };
+    }),
+    items: data.items.map((item) =>
+      pies.some((p) => p.itemId === item.id)
+        ? { ...item, available: true }
+        : item
+    ),
+  };
 }

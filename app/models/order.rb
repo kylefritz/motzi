@@ -118,6 +118,13 @@ class Order < ApplicationRecord
     pickup_slot_at && PickupDay.slot_label(pickup_slot_at)
   end
 
+  # Changed after it was placed (#489): an edit replaces the order's items,
+  # so they're newer than the order. (updated_at won't do: marking a pizza
+  # picked up touches it too.)
+  def edited?
+    order_items.any? { |oi| oi.created_at > created_at + 1.minute }
+  end
+
   def name
     "Order ##{id}"
   end

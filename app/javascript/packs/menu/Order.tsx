@@ -45,7 +45,8 @@ export default function Order({
         <p>{comments || <em>none</em>}</p>
       </div>
 
-      {onEditOrder && isSubscriptionOrder && (
+      {/* a card order can be changed too, as long as it costs no more */}
+      {onEditOrder && (
         <div>
           <button
             type="button"

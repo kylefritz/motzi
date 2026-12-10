@@ -13,12 +13,12 @@ import type {
   MenuOrderRequest,
   MenuUser,
   MarketplaceOrderRequest,
+  SaveOrder,
+  SaveOrderOptions,
 } from "../../types/api";
 
 type HolidayMenuTabProps = {
-  handleCreateOrder: (
-    order: MenuOrderRequest | MarketplaceOrderRequest
-  ) => Promise<unknown>;
+  handleCreateOrder: SaveOrder;
   menu: MenuType;
   order: MenuOrder | null;
   user: MenuUser | null;
@@ -65,8 +65,11 @@ export default function HolidayMenuTab({
   }
 
   // passes the response on so a card needing 3D Secure can finish paying
-  const handleSave = (o: MenuOrderRequest | MarketplaceOrderRequest) =>
-    handleCreateOrder(o).then((result) => {
+  const handleSave = (
+    o: MenuOrderRequest | MarketplaceOrderRequest,
+    options?: SaveOrderOptions
+  ) =>
+    handleCreateOrder(o, options).then((result) => {
       setIsEditingOrder(false);
       return result;
     });
@@ -74,7 +77,12 @@ export default function HolidayMenuTab({
   // Holiday orders always require card payment — use Marketplace for all users
   return (
     <SettingsContext.Provider value={holidaySettings}>
-      <Marketplace menu={marketplaceMenu} onCreateOrder={handleSave} />
+      <Marketplace
+        menu={marketplaceMenu}
+        onCreateOrder={handleSave}
+        editingOrder={order && isEditingOrder ? order : null}
+        onStopEditing={() => setIsEditingOrder(false)}
+      />
     </SettingsContext.Provider>
   );
 }
