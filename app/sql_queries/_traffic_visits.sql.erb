@@ -1,0 +1,68 @@
+<%#
+  CTEs only (no leading "with"), so a query can chain them after others:
+  "with [this partial] select ... from traffic_visits".
+
+  traffic_visits = Ahoy visits that started in [@since, @as_of) and look like
+  a person on the site, for the dashboard's traffic panel:
+    - the page's JavaScript ran (the visit has at least one Ahoy event). Most
+      scanners and crawlers never run it, so this drops them the way Google
+      Analytics does;
+    - no bot, crawler, headless browser or spoofed user agent, and not the
+      uptime check (Net::HTTP sends "Ruby");
+    - not staff or test accounts: admins, @exclude_user_ids, @example.com.
+
+  Each visit carries the labels the panel groups by: landing_path (query
+  string dropped, since member links carry a uid), source, device, browser, os.
+
+  SqlQuery#execute squeezes the template onto one line before running ERB, so
+  keep each ERB tag to one statement and use only ERB or /* */ comments.
+%>
+<% since = quote(@since.utc.to_fs(:db)) %>
+<% as_of = quote(@as_of.utc.to_fs(:db)) %>
+<% exclude_ids = Array(@exclude_user_ids).map(&:to_i) %>
+traffic_raw as (
+    select ahoy_visits.id, ahoy_visits.visitor_token, ahoy_visits.started_at,
+        ahoy_visits.landing_page, ahoy_visits.device_type, ahoy_visits.browser, ahoy_visits.os,
+        lower(nullif(ahoy_visits.utm_source, '')) as utm,
+        lower(coalesce(ahoy_visits.referring_domain, '')) as rd
+    from ahoy_visits
+        left join users on users.id = ahoy_visits.user_id
+    where ahoy_visits.started_at >= <%= since %>
+        and ahoy_visits.started_at < <%= as_of %>
+        and exists (select 1 from ahoy_events where ahoy_events.visit_id = ahoy_visits.id)
+        and coalesce(ahoy_visits.user_agent, '') !~* '(bot|crawl|spider|slurp|headless|lighthouse|^ruby|^mozlila)'
+        and (users.id is null or (
+            not coalesce(users.is_admin, false)
+            and users.email not ilike '%@example.com'
+<% if exclude_ids.any? %>
+            and users.id not in (<%= exclude_ids.join(",") %>)
+<% end %>
+        ))
+),
+traffic_visits as (
+    select id, visitor_token, started_at,
+        coalesce(nullif(regexp_replace(regexp_replace(coalesce(landing_page, ''), '^https?://[^/]+', ''), '[?][^#]*', ''), ''), '/') as landing_path,
+        case
+            when utm in ('ig', 'instagram') then 'Instagram'
+            when utm in ('fb', 'facebook') then 'Facebook'
+            when utm is not null then utm
+            when landing_page ~ '[?&]uid=' then 'Email'
+            when rd in ('com.google.android.gm', 'mail.google.com', 'outlook.live.com', 'outlook.office.com')
+                or rd ~ '(^|[.])(mlsend[.]com|mailerlite[.](io|com))$'
+                or rd ~ '^(mail|webmail)[.]' then 'Email'
+            when rd ~ 'instagram' then 'Instagram'
+            when rd ~ 'facebook' then 'Facebook'
+            when rd ~ '(^|[.])(google[.][a-z.]+|bing[.]com|duckduckgo[.]com|ecosia[.]org|search[.]yahoo[.]com|search[.]brave[.]com)$' then 'Search'
+            when rd = '' or rd ~ '(^|[.])motzibread[.](com|herokuapp[.]com)$' or rd ~ '[.]up[.]railway[.]app$' then 'Direct'
+            else regexp_replace(rd, '^www[.]', '')
+        end as source,
+        case
+            when device_type in ('Mobile', 'Phablet', 'Smartphone') then 'Phone'
+            when device_type = 'Tablet' then 'Tablet'
+            when device_type = 'Desktop' then 'Desktop'
+            else 'Other'
+        end as device,
+        coalesce(nullif(browser, ''), 'Other') as browser,
+        coalesce(nullif(os, ''), 'Other') as os
+    from traffic_raw
+)

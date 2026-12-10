@@ -1381,6 +1381,78 @@ body.admin_dashboard table.subscribers {
   overflow: hidden;
 }
 
+// Website traffic (DashboardTraffic): tiles, a daily chart, then top lists
+// with a Wheat share bar behind each label.
+.traffic-heading {
+  margin: 16px 0 6px;
+  font-size: 0.8em;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: $dash-ink-soft;
+}
+
+.traffic-tops {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 4px 24px;
+}
+
+.traffic-top {
+  min-width: 0;
+}
+
+table.traffic-table {
+  width: 100%;
+  margin-bottom: 0;
+  table-layout: fixed;
+
+  td {
+    padding: 4px 0;
+    border-bottom: 1px solid $dash-line;
+    font-size: 0.92em;
+    background: none;
+  }
+
+  .traffic-label {
+    position: relative;
+    overflow: hidden;
+  }
+
+  .traffic-bar {
+    position: absolute;
+    top: 3px;
+    bottom: 3px;
+    left: 0;
+    background: #f7e4c6;
+    border-radius: 2px;
+  }
+
+  .traffic-text {
+    position: relative;
+    display: block;
+    padding-left: 6px;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .traffic-count,
+  .traffic-share {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .traffic-count {
+    width: 56px;
+    color: $primary;
+  }
+  .traffic-share {
+    width: 44px;
+    color: $dash-ink-soft;
+  }
+}
+
 @media (max-width: 1100px) {
   .what-to-bake-grid {
     grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));

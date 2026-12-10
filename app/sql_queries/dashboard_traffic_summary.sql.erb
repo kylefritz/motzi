@@ -1,0 +1,50 @@
+<%#
+  Visits and visitors (distinct Ahoy visitor tokens) for the dashboard's
+  traffic tiles, each window ending at @as_of next to the one before it:
+    right_now:  the last @now_minutes minutes
+    today:      since @today_start (local midnight), against yesterday up to
+                the same time of day
+    d7 / p7:    the last 7 days, and the 7 before
+    d30 / p30:  the last 30 days, and the 30 before
+  plus how many of the 30-day visits placed an order (orders.ahoy_visit_id).
+  Call with since: @as_of - 60 days. Visits are filtered by _traffic_visits.
+%>
+<% as_of = "#{quote(@as_of.utc.to_fs(:db))}::timestamp" %>
+<% today = "#{quote(@today_start.utc.to_fs(:db))}::timestamp" %>
+<% since = quote(@since.utc.to_fs(:db)) %>
+with <%= partial :traffic_visits %>,
+ordered_visits as (
+    select distinct ahoy_visit_id as visit_id
+    from orders
+    where ahoy_visit_id is not null and created_at >= <%= since %>
+),
+windows as (
+    select traffic_visits.*,
+        ordered_visits.visit_id is not null as ordered,
+        started_at >= <%= as_of %> - interval '<%= @now_minutes.to_i %> minutes' as in_now,
+        started_at >= <%= today %> as in_today,
+        started_at >= <%= today %> - interval '1 day' and started_at < <%= as_of %> - interval '1 day' as in_yesterday,
+        started_at >= <%= as_of %> - interval '7 days' as in_d7,
+        started_at >= <%= as_of %> - interval '14 days' and started_at < <%= as_of %> - interval '7 days' as in_p7,
+        started_at >= <%= as_of %> - interval '30 days' as in_d30,
+        started_at < <%= as_of %> - interval '30 days' as in_p30
+    from traffic_visits
+        left join ordered_visits on ordered_visits.visit_id = traffic_visits.id
+)
+select
+    count(*) filter (where in_now)::int as now_visits,
+    count(*) filter (where in_today)::int as today_visits,
+    count(distinct visitor_token) filter (where in_today)::int as today_visitors,
+    count(*) filter (where in_yesterday)::int as yesterday_visits,
+    count(distinct visitor_token) filter (where in_yesterday)::int as yesterday_visitors,
+    count(*) filter (where in_d7)::int as d7_visits,
+    count(distinct visitor_token) filter (where in_d7)::int as d7_visitors,
+    count(*) filter (where in_p7)::int as p7_visits,
+    count(distinct visitor_token) filter (where in_p7)::int as p7_visitors,
+    count(*) filter (where in_d30)::int as d30_visits,
+    count(distinct visitor_token) filter (where in_d30)::int as d30_visitors,
+    count(*) filter (where in_p30)::int as p30_visits,
+    count(distinct visitor_token) filter (where in_p30)::int as p30_visitors,
+    count(*) filter (where in_d30 and ordered)::int as d30_ordered,
+    count(*) filter (where in_p30 and ordered)::int as p30_ordered
+from windows

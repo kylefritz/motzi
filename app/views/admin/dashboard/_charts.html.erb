@@ -146,6 +146,30 @@
       }
     });
 
+    // Website traffic: visits per day as bars, distinct visitors as the line.
+    var traffic = data.traffic || [];
+    if (traffic.length) {
+      draw('chart-traffic', {
+        data: {
+          labels: traffic.map(function (d) { return d.label; }),
+          datasets: [
+            { type: 'line', label: 'Visitors', data: traffic.map(function (d) { return d.visitors; }),
+              borderColor: PURPLE, backgroundColor: PURPLE, borderWidth: 2, pointRadius: 0, pointHoverRadius: 3,
+              tension: 0.25, order: 0 },
+            { type: 'bar', label: 'Visits', data: traffic.map(function (d) { return d.visits; }),
+              backgroundColor: WHEAT, borderColor: WHEAT_DEEP, borderWidth: 1, borderRadius: 2, order: 1 }
+          ]
+        },
+        options: {
+          plugins: { legend: legend() },
+          scales: {
+            y: countAxis,
+            x: { grid: { display: false }, ticks: { maxRotation: 0, autoSkip: true, maxTicksLimit: 10 } }
+          }
+        }
+      });
+    }
+
     // Holiday pre-orders: per day and running total, with the days left to the cutoff still blank.
     var holiday = data.holiday;
     if (holiday) {

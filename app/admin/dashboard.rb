@@ -240,7 +240,61 @@ ActiveAdmin.register_page "Dashboard" do
       end
     end
 
-    render "admin/dashboard/charts", data: insights.chart_data
+    # ── Website traffic from Ahoy (DashboardTraffic) ──
+    traffic = DashboardTraffic.new(now: as_of || Time.zone.now)
+    panel "Website traffic", id: "traffic" do
+      para class: "dash-note" do
+        text_node "Visits where the page actually loaded in a browser, so scanners and most bots are left out, "
+        text_node "and so are staff and test accounts and the uptime check. A visitor is one browser; "
+        text_node "a visit ends after 4 hours without activity."
+      end
+      div class: "dash-tiles traffic-tiles" do
+        traffic.tiles.each do |tile|
+          div class: "glance-stat dash-tile tone-#{tile[:tone]}", id: "tile-#{tile[:key]}" do
+            div tile[:label], class: "glance-label"
+            div tile[:value].to_s, class: "glance-num"
+            div tile[:detail], class: "glance-detail" if tile[:detail].present?
+            div tile[:delta], class: "glance-delta tone-#{tile[:tone]}-text" if tile[:delta].present?
+          end
+        end
+      end
+
+      if traffic.any_visits?
+        h4 "Visitors per day, last #{DashboardTraffic::WINDOW_DAYS} days", class: "traffic-heading"
+        div(class: "dash-chart traffic-chart") { canvas id: "chart-traffic" }
+
+        div class: "traffic-tops" do
+          DashboardTraffic::TOP_LISTS.each do |dimension, title|
+            rows = traffic.top(dimension)
+            div class: "traffic-top", id: "traffic-#{dimension}" do
+              h4 title, class: "traffic-heading"
+              if rows.empty?
+                para "Nothing yet.", class: "empty-state"
+              else
+                table class: "traffic-table" do
+                  tbody do
+                    rows.each do |r|
+                      tr do
+                        td class: "traffic-label" do
+                          span class: "traffic-bar", style: "width: #{(r[:share] * 100).round(1)}%"
+                          span r[:label], class: "traffic-text", title: r[:label]
+                        end
+                        td number_with_delimiter(r[:count]), class: "traffic-count"
+                        td(r[:share].positive? && r[:share] < 0.005 ? "<1%" : "#{(r[:share] * 100).round}%", class: "traffic-share")
+                      end
+                    end
+                  end
+                end
+              end
+            end
+          end
+        end
+      else
+        para "No visits recorded in the last #{DashboardTraffic::WINDOW_DAYS} days.", class: "empty-state"
+      end
+    end
+
+    render "admin/dashboard/charts", data: insights.chart_data.merge(traffic: traffic.any_visits? ? traffic.chart_data : [])
 
 
     columns do
