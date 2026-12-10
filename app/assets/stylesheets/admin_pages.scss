@@ -477,9 +477,11 @@ details.ap-item > summary {
   .ap-search-form {
     flex: none;
   }
-  // Member search on a phone: who, how to reach them, their balance
+  // Member search on a phone: who they are and their balance; the rest is
+  // one tap away on the member's page
   body.admin_users.index table.index_table {
     .col-selectable,
+    .col-phone,
     .col-emails,
     .col-last_order,
     .col-actions {
