@@ -43,7 +43,9 @@ export function tabDates(pickupDays: { pickupAt: string }[]): string {
   let prev: (typeof days)[number] | null = null;
   for (const d of days) {
     if (prev && d.hasSame(prev, "day")) continue; // two pickups, one day
-    labels.push(prev && d.hasSame(prev, "month") ? d.toFormat("d") : d.toFormat("L/d"));
+    labels.push(
+      prev && d.hasSame(prev, "month") ? d.toFormat("d") : d.toFormat("L/d")
+    );
     prev = d;
   }
   return labels.join(", ");
