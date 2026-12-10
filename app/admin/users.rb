@@ -90,7 +90,7 @@ ActiveAdmin.register User do
     end
     inputs "Pizza kitchen" do
       input :pizza_chef, label: "Pizza chef",
-            hint: "Opens the pizza kitchen at /pizza/admin (This week, Tonight, labels). Not /admin."
+            hint: "Opens the pizza kitchen at /pizza/admin (Menu, Prep, Orders, Accounting). Not /admin."
     end
     inputs "Danger Zone" do
       input :password

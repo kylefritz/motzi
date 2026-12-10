@@ -17,10 +17,10 @@
     </div>
     <nav class="pk-tabs" aria-label="Pizza kitchen">
       <% tab = content_for(:tab) %>
-      <%= link_to "This week", pizza_kitchen_path, class: "pk-tab", aria: { current: (tab == "week" ? "page" : nil) } %>
-      <%= link_to "What to make", pizza_kitchen_prep_path, class: "pk-tab", aria: { current: (tab == "prep" ? "page" : nil) } %>
-      <%= link_to "Tonight", pizza_kitchen_tonight_path, class: "pk-tab", aria: { current: (tab == "tonight" ? "page" : nil) } %>
-      <%= link_to "Past weeks", pizza_kitchen_past_weeks_path, class: "pk-tab", aria: { current: (tab == "past" ? "page" : nil) } %>
+      <%= link_to "Menu", pizza_kitchen_path, class: "pk-tab", aria: { current: (tab == "week" ? "page" : nil) } %>
+      <%= link_to "Prep", pizza_kitchen_prep_path, class: "pk-tab", aria: { current: (tab == "prep" ? "page" : nil) } %>
+      <%= link_to "Orders", pizza_kitchen_tonight_path, class: "pk-tab", aria: { current: (tab == "tonight" ? "page" : nil) } %>
+      <%= link_to "Accounting", pizza_kitchen_accounting_path, class: "pk-tab", aria: { current: (tab == "accounting" ? "page" : nil) } %>
     </nav>
   </header>
 

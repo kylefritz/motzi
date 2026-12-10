@@ -97,7 +97,10 @@ Rails.application.routes.draw do
     get "tonight", to: "tonight#show", as: :tonight
     post "orders/:id/picked_up", to: "tonight#picked_up", as: :picked_up
     get "labels", to: "labels#show", as: :labels
-    get "past", to: "past_weeks#index", as: :past_weeks
+    # Accounting: a week's sales, Motzi's cut and the chef's payout (Past weeks before)
+    get "accounting", to: "accounting#show", as: :accounting
+    patch "accounting/:id", to: "accounting#update", as: :accounting_cut
+    get "past", to: redirect("/pizza/admin/accounting")
   end
 
   # browser error ingest — accepts a session, posts errors to error_events

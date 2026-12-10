@@ -248,23 +248,81 @@ module PizzaKitchen
     end
   end
 
-  # --- Past weeks ---
+  # --- Accounting ---
 
-  Summary = Struct.new(:menu, :orders, :pies, :pies_by_pizza, :toppings, :credits, :card, keyword_init: true)
+  # One pizza week's sales and the guest chef's payout. Every line is valued
+  # at the prices snapshotted when it was ordered: a line's price is the pie
+  # plus its toppings, so a pie's dollars are the line's price less its
+  # toppings'. A pie paid with credits counts at its menu price too (Motzi
+  # collected that money when the credits were bought); `by_card` and
+  # `by_credits` split the sales so both are visible. Motzi keeps cut_percent
+  # of the sales and the chef gets the rest. Stripe's fees aren't taken out.
+  Accounting = Struct.new(:menu, :orders, :pies, :pizzas, :toppings, :pizza_total, :topping_total,
+                          :sales, :by_card, :by_credits, :credits_spent, :charged,
+                          :cut_percent, :cut, :payout, keyword_init: true)
+  # name, count (pies or toppings), each (the price, or nil when it varied), total
+  AccountingLine = Struct.new(:name, :count, :each_price, :total, keyword_init: true)
 
-  def summary(menu)
-    items = OrderItem.joins(:order).where(orders: { menu_id: menu.id })
-    Summary.new(
-      menu: menu,
-      orders: menu.orders.count,
-      pies: items.sum(:quantity),
-      pies_by_pizza: items.joins(:item).group("items.name").order("items.name").sum(:quantity),
-      toppings: OrderItemModifier.joins(:modifier, order_item: :order)
-                                 .where(orders: { menu_id: menu.id })
-                                 .group("modifiers.name").order("modifiers.name")
-                                 .sum("order_items.quantity"),
-      credits: items.where(orders: { stripe_charge_amount: nil }).sum("order_items.credits * order_items.quantity"),
-      card: menu.orders.marketplace.sum(:stripe_charge_amount)
+  def accounting(menu)
+    lines = OrderItem.joins(:order).where(orders: { menu_id: menu.id })
+                     .includes(:item, :order, order_item_modifiers: :modifier).to_a
+
+    pies = Hash.new { |h, k| h[k] = [] }
+    toppings = Hash.new { |h, k| h[k] = [] }
+    by_card = by_credits = BigDecimal("0")
+    credits_spent = 0
+    lines.each do |line|
+      topping_each = line.order_item_modifiers.sum(BigDecimal("0"), &:price)
+      pies[line.item.name] << [ line.quantity, line.price - topping_each ]
+      line.order_item_modifiers.each { |m| toppings[m.modifier.name] << [ line.quantity, m.price ] }
+
+      dollars = line.price * line.quantity
+      if line.order.stripe_charge_amount.present?
+        by_card += dollars
+      else
+        by_credits += dollars
+        credits_spent += line.credits * line.quantity
+      end
+    end
+
+    pizza_lines = accounting_lines(pies)
+    topping_lines = accounting_lines(toppings)
+    sales = (pizza_lines + topping_lines).sum(BigDecimal("0"), &:total)
+    cut_percent = (menu.motzi_cut_percent || Setting.pizza_motzi_cut_percent).to_d
+    cut = (sales * cut_percent / 100).round(2)
+
+    Accounting.new(
+      menu: menu, orders: lines.map(&:order_id).uniq.size, pies: lines.sum(&:quantity),
+      pizzas: pizza_lines, toppings: topping_lines,
+      pizza_total: pizza_lines.sum(BigDecimal("0"), &:total),
+      topping_total: topping_lines.sum(BigDecimal("0"), &:total),
+      sales: sales, by_card: by_card, by_credits: by_credits, credits_spent: credits_spent,
+      charged: menu.orders.sum(:stripe_charge_amount),
+      cut_percent: cut_percent, cut: cut, payout: sales - cut
     )
+  end
+
+  # { name => [[quantity, unit price], ...] } → AccountingLines by name
+  def accounting_lines(groups)
+    groups.sort_by { |name, _| name.downcase }.map do |name, sales|
+      prices = sales.map(&:last).uniq
+      AccountingLine.new(name: name, count: sales.sum(&:first),
+                         each_price: (prices.first if prices.one?),
+                         total: sales.sum(BigDecimal("0")) { |quantity, price| quantity * price })
+    end
+  end
+
+  # The week Accounting opens on: the newest that has started, else the one
+  # Ezra is working on.
+  def default_accounting_menu(now = Time.zone.now)
+    started = PickupDay.unscoped.where("pickup_at < ?", now).select(:menu_id)
+    menus_newest_first.where(id: started).first || default_menu
+  end
+
+  # The pizza weeks either side of this one, for paging: [earlier, later]
+  def neighbors(menu)
+    key = menu.week_id.downcase
+    [ menus_newest_first.where("LOWER(menus.week_id) < ?", key).first,
+      menus.where("LOWER(menus.week_id) > ?", key).order(Arel.sql("LOWER(menus.week_id)")).first ]
   end
 end

@@ -119,7 +119,7 @@ class PizzaPrepTest < ActionDispatch::IntegrationTest
 
     get "/pizza/admin/prep"
     assert_response :success
-    assert_select ".pk-tab[aria-current=page]", text: "What to make"
+    assert_select ".pk-tab[aria-current=page]", text: "Prep"
     assert_select "section.pk-prep", 2
     assert_select "#night-#{@thu.id}" do
       assert_select ".pk-prep-date", text: "Thu 12/10"
@@ -129,7 +129,7 @@ class PizzaPrepTest < ActionDispatch::IntegrationTest
       assert_select "[data-testid=prep-total] .pk-prep-count", text: "2"
       assert_select "[data-testid=prep-toppings] .pk-prep-row[data-name=Pepperoni] [data-testid=prep-stock]", text: /3 per night · 1 left/
       assert_select "[data-testid=prep-toppings] .pk-prep-row[data-name='Extra basil'] [data-testid=prep-count]", text: "0"
-      assert_select "a[href=?]", "/pizza/admin/tonight?day=#{@thu.id}", text: "Tonight"
+      assert_select "a[href=?]", "/pizza/admin/tonight?day=#{@thu.id}", text: "Orders"
       assert_select ".pk-switch", 4, "a switch per pizza and topping"
     end
     assert_select "#night-#{fri.id} .pk-prep-date", text: "Fri 12/11"

@@ -36,7 +36,7 @@ class PizzaKitchenTest < ActionDispatch::IntegrationTest
 
   # --- who gets in ---
 
-  PAGES = [ "/pizza/admin", "/pizza/admin/tonight", "/pizza/admin/labels", "/pizza/admin/past" ].freeze
+  PAGES = [ "/pizza/admin", "/pizza/admin/tonight", "/pizza/admin/labels", "/pizza/admin/accounting" ].freeze
 
   test "a pizza chef and an admin see every page" do
     [ @chef, users(:kyle) ].each do |user|
@@ -578,23 +578,130 @@ class PizzaKitchenTest < ActionDispatch::IntegrationTest
     assert_select ".pk-label", 12
   end
 
-  # --- Past weeks ---
+  # --- Accounting ---
 
-  test "past weeks total pies, toppings, credits and card" do
+  # A $30 Plain Red with $3 pepperoni by card, and two $30 Sweet & Spicy with
+  # 8 credits: $90 of pizza + $3 of toppings = $93; 10% to Motzi is $9.30.
+  def place_accounting_orders!
     place_order!(user: users(:ljf), time: "18:10", lines: [ [ :plain_red, [ :pepperoni ], 1 ] ], card: 33)
     place_order!(user: users(:kyle), time: "18:30", lines: [ [ :sweet_spicy, [], 2 ] ], card: nil)
     travel_to at("21:00")
+  end
 
+  def ledger(id)
+    css_select("##{id} tr").map { |tr| tr.css("th, td").map { |c| c.text.squish }.join(" ") }
+  end
+
+  test "accounting totals pies and toppings by type, the cut and the payout" do
+    place_accounting_orders!
+    sign_in @chef
+    get "/pizza/admin/accounting"
+    assert_response :success
+    assert_select ".pk-tab[aria-current=page]", text: "Accounting"
+    assert_select "h1", text: "Week of Dec 7"
+
+    assert_equal [ "Pizzas Pies Each Total", "Plain Red Pizza 1 $30.00 $30.00",
+                   "Sweet & Spicy Pizza 2 $30.00 $60.00", "Pizzas $90.00" ], ledger("pizzas")
+    assert_equal [ "Toppings Count Each Total", "Pepperoni 1 $3.00 $3.00", "Toppings $3.00" ], ledger("toppings")
+    assert_equal [ "Sales $93.00", "Paid by card $33.00", "Paid with credits (8 credits) $60.00",
+                   "Motzi's cut (10%) −$9.30", "Payout to the chef $83.70" ], ledger("payout")
+    assert_select "#cut", 0, "only admins change the cut"
+  end
+
+  test "accounting math" do
+    place_accounting_orders!
+    a = PizzaKitchen.accounting(@menu)
+    assert_equal [ 2, 3, 8 ], [ a.orders, a.pies, a.credits_spent ]
+    assert_equal [ 90, 3, 93, 33, 60, 33 ], [ a.pizza_total, a.topping_total, a.sales, a.by_card, a.by_credits, a.charged ]
+    assert_equal [ 10, BigDecimal("9.30"), BigDecimal("83.70") ], [ a.cut_percent, a.cut, a.payout ]
+  end
+
+  test "accounting says varied when a pizza sold at more than one price" do
+    place_order!(user: users(:ljf), time: "18:10", lines: [ [ :plain_red, [], 1 ] ], card: 30)
+    items(:plain_red).update!(price: 32)
+    place_order!(user: users(:kyle), time: "18:30", lines: [ [ :plain_red, [], 1 ] ], card: 32)
+
+    line = PizzaKitchen.accounting(@menu).pizzas.sole
+    assert_equal [ 2, nil, 62 ], [ line.count, line.each_price, line.total ]
+  end
+
+  test "accounting pages by week" do
+    earlier = Menu.create!(name: "Pizza Mazone", week_id: "26w48", menu_type: "preorder")
+    later = Menu.create!(name: "Pizza Mazone", week_id: "26w51", menu_type: "preorder")
+    sign_in @chef
+
+    get "/pizza/admin/accounting", params: { week: @menu.id }
+    assert_select "a[rel=prev][href=?]", "/pizza/admin/accounting?week=#{earlier.id}"
+    assert_select "a[rel=next][href=?]", "/pizza/admin/accounting?week=#{later.id}"
+
+    get "/pizza/admin/accounting", params: { week: earlier.id }
+    assert_select "a[rel=prev]", 0
+    assert_select "p", text: "No orders this week."
+
+    get "/pizza/admin/accounting", params: { week: menus(:week1).id }
+    assert_response :not_found, "only pizza weeks"
+  end
+
+  test "accounting opens on the newest week that has started" do
+    Menu.create!(name: "Pizza Mazone", week_id: "26w51", menu_type: "preorder") # no nights yet
+    travel_to at("19:00")
+    sign_in @chef
+    get "/pizza/admin/accounting"
+    assert_select "h1", text: "Week of Dec 7"
+  end
+
+  test "Past weeks moved to Accounting" do
     sign_in @chef
     get "/pizza/admin/past"
-    assert_response :success
-    row = css_select(".pk-table tbody tr").sole.text.squish
-    assert_equal "Dec 7 26w50 2 3 Plain Red Pizza 1Sweet & Spicy Pizza 2 Pepperoni 1 8 $33.00", row
+    assert_redirected_to "/pizza/admin/accounting"
+  end
 
-    summary = PizzaKitchen.summary(@menu)
-    assert_equal [ 2, 3, 8, 33 ], [ summary.orders, summary.pies, summary.credits, summary.card ]
-    assert_equal({ "Plain Red Pizza" => 1, "Sweet & Spicy Pizza" => 2 }, summary.pies_by_pizza)
-    assert_equal({ "Pepperoni" => 1 }, summary.toppings)
+  test "an admin changes this week's cut and, if asked, the default for new weeks" do
+    place_accounting_orders!
+    sign_in users(:kyle)
+    get "/pizza/admin/accounting"
+    assert_select "#cut input[name='accounting[motzi_cut_percent]'][value='10']"
+
+    patch "/pizza/admin/accounting/#{@menu.id}", params: { accounting: { motzi_cut_percent: "15", default: "0" } }
+    assert_redirected_to "/pizza/admin/accounting?week=#{@menu.id}"
+    assert_equal 15, @menu.reload.motzi_cut_percent
+    assert_equal 10, Setting.pizza_motzi_cut_percent, "this week only"
+    follow_redirect!
+    assert_includes ledger("payout"), "Motzi's cut (15%) −$13.95"
+    assert_includes ledger("payout"), "Payout to the chef $79.05"
+
+    patch "/pizza/admin/accounting/#{@menu.id}", params: { accounting: { motzi_cut_percent: "12.5", default: "1" } }
+    assert_equal 12.5, Setting.pizza_motzi_cut_percent
+    assert_equal BigDecimal("12.5"), Menu.create!(name: "Pizza", week_id: "26w52", menu_type: "preorder").motzi_cut_percent
+    assert_equal BigDecimal("12.5"), @menu.reload.motzi_cut_percent
+
+    patch "/pizza/admin/accounting/#{@menu.id}", params: { accounting: { motzi_cut_percent: "120" } }
+    assert_equal "The cut should be a percent from 0 to 100.", flash[:alert]
+  ensure
+    Setting.pizza_motzi_cut_percent = 10
+  end
+
+  test "a pizza week keeps its cut when the default changes later" do
+    week = Menu.create!(name: "Pizza", week_id: "26w52", menu_type: "preorder")
+    assert_equal 10, week.motzi_cut_percent
+    Setting.pizza_motzi_cut_percent = 20
+    assert_equal 10, week.reload.motzi_cut_percent
+    assert_nil Menu.create!(name: "Bread", week_id: "26w52").motzi_cut_percent, "bread menus have no cut"
+  ensure
+    Setting.pizza_motzi_cut_percent = 10
+  end
+
+  test "a pizza chef can't change the cut" do
+    sign_in @chef
+    patch "/pizza/admin/accounting/#{@menu.id}", params: { accounting: { motzi_cut_percent: "0" } }
+    assert_response :forbidden
+    assert_nil @menu.reload.motzi_cut_percent
+  end
+
+  test "the kitchen's tabs are Menu, Prep, Orders and Accounting" do
+    sign_in @chef
+    get "/pizza/admin"
+    assert_equal %w[Menu Prep Orders Accounting], css_select(".pk-tab").map { |a| a.text.strip }
   end
 
   # --- /admin ---

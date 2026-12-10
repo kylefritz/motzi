@@ -59,10 +59,6 @@ class Pizza::WeeksController < Pizza::BaseController
   private
 
   # Sending to every subscriber is the baker's call: admins only.
-  def forbid_unless_admin!
-    head :forbidden unless current_user&.is_admin?
-  end
-
   # The week picker's choices: this week through 12 weeks out. Weeks that
   # already have a pizza week can't be picked. Starts on @new_menu's week when
   # that's free and in range, else the first free week.

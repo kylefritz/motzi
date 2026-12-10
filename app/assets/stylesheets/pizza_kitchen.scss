@@ -754,22 +754,25 @@ textarea.pk-input {
   }
 }
 
-// --- past weeks ---
-.pk-table-scroll {
-  overflow-x: auto;
-  -webkit-overflow-scrolling: touch;
+// --- accounting ---
+.pk-pager {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 12px;
 }
-.pk-table {
+.pk-ledger {
   border-collapse: collapse;
-  min-width: 640px;
   width: 100%;
-  font-size: 14px;
+  margin-bottom: 20px;
+  font-size: 15px;
   th,
   td {
     text-align: left;
-    vertical-align: top;
-    padding: 8px;
+    padding: 6px 4px;
     border-bottom: 1px solid $line;
+  }
+  tbody th {
+    font-weight: 400;
   }
   thead th {
     font-size: 12px;
@@ -777,10 +780,34 @@ textarea.pk-input {
     letter-spacing: 0.04rem;
     color: $ink-soft;
   }
+  tfoot th,
+  tfoot td {
+    font-weight: 600;
+    border-bottom: 0;
+  }
   .pk-num {
     text-align: right;
     font-variant-numeric: tabular-nums;
+    white-space: nowrap;
   }
+}
+.pk-ledger-sub th {
+  padding-left: 20px;
+  color: $ink-soft;
+  font-size: 14px;
+}
+.pk-ledger-sub td {
+  color: $ink-soft;
+  font-size: 14px;
+}
+.pk-ledger-payout th,
+.pk-ledger-payout td {
+  font-family: $accent;
+  font-size: 20px;
+  text-transform: uppercase;
+  color: $purple;
+  border-bottom: 0;
+  padding-top: 10px;
 }
 
 // --- labels (/pizza/admin/labels) ---

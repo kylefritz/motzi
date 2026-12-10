@@ -25,6 +25,11 @@ class Setting < RailsSettings::Base
   # Settings with var "preorders_public" and value "true".
   field :preorders_public, default: false, type: :boolean
 
+  # Motzi's cut of a new pizza week's sales, in percent (the guest chef gets
+  # the rest). Each week keeps its own rate (menus.motzi_cut_percent); admins
+  # change both on the kitchen's Accounting tab.
+  field :pizza_motzi_cut_percent, default: 10, type: :float
+
   def self.marketing_live?
     homepage == "marketing"
   end

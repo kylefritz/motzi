@@ -12,6 +12,11 @@ class Pizza::BaseController < ApplicationController
 
   private
 
+  # Admin-only kitchen actions (emailing a week, changing Motzi's cut)
+  def forbid_unless_admin!
+    head :forbidden unless current_user&.is_admin?
+  end
+
   # The pizza week in the URL (:week_id), only ever a pre-order menu
   def load_menu
     @menu = PizzaKitchen.menus.find(params[:week_id] || params[:id])
