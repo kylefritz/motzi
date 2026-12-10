@@ -436,6 +436,14 @@ body.marketing .page-hero {
     line-height: 1.55;
     color: rgba($body-text, 0.75);
     margin: 0;
+
+    // an edited intro (MarketingCopy) is paragraphs inside div.lede
+    p {
+      margin: 0;
+    }
+    p + p {
+      margin-top: 0.75em;
+    }
   }
 }
 

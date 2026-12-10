@@ -1,0 +1,54 @@
+require "test_helper"
+
+# The marketing site's editable words (MarketingCopy, Admin → Marketing Site)
+class MarketingCopyTest < ActiveSupport::TestCase
+  def teardown
+    Setting.marketing_copy = {}
+  end
+
+  test "every block shows its original until someone edits it" do
+    assert_equal "Community Bakery", MarketingCopy.text(:home_title)
+    refute MarketingCopy.edited?(:home_title)
+    MarketingCopy::BLOCKS.each do |block|
+      assert block.original.present?, block.key
+      assert MarketingCopy::PAGES.key?(block.page), block.key
+      assert_includes %i[line lines markdown], block.kind, block.key
+    end
+  end
+
+  test "an edit is stored; a blank box or the original text isn't" do
+    changed = MarketingCopy.update!("banner_hours" => "Closed for winter break starting December 24th.\r\n",
+                                    "home_title" => "Community Bakery", "about_title" => "  ")
+    assert_equal [ "banner_hours" ], changed
+    assert_equal({ "banner_hours" => "Closed for winter break starting December 24th." }, Setting.marketing_copy)
+    assert MarketingCopy.edited?(:banner_hours)
+
+    assert_equal [ "banner_hours" ], MarketingCopy.update!("banner_hours" => "")
+    assert_equal({}, Setting.marketing_copy)
+    assert_equal [], MarketingCopy.update!("banner_hours" => "", "nope" => "x")
+  end
+
+  test "a line renders inline; links leaving the site open a new tab" do
+    assert_equal %(Pre-order <a href="/menu">Here</a> + Walk-ins Welcome), MarketingCopy.html(:banner_cta)
+    Setting.marketing_copy = { "banner_cta" => "See [us](https://example.com) & **soon**" }
+    assert_equal %(See <a href="https://example.com" target="_blank" rel="noopener">us</a> &amp; <strong>soon</strong>),
+                 MarketingCopy.html(:banner_cta)
+  end
+
+  test "markdown makes paragraphs and lists; raw HTML is shown as text" do
+    html = MarketingCopy.html(:home_find_us)
+    assert_includes html, "<li>Thursday/Friday — noon to 6pm</li>"
+    assert_includes html, "<strong>2801 Guilford Ave</strong>"
+
+    Setting.marketing_copy = { "home_menu" => "<script>alert(1)</script>" }
+    assert_includes MarketingCopy.html(:home_menu), "&lt;script&gt;"
+  end
+
+  test "the address is one line per line" do
+    assert_equal [ "2801 Guilford Ave", "Baltimore, MD 21218" ], MarketingCopy.lines(:contact_address)
+  end
+
+  test "taglines are one per line" do
+    assert_equal [ "Locally Grown Grains", "Freshly Milled Flour" ], MarketingCopy.lines(:home_taglines)
+  end
+end

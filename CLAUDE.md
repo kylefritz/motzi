@@ -154,6 +154,10 @@ Transactional mail goes out over HTTPS, never SMTP: Railway blocks outbound SMTP
 
 motzibread.com is onboarded to Email Sending (records on `cf-bounce.motzibread.com`, read-only in DNS). Inbound mail stays on Google Workspace (root MX). DMARC is `p=none` with reports in Cloudflare's DMARC Management (dash → motzibread.com → Email → DMARC Management); tighten to `quarantine` once reports show SendGrid, MailerLite, Google and Cloudflare all aligned.
 
+## Marketing site words
+
+The words on the marketing pages (the banner on every page, Home, Our Process, How It Works, Contact Us) are editable in **Admin → Marketing Site** (`app/admin/marketing_site.rb`). Each block and its original text live in `MarketingCopy` (`app/models/marketing_copy.rb`); the views call `copy(:key)`. Edits are stored in `Setting.marketing_copy` (versioned like every Setting) and show right away; a block that's empty or matches its original isn't stored, so the original in code keeps showing. To add an editable block, add it to `MarketingCopy::BLOCKS` and use `copy(:key)` in the view. Markdown is rendered with raw HTML escaped; links leaving the site open in a new tab.
+
 ## Contact form
 
 Marketing-site contact form (`/contact`) emails the bakery via `ContactMailer`.

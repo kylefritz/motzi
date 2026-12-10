@@ -7,43 +7,37 @@
          alt="Illustration of the Motzi bakery interior by Kate Haberer">
   </div>
   <div class="hero-text">
-    <h1>Community Bakery</h1>
-    <p class="hero-line">Locally Grown Grains</p>
-    <p class="hero-line">Freshly Milled Flour</p>
+    <h1><%= copy(:home_title) %></h1>
+    <% MarketingCopy.lines(:home_taglines).each do |line| %>
+      <p class="hero-line"><%= line %></p>
+    <% end %>
   </div>
 </section>
 
 <section class="find-us">
-  <h2>Find Us Here:</h2>
+  <h2><%= copy(:home_find_us_heading) %></h2>
   <div class="find-us-columns">
     <figure>
       <img src="https://motzi.s3.us-east-1.amazonaws.com/public/marketing/0e6926_d691f726677c4cc494d88c9d2537c1b5_mv2.jpg"
            alt="Sesame-crusted loaves on the cooling rack">
     </figure>
     <div>
-      <p>Our storefront at <strong>2801 Guilford Ave</strong></p>
-      <ul>
-        <li>Thursday/Friday &mdash; noon to 6pm</li>
-        <li>Saturday &mdash; 9am to 2pm</li>
-      </ul>
-      <p>Or the <strong>32nd St Farmers&rsquo; Market in Waverly</strong>, Saturday 7am &ndash; noon.</p>
-      <p>Purchase our loaves at <a href="https://www.thewinesource.com" target="_blank" rel="noopener"><strong>The Wine Source</strong></a> (Hampden) &amp; <a href="https://chesapeakefarmtotable.com" target="_blank" rel="noopener"><strong>Chesapeake Farm to Table</strong></a>.</p>
-      <p>Find our bread on the menu: Le Comptoir du Vin, Dutch Courage, &amp; Woodberry Kitchen.</p>
+      <%= copy(:home_find_us) %>
     </div>
   </div>
 </section>
 
 <section class="subscriptions-cta">
-  <h2>Get the Weekly Menu</h2>
-  <p>Sign up and we&rsquo;ll email you the menu each week so you can preorder. Pre-buy credits if you like — a great way to support your local bakery and pay less per loaf.</p>
+  <h2><%= copy(:home_menu_heading) %></h2>
+  <%= copy(:home_menu) %>
   <p class="cta-row"><a href="/subscribe" class="cta-primary">Learn more</a></p>
 </section>
 
 <section class="your-neighbors">
-  <h2>Your Neighbors</h2>
+  <h2><%= copy(:home_neighbors_heading) %></h2>
   <div class="neighbors-columns">
     <div>
-      <p>We&rsquo;re <strong>Maya Mu&ntilde;oz and Russell Trimmer</strong>, bakers and owners. We live next to Motzi and are invested in the community because we love our Charles Village neighborhood of Harwood, Baltimore. We&rsquo;re committed to the future of accessible food in our city by using the best that the Chesapeake region has to offer.</p>
+      <%= copy(:home_neighbors) %>
       <p class="cta-row"><a href="/about" class="cta-primary">About Us</a></p>
     </div>
     <figure>
@@ -54,6 +48,6 @@
 </section>
 
 <section class="follow-ig">
-  <h2>Follow us on Instagram</h2>
+  <h2><%= copy(:home_instagram_heading) %></h2>
   <p><a href="https://www.instagram.com/motzi.bread" target="_blank" rel="noopener">@motzi.bread</a></p>
 </section>

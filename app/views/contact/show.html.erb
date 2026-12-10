@@ -3,16 +3,13 @@
 
 <article class="page-contact">
   <header class="page-hero">
-    <h1>Contact Us</h1>
-    <p class="lede">We'd love to hear from you!</p>
+    <h1><%= copy(:contact_title) %></h1>
+    <p class="lede"><%= copy(:contact_lede) %></p>
   </header>
 
   <section class="contact-details">
-    <address>
-      2801 Guilford Ave<br>
-      Baltimore, MD 21218
-    </address>
-    <p><strong>Phone:</strong> <a href="tel:+14432721515">443-272-1515</a> (Tues – Sat)</p>
+    <address><%= safe_join(MarketingCopy.lines(:contact_address), tag.br) %></address>
+    <p><%= copy(:contact_phone) %></p>
   </section>
 
   <%= form_with model: @message, url: "/contact", local: true, html: { class: "contact-form" } do |f| %>
