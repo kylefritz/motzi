@@ -143,6 +143,35 @@ export function orderTotals(
   return { dollars, credits };
 }
 
+// A pie the order being edited already paid for, at its price then
+export type PaidLine = { itemId: number; modifierIds: number[]; price: number };
+
+const pieKey = (itemId: number, modifierIds: number[]) =>
+  `${itemId}:${[...modifierIds].sort((a, b) => a - b).join(",")}`;
+
+// The dollars of a card order being edited. A pie the order already had (the
+// same pizza with the same toppings) costs what was paid for it, so a price
+// rise since doesn't stop a member moving it to another time; a new pie costs
+// today's price. The server prices it the same way
+// (OrdersController#reject_adding_to_paid_order!).
+export function editTotal(
+  pies: Pie[],
+  items: PreorderItem[],
+  modifiers: PreorderModifier[],
+  paidFor: PaidLine[]
+) {
+  const paid = new Map(
+    paidFor.map((line) => [pieKey(line.itemId, line.modifierIds), line.price])
+  );
+  return pies.reduce(
+    (s, p) =>
+      s +
+      (paid.get(pieKey(p.itemId, p.modifierIds)) ??
+        pieDollars(p, items, modifiers)),
+    0
+  );
+}
+
 // "$30", "$7.50"
 export const dollars = (n: number) =>
   Number.isInteger(n) ? `$${n}` : `$${n.toFixed(2)}`;

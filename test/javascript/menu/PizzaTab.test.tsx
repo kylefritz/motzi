@@ -13,7 +13,13 @@ import React from "react";
 import type { PreorderResponse } from "../../../app/javascript/types/api";
 import { parse, shortTime } from "../../../app/javascript/lib/dates";
 import { SettingsContext } from "menu/Contexts";
-import { chipState, joinAnd, numberWord, pieCredits } from "menu/pizza/logic";
+import {
+  chipState,
+  editTotal,
+  joinAnd,
+  numberWord,
+  pieCredits,
+} from "menu/pizza/logic";
 
 // Pizza night, Thursday 12/10: 6:00–6:30 in 10-minute slots of 2 (#449, #489)
 function pizzaJson(
@@ -216,6 +222,30 @@ test("pie credits, chip states and number words", () => {
   expect(numberWord(2)).toBe("two");
   expect(numberWord(10)).toBe("ten");
   expect(joinAnd(["Thu", "Sat"])).toBe("Thu & Sat");
+});
+
+// Codex review on #501: a card edit prices the pies already on the order at
+// what was paid for them, as the server does (reject_adding_to_paid_order!)
+test("a card edit keeps what was paid for the pies it already had", () => {
+  const { items, modifiers } = pizzaJson();
+  const risen = items.map((i) => (i.id === 100 ? { ...i, price: 35 } : i));
+  const pie = (key: number, itemId: number, modifierIds: number[]) => ({
+    key,
+    itemId,
+    modifierIds,
+  });
+  const paidFor = [{ itemId: 100, modifierIds: [1, 2], price: 33 }];
+
+  // the same pie (toppings in any order) at the $33 paid, not $38 now
+  expect(editTotal([pie(1, 100, [2, 1])], risen, modifiers, paidFor)).toBe(33);
+  // other toppings make it a new pie, at today's price
+  expect(editTotal([pie(1, 100, [1])], risen, modifiers, paidFor)).toBe(38);
+  // a second pie like it is priced the same as the one already paid for
+  expect(
+    editTotal([pie(1, 100, [1, 2]), pie(2, 101, [])], risen, modifiers, paidFor)
+  ).toBe(63);
+  // nothing paid for: today's prices
+  expect(editTotal([pie(1, 100, [1, 2])], risen, modifiers, [])).toBe(38);
 });
 
 test("shows the week's pies and the oven note", async () => {
@@ -812,6 +842,37 @@ test("a card order: edit only up to what was paid, and email to cancel", async (
   expect(screen.getByTestId("pizza-over-paid").textContent).toBe(
     "This would cost more than you paid. Email us at orders@example.com to add to a card order."
   );
+  expect(
+    screen.getByRole<HTMLButtonElement>("button", {
+      name: "Costs more than you paid",
+    }).disabled
+  ).toBe(true);
+});
+
+test("a card order whose pizza went up in price can still change its time", async () => {
+  const risen = pizzaJson();
+  risen.items = risen.items.map((i) =>
+    i.id === 100 ? { ...i, price: 35 } : i
+  );
+  response = { ...risen, member, myOrders: [bookedOrder("card")] };
+  const user = userEvent.setup();
+  await renderTab();
+
+  await user.click(screen.getByRole("button", { name: "Edit" }));
+  await user.click(slot("20"));
+  // Plain Red + Pepperoni is $38 today, but this order paid $33 for it
+  expect(screen.queryByTestId("pizza-over-paid")).toBeNull();
+  expect(
+    within(screen.getByTestId("pizza-bar")).getByText("$33.00")
+  ).toBeTruthy();
+  expect(
+    screen.getByRole<HTMLButtonElement>("button", { name: "Save changes" })
+      .disabled
+  ).toBe(false);
+
+  // a new pie on top of it is still more than was paid
+  await user.click(more("Sweet & Spicy"));
+  expect(screen.getByTestId("pizza-over-paid")).toBeTruthy();
   expect(
     screen.getByRole<HTMLButtonElement>("button", {
       name: "Costs more than you paid",

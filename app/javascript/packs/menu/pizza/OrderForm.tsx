@@ -29,6 +29,7 @@ import {
   capReason,
   chipState,
   dayWindow,
+  editTotal,
   numberWord,
   orderTotals,
   type PayWith,
@@ -115,7 +116,13 @@ export default function OrderForm({
   const chosen = slots.find((s) => s.at === slotAt && s.remaining > 0) ?? null;
   const room = chosen ? slotRoom(chosen, maxPerOrder) : 0;
   const perOrder = maxPerOrder ?? day?.slotCapacity ?? 2;
-  const { dollars: total, credits } = orderTotals(pies, items, modifiers);
+  const totals = orderTotals(pies, items, modifiers);
+  const { credits } = totals;
+  // a card edit prices the pies it already had at what was paid for them
+  const total =
+    editing?.paidWith === "card"
+      ? editTotal(pies, items, modifiers, editing.items)
+      : totals.dollars;
   // an edit spends the credits the order already holds too
   const heldCredits = editing?.paidWith === "credits" ? editing.credits : 0;
   const memberCredits = (member?.credits ?? 0) + heldCredits;
