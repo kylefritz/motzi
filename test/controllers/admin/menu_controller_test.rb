@@ -13,10 +13,65 @@ class Admin::MenuControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
   end
 
+  # The index is a compact list: each row used to carry every item, a sales
+  # table and the pickup days (1,560px wide, ~104,000px tall).
+  test "index is one line per menu, with counts and no per-row sales" do
+    get "/admin/menus"
+    assert_response :success
+    assert_select "table.sales", count: 0
+    assert_select "#index_table_menus ul", count: 0
+    menu = menus(:week2)
+    assert_select "tr#menu_#{menu.id}" do
+      assert_select "td.col-name .status_tag", text: /Current/i
+      assert_select "td.col-pickup_days", text: "Thu, Sat"
+      assert_select "td.col-items", text: "3"
+      assert_select "td.col-orders a[href*='menu_id_eq']", text: menu.orders.count.to_s
+    end
+  end
+
+  test "index doesn't run more queries as menus are added" do
+    add_menu = lambda do |week_id|
+      menu = Menu.create!(name: "extra #{week_id}", week_id: week_id)
+      menu.pickup_days.create!(pickup_at: 1.week.from_now, order_deadline_at: 6.days.from_now)
+      menu.menu_items.create!(item: items(:classic))
+    end
+    add_menu.call("98w01") # a write, so the baseline isn't answered from the query cache
+    before = count_queries { get "/admin/menus" }
+    %w[98w02 98w03 98w04].each(&add_menu)
+    after = count_queries { get "/admin/menus" }
+    assert_operator after, :<=, before + 1, "three more menus must not cost a query (or more) each"
+  end
+
   test "get show" do
     obj = menus(:week2)
     get "/admin/menus/#{obj.id}"
     assert_response :success
+  end
+
+  # The builder used to sit in a cell of the attributes table, under Sales and
+  # three long notes.
+  test "show puts the builder in its own panel, above the notes and sales" do
+    menu = menus(:week2)
+    menu.update!(subscriber_note: "Hello *subscribers*, this week we have rye. " * 5, menu_note: "", day_of_note: nil)
+    get "/admin/menus/#{menu.id}"
+    assert_response :success
+
+    assert_select ".attributes_table #react-builder", count: 0
+    assert_select "#menu-builder.panel #react-builder"
+    assert_select ".attributes_table .row-week_id .status_tag", text: /Current/i
+    assert_select ".attributes_table form[action$='/test_email'] button", text: "Send yourself a test menu email"
+
+    # notes: closed <details>, with the start of the note in the summary
+    assert_select "#menu-notes details:not([open])", count: 1
+    assert_select "#menu-notes details summary", text: /\ASubscriber note: Hello subscribers, this week.*\.\.\.\z/
+    assert_select "#menu-notes details em", text: "subscribers"
+    assert_select "#menu-notes p", text: /Menu note: none/
+    assert_select "#menu-notes a[href='/admin/menus/#{menu.id}/edit']", text: "Edit notes"
+
+    # sales once (the "Pay what you can" panel repeated the same table)
+    assert_select "table.sales", count: 1
+    order = css_select("#menu-builder, #menu-notes, table.sales").map { |node| node["id"] || node["class"] }
+    assert_equal %w[menu-builder menu-notes sales], order
   end
 
   test "get show after menu has been emailed" do
@@ -266,6 +321,166 @@ class Admin::MenuControllerTest < ActionDispatch::IntegrationTest
     assert menu.menu_items.find_by!(item: items(:donuts)).pay_what_you_can
   end
 
+  test "builder adds an item at the end, on the days given, with limits" do
+    menu = menus(:week2)
+    thursday, saturday = pickup_days(:w2_d1_thurs), pickup_days(:w2_d2_sat)
+    post "/admin/menus/#{menu.id}/menu_item.json", params: {
+      itemId: items(:pumpkin).id, subscriber: true, marketplace: false, payWhatYouCan: true,
+      pickupDayIds: [ thursday.id, saturday.id ], limits: { thursday.id.to_s => 12, saturday.id.to_s => 0 }
+    }, as: :json
+    assert_response :success
+    validate_json_schema :admin_menu_builder, @response.body
+
+    json = JSON.parse(@response.body)
+    added = json["menuItems"].last
+    assert_equal "Pumpkin", added["name"], "appended to the end of the menu"
+    assert_equal added["menuItemId"], json["addedMenuItemId"]
+    assert_equal [ true, false ], added.values_at("subscriber", "marketplace")
+    assert_equal({ thursday.id => 12, saturday.id => 0 }, added["pickupDays"].to_h { |d| [ d["pickupDayId"], d["limit"] ] })
+    assert_equal [ 1, 2, 3, 4 ], json["menuItems"].map { |mi| mi["sortOrder"] }, "the unsorted menu was numbered"
+  end
+
+  test "builder adds an item with a weekly limit (undo of a removed weekly item)" do
+    menu = menus(:week3)
+    post "/admin/menus/#{menu.id}/menu_item.json", params: {
+      itemId: items(:donuts).id, pickupDayIds: menu.pickup_days.pluck(:id), limitType: "week", weeklyLimit: 20, sortOrder: 7
+    }, as: :json
+    assert_response :success
+    assert_equal [ "week", 20, 7 ], menu.menu_items.find_by!(item: items(:donuts)).values_at(:limit_type, :weekly_limit, :sort_order)
+  end
+
+  test "builder refuses to add an item that's already on the menu" do
+    menu = menus(:week2)
+    assert_no_difference "MenuItem.count" do
+      post "/admin/menus/#{menu.id}/menu_item.json", params: {
+        itemId: items(:rye).id, subscriber: true, marketplace: true, pickupDayIds: menu.pickup_days.pluck(:id)
+      }, as: :json
+    end
+    assert_response :unprocessable_content
+    assert_equal({ "error" => "Rye Five Ways is already on this menu." }, JSON.parse(@response.body))
+  end
+
+  test "builder add with an item that's gone is a 422 with words" do
+    post "/admin/menus/#{menus(:week2).id}/menu_item.json", params: { itemId: 0, pickupDayIds: [] }, as: :json
+    assert_response :unprocessable_content
+    assert_match "isn't in the item list", JSON.parse(@response.body)["error"]
+  end
+
+  test "builder JSON counts what members have ordered of each item" do
+    menu = menus(:week1)
+    get "/admin/menus/#{menu.id}/menu_builder.json"
+    assert_response :success
+    counts = JSON.parse(@response.body)["menuItems"].to_h { |mi| [ mi["itemId"], mi["orderedCount"] ] }
+    expected = menu.order_items.group(:item_id).sum(:quantity)
+    assert expected.values.sum.positive?, "the fixture menu has orders"
+    assert_equal menu.menu_items.to_h { |mi| [ mi.item_id, expected.fetch(mi.item_id, 0) ] }, counts
+  end
+
+  test "builder JSON gives the week's Thursday as the first pickup date, and no list of menus" do
+    menu = menus(:week2)
+    get "/admin/menus/#{menu.id}/menu_builder.json"
+    json = JSON.parse(@response.body)
+    assert_equal menu.week_id, json["weekId"]
+    assert_equal (Time.zone.from_week_id(menu.week_id) + 4.days).to_date.iso8601, json["defaultPickupDate"]
+    assert Date.parse(json["defaultPickupDate"]).thursday?
+    assert_nil json["addedMenuItemId"]
+    assert_equal [], json["recentMenus"], "moved to copy_sources.json"
+  end
+
+  test "builder JSON doesn't run a query per menu item" do
+    menu = menus(:week2)
+    # a write first, so the baseline isn't answered from the query cache
+    MenuItemAdder.call(menu: menu, item: items(:plain_red), pickup_day_ids: menu.pickup_days.pluck(:id))
+    before = count_queries { get "/admin/menus/#{menu.id}/menu_builder.json" }
+    [ items(:pumpkin), items(:almond_cake), items(:matzo_toffee) ].each do |item|
+      MenuItemAdder.call(menu: menu, item: item, pickup_day_ids: menu.pickup_days.pluck(:id))
+    end
+    after = count_queries { get "/admin/menus/#{menu.id}/menu_builder.json" }
+    assert_operator after, :<=, before
+  end
+
+  test "copy_sources lists the other menus, newest first, and suggests last week's" do
+    menu = menus(:week3)
+    get "/admin/menus/#{menu.id}/copy_sources.json"
+    assert_response :success
+    validate_json_schema :admin_copy_sources, @response.body
+    json = JSON.parse(@response.body)
+    refute_includes json["menus"].map { |m| m["id"] }, menu.id
+    assert_equal json["menus"].map { |m| m["weekId"].downcase }.sort.reverse, json["menus"].map { |m| m["weekId"].downcase }
+    week2 = json["menus"].find { |m| m["id"] == menus(:week2).id }
+    assert_equal({ "name" => menus(:week2).name, "pickupDaysLabel" => "Thu, Sat", "itemCount" => 3 },
+                 week2.slice("name", "pickupDaysLabel", "itemCount"))
+    assert_equal menus(:week2).id, json["suggestedId"], "the newest regular menu before this week that has items"
+  end
+
+  test "create_item makes a new item with a photo and puts it on the menu" do
+    menu = menus(:week2)
+    days = menu.pickup_days.pluck(:id)
+    assert_difference [ "Item.count", "MenuItem.count" ], 1 do
+      assert_difference "MenuItemPickupDay.count", 2 do
+        post "/admin/menus/#{menu.id}/create_item.json", params: {
+          name: " Olive  Loaf ", description: "Castelvetrano olives", price: "7.50", credits: "2",
+          image: fixture_file_upload("bread-corn.jpg", "image/jpeg"),
+          subscriber: "true", marketplace: "false", pay_what_you_can: "false", pickup_day_ids: days
+        }
+      end
+    end
+    assert_response :success
+    validate_json_schema :admin_menu_builder, @response.body
+
+    item = Item.find_by!(name: "Olive Loaf")
+    assert_equal [ "Castelvetrano olives", 7.5, 2 ], [ item.description, item.price.to_f, item.credits ]
+    assert item.image.attached?
+    assert_equal "olive-loaf.jpg", item.image.filename.to_s, "named after the item"
+
+    json = JSON.parse(@response.body)
+    added = json["menuItems"].find { |mi| mi["menuItemId"] == json["addedMenuItemId"] }
+    assert_equal [ "Olive Loaf", 7.5, 2, true, false, false ],
+                 added.values_at("name", "price", "credits", "subscriber", "marketplace", "payWhatYouCan")
+    assert_match %r{/olive-loaf\.jpg\z}, added["image"]
+    assert_equal days.sort, added["pickupDays"].map { |d| d["pickupDayId"] }.sort
+    assert_equal json["menuItems"].last, added
+
+    # and it's in the picker's list for the next menu
+    get "/admin/items.json"
+    assert_includes JSON.parse(@response.body)["items"].map { |i| i["name"] }, "Olive Loaf"
+  end
+
+  test "create_item says what's missing and saves nothing" do
+    menu = menus(:week2)
+    assert_no_difference [ "Item.count", "MenuItem.count" ] do
+      post "/admin/menus/#{menu.id}/create_item.json", params: { name: "", price: "0", credits: "0", pickup_day_ids: [] }
+    end
+    assert_response :unprocessable_content
+    json = JSON.parse(@response.body)
+    assert_equal({ "name" => "Name is needed.", "price" => "Price must be more than $0.",
+                   "credits" => "Credits must be 1 or more." }, json["errors"])
+    assert_equal "Name is needed.", json["error"]
+  end
+
+  test "create_item points at the item that already has the name" do
+    menu = menus(:week3)
+    assert_no_difference "Item.count" do
+      post "/admin/menus/#{menu.id}/create_item.json", params: { name: "classic", price: "5", credits: "1" }
+      assert_equal "There's already an item called Classic. Add that one instead.", JSON.parse(@response.body)["errors"]["name"]
+      post "/admin/menus/#{menus(:week2).id}/create_item.json", params: { name: "CLASSIC", price: "5", credits: "1" }
+      assert_equal "Classic is already on this menu.", JSON.parse(@response.body)["errors"]["name"]
+    end
+    assert_response :unprocessable_content
+  end
+
+  test "create_item refuses a photo that isn't a picture" do
+    menu = menus(:week2)
+    assert_no_difference [ "Item.count", "MenuItem.count", "ActiveStorage::Blob.count" ] do
+      post "/admin/menus/#{menu.id}/create_item.json", params: {
+        name: "Letterpress Loaf", price: "6", credits: "1",
+        image: fixture_file_upload("letterpress.pdf", "image/jpeg")
+      }
+    end
+    assert_response :unprocessable_content
+    assert_equal({ "photo" => "Photo needs to be a picture (JPEG, PNG, HEIC or WebP)." }, JSON.parse(@response.body)["errors"])
+  end
+
   test "builder removes one pickup day from a menu item" do
     menu = menus(:week2)
     menu_item = menu_items(:w2_rye)
@@ -472,5 +687,15 @@ class Admin::MenuControllerTest < ActionDispatch::IntegrationTest
     assert_equal "Source subscriber note", target.subscriber_note
     assert_equal "Source menu note", target.menu_note
     assert_equal "Source day note", target.day_of_note
+  end
+
+  test "copy_from twice doesn't add the items a second time" do
+    original, target = menus(:week1), Menu.create!(name: "Copy Target", week_id: "26w21", menu_type: "regular")
+    post "/admin/menus/#{target.id}/copy_from", params: { original_menu_id: original.id }
+    assert_no_difference [ "MenuItem.count", "PickupDay.count", "MenuItemPickupDay.count" ] do
+      post "/admin/menus/#{target.id}/copy_from", params: { original_menu_id: original.id }
+    end
+    assert_redirected_to "/admin/menus/#{target.id}"
+    assert_equal original.menu_items.pluck(:item_id).sort, target.menu_items.pluck(:item_id).sort
   end
 end

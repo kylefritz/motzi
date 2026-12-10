@@ -52,7 +52,8 @@ class Menu < ApplicationRecord
   end
 
   def first_pickup_at
-    pickup_days.minimum(:pickup_at)
+    # no query when the days are already loaded (the admin index lists many menus)
+    pickup_days.loaded? ? pickup_days.map(&:pickup_at).min : pickup_days.minimum(:pickup_at)
   end
 
   # The week the menu is actually picked up in, by its first pickup day; nil
@@ -338,7 +339,9 @@ class Menu < ApplicationRecord
       my_menu_items = my_menu_items.includes(includes)
     end
 
-    my_menu_items.sort_by { |mi| mi.sort_order.nil? ? 1_000 : mi.sort_order }
+    # id breaks ties (several items without a sort order, or with the same
+    # one), so the order is the same on every load.
+    my_menu_items.sort_by { |mi| [ mi.sort_order.nil? ? 1_000 : mi.sort_order, mi.id || 0 ] }
   end
 
   def copy_from(original_menu, options = {})
@@ -349,14 +352,19 @@ class Menu < ApplicationRecord
     # if there are already items in this menu, append these new ones to the end by offsetting the sort order index
     sort_offset = self.menu_items.pluck(:sort_order).compact.max || 0
 
+    # An item already on this menu stays as it is: copying the same menu twice
+    # (or copying into a menu that's partly built) used to add it again.
+    already_here = self.menu_items.pluck(:item_id).to_set
+
     menu_item_map = {}
-    original_menu.sorted_menu_items.each_with_index do |original_mi, index|
+    to_copy = original_menu.sorted_menu_items.reject { |mi| already_here.include?(mi.item_id) }
+    to_copy.each_with_index do |original_mi, index|
       new_mi = self.menu_items.create!(
         item_id: original_mi.item_id,
         subscriber: original_mi.subscriber,
         marketplace: original_mi.marketplace,
         pay_what_you_can: original_mi.pay_what_you_can,
-        sort_order: sort_offset + index,
+        sort_order: sort_offset + index + 1,
         limit_type: original_mi.limit_type,
         weekly_limit: original_mi.weekly_limit&.positive? ? original_mi.weekly_limit : nil,
       )

@@ -17,6 +17,12 @@ ActiveAdmin.register Item do
         collection
       end
     end
+
+    # The builder's item picker needs every active item: a page of 250 would
+    # drop the rest without a word.
+    def apply_pagination(chain)
+      request.format.json? ? chain : super
+    end
   end
 
   filter :menus
@@ -55,7 +61,6 @@ ActiveAdmin.register Item do
     end
     column :description
     column :created_at
-    column :updated_at
     actions
   end
 
@@ -97,9 +102,9 @@ ActiveAdmin.register Item do
       end
 
       if resource.deletable?
-        para link_to("Delete permanently", delete_item_admin_item_path(resource), method: :delete, class: "button", style: "background: #b00; border-color: #b00;", data: { confirm: "Permanently delete #{resource.name}? This cannot be undone." })
+        para link_to("Delete permanently", delete_item_admin_item_path(resource), method: :delete, class: "action-danger", data: { confirm: "Permanently delete #{resource.name}? This cannot be undone." })
       else
-        para "This item cannot be deleted because it has #{resource.menu_items.count} menu appearances and #{resource.order_items.count} orders.", style: "color: #999; font-size: 13px;"
+        para em("This item cannot be deleted because it has #{resource.menu_items.count} menu appearances and #{resource.order_items.count} orders.")
       end
     end
 

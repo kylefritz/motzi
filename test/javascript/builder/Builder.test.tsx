@@ -1,6 +1,7 @@
 import React from "react";
 import { beforeEach, expect, mock, test } from "bun:test";
 import {
+  act,
   render,
   screen,
   fireEvent,
@@ -9,14 +10,16 @@ import {
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
+type Menu = typeof menuResponse;
+
 const menuResponse = {
   id: 42,
   orderingDeadlineText: "Order by Tuesday",
   leadtimeHours: 27,
-  recentMenus: [
-    { id: 41, name: "week1", weekId: "24w01", pickupDaysLabel: "Wed, Fri" },
-    { id: 40, name: "week0", weekId: "23w52", pickupDaysLabel: "Thu" },
-  ],
+  weekId: "24w02",
+  defaultPickupDate: "2024-01-11",
+  addedMenuItemId: null as number | null,
+  recentMenus: [],
   pickupDays: [
     {
       id: 1,
@@ -45,14 +48,16 @@ const menuResponse = {
       payWhatYouCan: true,
       sortOrder: 1,
       limitType: "day",
-      weeklyLimit: null,
+      weeklyLimit: null as number | null,
+      orderedCount: 0,
       pickupDays: [
         {
           id: 501,
+          pickupDayId: 1,
           pickupAt: "2024-01-10T10:00:00Z",
           orderDeadlineAt: "2024-01-09T10:00:00Z",
           deadlineText: "Wed 10am",
-          limit: 10,
+          limit: 10 as number | null,
         },
       ],
     },
@@ -67,16 +72,18 @@ const menuResponse = {
       subscriber: false,
       marketplace: true,
       payWhatYouCan: true,
-      sortOrder: null,
+      sortOrder: null as number | null,
       limitType: "week",
-      weeklyLimit: 20,
+      weeklyLimit: 20 as number | null,
+      orderedCount: 12,
       pickupDays: [
         {
           id: 502,
+          pickupDayId: 1,
           pickupAt: "2024-01-10T10:00:00Z",
           orderDeadlineAt: "2024-01-09T10:00:00Z",
           deadlineText: "Wed 10am",
-          limit: 6,
+          limit: 6 as number | null,
         },
       ],
     },
@@ -85,30 +92,49 @@ const menuResponse = {
 
 const itemsResponse = {
   items: [
-    { id: 100, name: "Sourdough", description: "Tangy loaf", imagePath: null },
-    { id: 101, name: "Baguette", description: "Classic", imagePath: null },
-    { id: 102, name: "Ciabatta", description: "Chewy", imagePath: null },
+    { id: 100, name: "Sourdough", description: "Tangy loaf", imagePath: null, price: 5, credits: 1 }, // prettier-ignore
+    { id: 101, name: "Baguette", description: "Classic", imagePath: null, price: 4, credits: 1 }, // prettier-ignore
+    { id: 102, name: "Ciabatta", description: "Chewy", imagePath: null, price: 5, credits: 1 }, // prettier-ignore
+    { id: 103, name: "Seeded Rye", description: "Caraway", imagePath: null, price: 6, credits: 2 }, // prettier-ignore
+    { id: 104, name: "Challah", description: "Braided, chewy crumb", imagePath: null, price: 5, credits: 1 }, // prettier-ignore
   ],
 };
+
+const copySourcesResponse = {
+  menus: [
+    { id: 41, name: "week1", weekId: "24w01", pickupDaysLabel: "Wed, Fri", itemCount: 9 }, // prettier-ignore
+    { id: 40, name: "week0", weekId: "23w52", pickupDaysLabel: "Thu", itemCount: 0 }, // prettier-ignore
+  ],
+  suggestedId: 41,
+};
+
+// What menu_builder.json answers; a test swaps it to stand in for the server
+// after a change.
+let currentMenu: Menu = menuResponse;
+
+function menuWith(change: (menu: Menu) => void): Menu {
+  const copy = JSON.parse(JSON.stringify(menuResponse)) as Menu;
+  change(copy);
+  return copy;
+}
 
 const getMock = mock((url) => {
   if (url === "/admin/items.json") {
     return Promise.resolve({ data: itemsResponse });
   }
   if (String(url).includes("menu_builder.json")) {
-    return Promise.resolve({ data: menuResponse });
+    return Promise.resolve({ data: currentMenu });
+  }
+  if (String(url).includes("copy_sources.json")) {
+    return Promise.resolve({ data: copySourcesResponse });
   }
   return Promise.reject(new Error(`Unexpected GET ${url}`));
 });
 const postMock = mock((..._args: unknown[]) =>
-  Promise.resolve({ data: menuResponse })
+  Promise.resolve({ data: currentMenu as unknown })
 );
-const patchMock = mock((..._args: unknown[]) =>
-  Promise.resolve({ data: menuResponse })
-);
-const deleteMock = mock((..._args: unknown[]) =>
-  Promise.resolve({ data: menuResponse })
-);
+const patchMock = mock((..._args: unknown[]) => Promise.resolve({ data: {} }));
+const deleteMock = mock((..._args: unknown[]) => Promise.resolve({ data: {} }));
 
 mock.module("axios", () => ({
   default: {
@@ -147,6 +173,9 @@ if (!window.matchMedia) {
 
 window.history.pushState({}, "", "/admin/menus/42");
 
+const confirmSpy = mock(() => true);
+const alertSpy = mock(() => {});
+
 beforeEach(() => {
   // The axios mocks are module-level, so clear recorded calls between tests
   // to keep "not called" assertions independent of test order.
@@ -154,14 +183,25 @@ beforeEach(() => {
   postMock.mockClear();
   patchMock.mockClear();
   deleteMock.mockClear();
-  window.confirm = mock(() => true);
+  currentMenu = menuResponse;
+  // The builder asks its questions in the page: no browser dialogs at all.
+  confirmSpy.mockClear();
+  alertSpy.mockClear();
+  window.confirm = confirmSpy;
+  window.alert = alertSpy;
 });
 
 async function renderBuilder() {
   const { default: MenuBuilder } = await import("builder/Builder");
   render(<MenuBuilder />);
-  // Builder shows "Loading" until both GETs resolve.
+  // Builder shows "Loading the menu…" until both GETs resolve.
   await screen.findByRole("heading", { name: "Pickup days" });
+}
+
+function menuLoads() {
+  return getMock.mock.calls.filter(([url]) =>
+    String(url).includes("menu_builder.json")
+  ).length;
 }
 
 function pickupDayCard(label: string) {
@@ -173,151 +213,563 @@ function pickupDayCard(label: string) {
   return within(card);
 }
 
+// An item's row, opened to its controls.
+async function openItem(itemId: number) {
+  const row = await screen.findByTestId(`menu-item-card-${itemId}`);
+  const card = within(row);
+  await userEvent.click(card.getByRole("button", { name: "Edit" }));
+  return card;
+}
+
+function addBar() {
+  return screen.getByRole("combobox", {
+    name: "Add an item",
+  }) as HTMLInputElement;
+}
+
+// What the add bar's results say, without the decorative thumbnails.
+function results() {
+  return within(screen.getByRole("listbox"))
+    .getAllByRole("option")
+    .map((el) => {
+      const copy = el.cloneNode(true) as HTMLElement;
+      copy.querySelectorAll("[aria-hidden]").forEach((node) => node.remove());
+      return copy.textContent;
+    });
+}
+
+function feedback() {
+  return screen
+    .getAllByRole("status")
+    .find((el) => el.getAttribute("aria-label") !== "Save status")!;
+}
+
+test("shows the menu's facts, and rows instead of cards", async () => {
+  await renderBuilder();
+
+  expect(screen.getByText("2 items")).toBeTruthy();
+  expect(screen.getByText("Wed 1/10 · orders close Tue 10a")).toBeTruthy();
+  expect(screen.getByText("Members see: Order by Tuesday")).toBeTruthy();
+
+  // each row says what's set, in words
+  const sourdough = within(screen.getByTestId("menu-item-card-100"));
+  expect(sourdough.getByText("$5.00 · 1 credit")).toBeTruthy();
+  expect(
+    sourdough.getByText("Wed only · Subscribers + Marketplace · limit 10/day")
+  ).toBeTruthy();
+  const baguette = within(screen.getByTestId("menu-item-card-101"));
+  expect(
+    baguette.getByText("Wed only · Marketplace only · 20 per week")
+  ).toBeTruthy();
+  expect(baguette.getByText("12 ordered")).toBeTruthy();
+  expect(sourdough.queryByText(/ordered/)).toBeNull();
+
+  // the controls are a click away
+  expect(sourdough.queryByRole("checkbox", { name: "Marketplace" })).toBeNull();
+});
+
 test("edits menu items", async () => {
   const user = userEvent.setup();
   await renderBuilder();
+  const card = await openItem(100);
 
-  // Clear all menu items.
-  const confirmSpy = mock(() => true);
-  window.confirm = confirmSpy;
-  await user.click(screen.getByRole("button", { name: /Clear all/i }));
-  expect(confirmSpy).toHaveBeenCalled();
-  expect(postMock).toHaveBeenCalledWith(
-    "/admin/menus/42/remove_menu_items.json"
-  );
-
-  // Toggle marketplace on an item card.
-  const card = within(await screen.findByTestId("menu-item-card-100"));
-
-  await user.click(card.getByLabelText("Marketplace"));
+  // Toggle marketplace on an item row: saved at once, shown at once.
+  await user.click(card.getByRole("checkbox", { name: "Marketplace" }));
   expect(patchMock).toHaveBeenCalledWith("/admin/menu_items/10.json", {
     marketplace: false,
   });
+  expect(
+    card.getByText("Wed only · Subscribers only · limit 10/day")
+  ).toBeTruthy();
 
   // Turn off pay what you can: the price becomes a fixed minimum.
   expect(card.getByText(/\$5.00 is the suggested price/)).toBeTruthy();
-  await user.click(card.getByLabelText("Pay what you can"));
+  await user.click(card.getByRole("checkbox", { name: "Pay what you can" }));
   expect(patchMock).toHaveBeenCalledWith("/admin/menu_items/10.json", {
     payWhatYouCan: false,
   });
+  expect(card.getByText(/\$5.00 is the minimum at checkout/)).toBeTruthy();
 
-  // Update sort order.
-  const sortOrderInput = card
-    .getByText("Sort Order")
-    .closest("label")
-    ?.querySelector("input");
-  if (!sortOrderInput) {
-    throw new Error("Expected Sort Order input to be present");
-  }
-  fireEvent.change(sortOrderInput, {
-    target: { value: "3", valueAsNumber: 3 },
-  });
-  expect(patchMock).toHaveBeenCalledWith("/admin/menu_items/10.json", {
-    sortOrder: 3,
-  });
-
-  // Update per-pickup-day limit.
-  const limitInput = card
-    .getByText("limit:")
-    .closest("label")
-    ?.querySelector("input");
-  if (!limitInput) {
-    throw new Error("Expected limit input to be present");
-  }
-  fireEvent.change(limitInput, { target: { value: "12" } });
-  await user.click(card.getByRole("button", { name: "Save" }));
-  expect(patchMock).toHaveBeenCalledWith(
-    "/admin/menu_item_pickup_days/501.json",
-    { limit: 12 }
+  // Update per-pickup-day limit: no Save button, it saves when you leave it.
+  const limitInput = card.getByLabelText("Wed limit") as HTMLInputElement;
+  expect(limitInput.value).toBe("10");
+  await user.clear(limitInput);
+  await user.type(limitInput, "12");
+  expect(card.queryByRole("button", { name: "Save" })).toBeNull();
+  await user.tab();
+  await waitFor(() =>
+    expect(patchMock).toHaveBeenCalledWith(
+      "/admin/menu_item_pickup_days/501.json",
+      { limit: 12 }
+    )
   );
+
+  // Take the item off a pickup day, and put it on another.
+  await user.click(card.getByRole("checkbox", { name: "Wed" }));
+  expect(postMock).toHaveBeenCalledWith(
+    "/admin/menus/42/remove_menu_item_pickup_day.json",
+    { menuItemId: 10, pickupDayId: 1 }
+  );
+  await user.click(card.getByRole("checkbox", { name: "Fri" }));
+  expect(postMock).toHaveBeenCalledWith("/admin/menu_item_pickup_days.json", {
+    menuItemId: 10,
+    pickupDayId: 2,
+  });
 
   // Remove an item from the menu.
   await user.click(card.getByTitle("remove from menu"));
-  expect(postMock).toHaveBeenCalledWith(
-    "/admin/menus/42/remove_menu_item.json",
-    {
-      itemId: 100,
-    }
+  await waitFor(() =>
+    expect(postMock).toHaveBeenCalledWith(
+      "/admin/menus/42/remove_menu_item.json",
+      { itemId: 100 }
+    )
+  );
+  expect(confirmSpy).not.toHaveBeenCalled();
+});
+
+test("a number field saves once on blur, not once per keystroke", async () => {
+  const user = userEvent.setup();
+  await renderBuilder();
+  const card = await openItem(100);
+
+  const limitInput = card.getByLabelText("Wed limit");
+  await user.clear(limitInput);
+  await user.type(limitInput, "125");
+  expect(patchMock).not.toHaveBeenCalled();
+  await user.tab();
+
+  await waitFor(() => expect(patchMock).toHaveBeenCalledTimes(1));
+  expect(patchMock).toHaveBeenCalledWith(
+    "/admin/menu_item_pickup_days/501.json",
+    { limit: 125 }
+  );
+  // and the menu isn't fetched again for it
+  expect(menuLoads()).toBe(1);
+  expect(await screen.findByText("Saved")).toBeTruthy();
+});
+
+test("a number field saves on Enter, a pause in typing, and reverts on Escape", async () => {
+  const user = userEvent.setup();
+  await renderBuilder();
+  const card = await openItem(100);
+  const limitInput = card.getByLabelText("Wed limit") as HTMLInputElement;
+
+  await user.clear(limitInput);
+  await user.type(limitInput, "7{Enter}");
+  await waitFor(() =>
+    expect(patchMock).toHaveBeenCalledWith(
+      "/admin/menu_item_pickup_days/501.json",
+      { limit: 7 }
+    )
+  );
+
+  // Escape puts back the saved value and saves nothing
+  patchMock.mockClear();
+  await user.type(limitInput, "99{Escape}");
+  expect(limitInput.value).toBe("7");
+  await user.tab();
+  expect(patchMock).not.toHaveBeenCalled();
+
+  // left alone for a moment, it saves itself (600ms after the last key)
+  await user.click(limitInput);
+  await user.type(limitInput, "3");
+  expect(patchMock).not.toHaveBeenCalled();
+  await waitFor(
+    () =>
+      expect(patchMock).toHaveBeenCalledWith(
+        "/admin/menu_item_pickup_days/501.json",
+        { limit: 73 }
+      ),
+    { timeout: 2000 }
+  );
+  await user.tab();
+  expect(patchMock).toHaveBeenCalledTimes(1);
+});
+
+test("a limit of 0 shows as 0 (sold out), blank is no limit", async () => {
+  const user = userEvent.setup();
+  currentMenu = menuWith((menu) => {
+    menu.menuItems[0].pickupDays[0].limit = 0;
+  });
+  await renderBuilder();
+  const card = await openItem(100);
+
+  const limitInput = card.getByLabelText("Wed limit") as HTMLInputElement;
+  expect(limitInput.value).toBe("0");
+  expect(
+    card.getByText("Wed only · Subscribers + Marketplace · limit 0/day")
+  ).toBeTruthy();
+
+  await user.clear(limitInput);
+  await user.tab();
+  await waitFor(() =>
+    expect(patchMock).toHaveBeenCalledWith(
+      "/admin/menu_item_pickup_days/501.json",
+      { limit: null }
+    )
+  );
+
+  await user.type(limitInput, "0");
+  await user.tab();
+  await waitFor(() =>
+    expect(patchMock).toHaveBeenCalledWith(
+      "/admin/menu_item_pickup_days/501.json",
+      { limit: 0 }
+    )
   );
 });
 
 test("switches an item's limit from per day to per week", async () => {
   const user = userEvent.setup();
   await renderBuilder();
-  const card = within(await screen.findByTestId("menu-item-card-100"));
+  const card = await openItem(100);
 
   expect(
-    (card.getByLabelText("Per day") as HTMLInputElement).checked
+    (card.getByRole("radio", { name: "Per day" }) as HTMLInputElement).checked
   ).toBeTrue();
   expect(card.queryByLabelText("limit per week")).toBeNull();
 
-  await user.click(card.getByLabelText("Per week"));
+  await user.click(card.getByRole("radio", { name: "Per week" }));
   expect(patchMock).toHaveBeenCalledWith("/admin/menu_items/10.json", {
     limitType: "week",
   });
+  // shown at once: the weekly field replaces the per-day ones
+  expect(card.getByLabelText("limit per week")).toBeTruthy();
+  expect(card.queryByLabelText("Wed limit")).toBeNull();
 });
 
 test("a per-week item edits one weekly limit and hides the per-day ones", async () => {
   const user = userEvent.setup();
   await renderBuilder();
-  const card = within(await screen.findByTestId("menu-item-card-101"));
+  const card = await openItem(101);
 
   expect(
-    (card.getByLabelText("Per week") as HTMLInputElement).checked
+    (card.getByRole("radio", { name: "Per week" }) as HTMLInputElement).checked
   ).toBeTrue();
-  expect(card.queryByText("limit:")).toBeNull();
+  expect(card.queryByLabelText("Wed limit")).toBeNull();
 
   const weekly = card.getByLabelText("limit per week") as HTMLInputElement;
   expect(weekly.value).toBe("20");
-  fireEvent.change(weekly, { target: { value: "15" } });
-  await user.click(card.getByRole("button", { name: "Save" }));
+  await user.clear(weekly);
+  await user.type(weekly, "15");
+  await user.tab();
+  await waitFor(() =>
+    expect(patchMock).toHaveBeenCalledWith("/admin/menu_items/11.json", {
+      weeklyLimit: 15,
+    })
+  );
+
+  await user.clear(weekly);
+  await user.tab();
+  await waitFor(() =>
+    expect(patchMock).toHaveBeenCalledWith("/admin/menu_items/11.json", {
+      weeklyLimit: null,
+    })
+  );
+});
+
+test("removing an item that has orders asks first, in the page", async () => {
+  const user = userEvent.setup();
+  await renderBuilder();
+  const card = await openItem(101);
+
+  await user.click(card.getByRole("button", { name: "Remove from menu" }));
+  expect(card.getByText("12 already ordered. Remove anyway?")).toBeTruthy();
+  expect(postMock).not.toHaveBeenCalled();
+
+  await user.click(card.getByRole("button", { name: "Keep" }));
+  expect(card.queryByText(/already ordered/)).toBeNull();
+  expect(postMock).not.toHaveBeenCalled();
+
+  await user.click(card.getByRole("button", { name: "Remove from menu" }));
+  await user.click(card.getByRole("button", { name: "Remove" }));
+  await waitFor(() =>
+    expect(postMock).toHaveBeenCalledWith(
+      "/admin/menus/42/remove_menu_item.json",
+      { itemId: 101 }
+    )
+  );
+  expect(confirmSpy).not.toHaveBeenCalled();
+});
+
+test("Undo puts a removed item back as it was", async () => {
+  const user = userEvent.setup();
+  await renderBuilder();
+  const card = await openItem(100);
+
+  currentMenu = menuWith((menu) => {
+    menu.menuItems.shift();
+  });
+  await user.click(card.getByRole("button", { name: "Remove from menu" }));
+  expect(within(feedback()).getByText("Removed Sourdough.")).toBeTruthy();
+  await waitFor(() =>
+    expect(screen.queryByTestId("menu-item-card-100")).toBeNull()
+  );
+
+  currentMenu = menuResponse;
+  await user.click(within(feedback()).getByRole("button", { name: "Undo" }));
+  await waitFor(() =>
+    expect(postMock).toHaveBeenCalledWith("/admin/menus/42/menu_item.json", {
+      itemId: 100,
+      subscriber: true,
+      marketplace: true,
+      payWhatYouCan: true,
+      pickupDayIds: [1],
+      limits: { "1": 10 },
+      limitType: "day",
+      sortOrder: 1,
+      menuId: "42",
+    })
+  );
+  expect(await screen.findByTestId("menu-item-card-100")).toBeTruthy();
+  expect(
+    await within(feedback()).findByText("Put Sourdough back.")
+  ).toBeTruthy();
+});
+
+test("a failed save rolls back and says so", async () => {
+  const user = userEvent.setup();
+  await renderBuilder();
+  const card = await openItem(100);
+
+  patchMock.mockImplementationOnce(() =>
+    Promise.reject({ response: { status: 500 } })
+  );
+  await user.click(card.getByRole("checkbox", { name: "Marketplace" }));
+
+  expect(
+    await screen.findByText("Couldn't save that. Reloaded the menu.")
+  ).toBeTruthy();
+  // reloaded from the server: the toggle is back on
+  await waitFor(() => expect(menuLoads()).toBe(2));
+  await waitFor(() =>
+    expect(
+      (card.getByRole("checkbox", { name: "Marketplace" }) as HTMLInputElement)
+        .checked
+    ).toBeTrue()
+  );
+  expect(screen.queryByText("Saved")).toBeNull();
+});
+
+test("changes go to the server one at a time, in order", async () => {
+  const user = userEvent.setup();
+  await renderBuilder();
+  const card = await openItem(100);
+
+  // hold the first save open
+  let release: (value: { data: object }) => void = () => {};
+  patchMock.mockImplementationOnce(
+    () => new Promise((resolve) => (release = resolve))
+  );
+  await user.click(card.getByRole("checkbox", { name: "Marketplace" }));
+  await user.click(card.getByRole("checkbox", { name: "Subscribers" }));
+
+  // both show at once, but only the first request is out
+  expect(card.getByText(/Hidden from everyone/)).toBeTruthy();
+  expect(screen.getByText("Saving…")).toBeTruthy();
+  expect(patchMock).toHaveBeenCalledTimes(1);
+
+  await act(async () => release({ data: {} }));
+  await waitFor(() => expect(patchMock).toHaveBeenCalledTimes(2));
+  expect(patchMock.mock.calls.map(([, body]) => body)).toEqual([
+    { marketplace: false },
+    { subscriber: false },
+  ]);
+  expect(await screen.findByText("Saved")).toBeTruthy();
+  expect(menuLoads()).toBe(1);
+});
+
+test("Move up and Move down save the new order", async () => {
+  const user = userEvent.setup();
+  await renderBuilder();
+  const rows = () =>
+    screen.getAllByTestId(/menu-item-card-/).map((el) => el.dataset.testid);
+  expect(rows()).toEqual(["menu-item-card-100", "menu-item-card-101"]);
+  expect(
+    (
+      screen.getByRole("button", {
+        name: "Move Sourdough up",
+      }) as HTMLButtonElement
+    ).disabled
+  ).toBeTrue();
+
+  // Baguette has no sort order yet, so the first move numbers the menu 1..n
+  await user.click(screen.getByRole("button", { name: "Move Baguette up" }));
+  expect(rows()).toEqual(["menu-item-card-101", "menu-item-card-100"]);
+  await waitFor(() => expect(patchMock).toHaveBeenCalledTimes(2));
   expect(patchMock).toHaveBeenCalledWith("/admin/menu_items/11.json", {
-    weeklyLimit: 15,
+    sortOrder: 1,
+  });
+  expect(patchMock).toHaveBeenCalledWith("/admin/menu_items/10.json", {
+    sortOrder: 2,
   });
 
-  fireEvent.change(weekly, { target: { value: "" } });
-  await user.click(card.getByRole("button", { name: "Save" }));
+  // a numbered menu swaps the two numbers
+  patchMock.mockClear();
+  await user.click(screen.getByRole("button", { name: "Move Baguette down" }));
+  expect(rows()).toEqual(["menu-item-card-100", "menu-item-card-101"]);
+  await waitFor(() => expect(patchMock).toHaveBeenCalledTimes(2));
   expect(patchMock).toHaveBeenCalledWith("/admin/menu_items/11.json", {
-    weeklyLimit: null,
+    sortOrder: 2,
+  });
+  expect(patchMock).toHaveBeenCalledWith("/admin/menu_items/10.json", {
+    sortOrder: 1,
   });
 });
 
-test("adds a pickup day", async () => {
+test("one line of filters narrows the single list", async () => {
+  const user = userEvent.setup();
+  await renderBuilder();
+  const filters = within(screen.getByRole("group", { name: "Show" }));
+
+  await user.click(filters.getByRole("radio", { name: "Subscribers" }));
+  expect(screen.getByTestId("menu-item-card-100")).toBeTruthy();
+  expect(screen.queryByTestId("menu-item-card-101")).toBeNull();
+  expect(screen.getByText("1 of 2 items")).toBeTruthy();
+  // the order can't change while some items are hidden
+  expect(
+    (
+      screen.getByRole("button", {
+        name: "Move Sourdough down",
+      }) as HTMLButtonElement
+    ).disabled
+  ).toBeTrue();
+
+  await user.click(filters.getByRole("radio", { name: "Fri" }));
+  expect(screen.queryByTestId(/menu-item-card-/)).toBeNull();
+  expect(screen.getByText("0 of 2 items")).toBeTruthy();
+
+  await user.click(filters.getByRole("radio", { name: "All" }));
+  expect(screen.getAllByTestId(/menu-item-card-/)).toHaveLength(2);
+});
+
+test("clears all items after asking in the page", async () => {
   const user = userEvent.setup();
   await renderBuilder();
 
-  fireEvent.change(screen.getByLabelText("Pickup at:"), {
-    target: { value: "2024-02-01T10:00" },
+  await user.click(screen.getByRole("button", { name: /Clear all/i }));
+  expect(screen.getByText("Remove all 2 items?")).toBeTruthy();
+  expect(postMock).not.toHaveBeenCalled();
+
+  currentMenu = menuWith((menu) => {
+    menu.menuItems = [];
   });
-  fireEvent.change(screen.getByLabelText("Order deadline at:"), {
-    target: { value: "2024-01-31T10:00" },
+  await user.click(screen.getByRole("button", { name: "Remove all" }));
+  await waitFor(() =>
+    expect(postMock).toHaveBeenCalledWith(
+      "/admin/menus/42/remove_menu_items.json"
+    )
+  );
+  expect(confirmSpy).not.toHaveBeenCalled();
+  expect(await screen.findByText("0 items")).toBeTruthy();
+});
+
+test("adds a pickup day in kitchen terms: two days after the last, same times", async () => {
+  const user = userEvent.setup();
+  await renderBuilder();
+
+  await user.click(screen.getByRole("button", { name: "Add a pickup day" }));
+  const form = within(screen.getByRole("form", { name: "Add a pickup day" }));
+  // the last day is Fri Jan 12 at 10:00, closing the day before at 10:00
+  expect((form.getByLabelText("Date") as HTMLInputElement).value).toBe(
+    "2024-01-14"
+  );
+  expect((form.getByLabelText("Pickup at") as HTMLInputElement).value).toBe(
+    "10:00"
+  );
+  expect((form.getByLabelText("Orders close") as HTMLInputElement).value).toBe(
+    "10:00"
+  );
+  expect((form.getByLabelText("On") as HTMLSelectElement).value).toBe("1");
+  expect(
+    form.getByText(
+      "Pickup Sun, Jan 14 at 10a · orders close Sat, Jan 13 at 10a"
+    )
+  ).toBeTruthy();
+
+  fireEvent.change(form.getByLabelText("Date"), {
+    target: { value: "2024-02-01" },
   });
-  await user.click(screen.getByRole("button", { name: "Add pickup day" }));
+  await user.click(form.getByRole("button", { name: "Add pickup day" }));
 
   expect(postMock).toHaveBeenCalledWith("/admin/pickup_days.json", {
     pickupAt: "2024-02-01T10:00",
     orderDeadlineAt: "2024-01-31T10:00",
     menuId: "42",
   });
+  expect(alertSpy).not.toHaveBeenCalled();
+});
+
+test('"Day before at 9pm" sends the right deadline', async () => {
+  const user = userEvent.setup();
+  await renderBuilder();
+
+  await user.click(screen.getByRole("button", { name: "Add a pickup day" }));
+  const form = within(screen.getByRole("form", { name: "Add a pickup day" }));
+  // The first of the month, so "the day before" crosses into the month before.
+  fireEvent.change(form.getByLabelText("Date"), {
+    target: { value: "2024-03-01" },
+  });
+  fireEvent.change(form.getByLabelText("Pickup at"), {
+    target: { value: "12:00" },
+  });
+  fireEvent.change(form.getByLabelText("Orders close"), {
+    target: { value: "21:00" },
+  });
+  await user.selectOptions(form.getByLabelText("On"), "Day before");
+  await user.click(form.getByRole("button", { name: "Add pickup day" }));
+
+  expect(postMock).toHaveBeenCalledWith("/admin/pickup_days.json", {
+    pickupAt: "2024-03-01T12:00",
+    orderDeadlineAt: "2024-02-29T21:00",
+    menuId: "42",
+  });
+});
+
+test("the pickup day form says what's wrong in place", async () => {
+  const user = userEvent.setup();
+  await renderBuilder();
+
+  await user.click(screen.getByRole("button", { name: "Add a pickup day" }));
+  const form = within(screen.getByRole("form", { name: "Add a pickup day" }));
+
+  fireEvent.change(form.getByLabelText("Date"), { target: { value: "" } });
+  await user.click(form.getByRole("button", { name: "Add pickup day" }));
+  expect(form.getByText("Pick a date.")).toBeTruthy();
+
+  // closing after pickup starts makes no sense
+  fireEvent.change(form.getByLabelText("Date"), {
+    target: { value: "2024-02-01" },
+  });
+  await user.selectOptions(form.getByLabelText("On"), "Same day");
+  fireEvent.change(form.getByLabelText("Orders close"), {
+    target: { value: "11:00" },
+  });
+  await user.click(form.getByRole("button", { name: "Add pickup day" }));
+  expect(form.getByText("Orders need to close before pickup.")).toBeTruthy();
+
+  expect(postMock).not.toHaveBeenCalled();
+  expect(alertSpy).not.toHaveBeenCalled();
 });
 
 test("removes a pickup day only after confirming", async () => {
   const user = userEvent.setup();
   await renderBuilder();
 
-  const removeButton = pickupDayCard("Wed, Jan 10 at 10a").getByRole("button", {
-    name: "x",
-  });
-
-  const declineSpy = mock(() => false);
-  window.confirm = declineSpy;
-  await user.click(removeButton);
-  expect(declineSpy).toHaveBeenCalled();
+  const card = pickupDayCard("Wed, Jan 10 at 10a");
+  await user.click(card.getByRole("button", { name: "Remove" }));
+  expect(card.getByText("Remove Wed, Jan 10 at 10a?")).toBeTruthy();
+  await user.click(card.getByRole("button", { name: "Keep" }));
   expect(deleteMock).not.toHaveBeenCalled();
 
-  window.confirm = mock(() => true);
-  await user.click(removeButton);
-  expect(deleteMock).toHaveBeenCalledWith("/admin/pickup_days/1.json");
+  await user.click(card.getByRole("button", { name: "Remove" }));
+  await user.click(
+    within(card.getByRole("group")).getByRole("button", { name: "Remove" })
+  );
+  await waitFor(() =>
+    expect(deleteMock).toHaveBeenCalledWith("/admin/pickup_days/1.json")
+  );
+  expect(confirmSpy).not.toHaveBeenCalled();
 });
 
 test("shows the server's reason when a pickup day can't be deleted", async () => {
@@ -329,16 +781,20 @@ test("shows the server's reason when a pickup day can't be deleted", async () =>
   deleteMock.mockImplementationOnce(() =>
     Promise.reject({ response: { status: 422, data: { error: reason } } })
   );
-  const alertSpy = mock(() => {});
-  window.alert = alertSpy;
 
+  const card = pickupDayCard("Wed, Jan 10 at 10a");
+  await user.click(card.getByRole("button", { name: "Remove" }));
   await user.click(
-    pickupDayCard("Wed, Jan 10 at 10a").getByRole("button", { name: "x" })
+    within(card.getByRole("group")).getByRole("button", { name: "Remove" })
   );
 
-  await waitFor(() => expect(alertSpy).toHaveBeenCalledWith(reason));
+  // in the row, not a browser alert
+  expect(await card.findByText(reason)).toBeTruthy();
+  expect(alertSpy).not.toHaveBeenCalled();
   // Still listed: nothing was deleted.
   expect(pickupDayCard("Wed, Jan 10 at 10a")).toBeTruthy();
+  // and no "couldn't save" banner: the row already says why
+  expect(screen.queryByText(/Couldn't save that/)).toBeNull();
 });
 
 test("edits an existing pickup day", async () => {
@@ -348,11 +804,20 @@ test("edits an existing pickup day", async () => {
   const card = pickupDayCard("Wed, Jan 10 at 10a");
   await user.click(card.getByRole("button", { name: "Edit" }));
 
-  const editPickupInput = await card.findByLabelText("Pickup at:");
-  const editDeadlineInput = card.getByLabelText("Order deadline at:");
-  fireEvent.change(editPickupInput, { target: { value: "2024-01-15T09:00" } });
-  fireEvent.change(editDeadlineInput, {
-    target: { value: "2024-01-14T09:00" },
+  // the saved day, in the form's terms
+  expect((card.getByLabelText("Date") as HTMLInputElement).value).toBe(
+    "2024-01-10"
+  );
+  expect((card.getByLabelText("On") as HTMLSelectElement).value).toBe("1");
+
+  fireEvent.change(await card.findByLabelText("Date"), {
+    target: { value: "2024-01-15" },
+  });
+  fireEvent.change(card.getByLabelText("Pickup at"), {
+    target: { value: "09:00" },
+  });
+  fireEvent.change(card.getByLabelText("Orders close"), {
+    target: { value: "09:00" },
   });
   await user.click(card.getByRole("button", { name: "Save" }));
 
@@ -364,6 +829,32 @@ test("edits an existing pickup day", async () => {
   expect(await card.findByRole("button", { name: "Edit" })).toBeTruthy();
 });
 
+test("a deadline that isn't 0 to 3 days before keeps its own date", async () => {
+  const user = userEvent.setup();
+  currentMenu = menuWith((menu) => {
+    // orders close a week ahead (a holiday pre-order)
+    menu.pickupDays[0].orderDeadlineAt = "2024-01-03T21:00:00Z";
+  });
+  await renderBuilder();
+
+  const card = pickupDayCard("Wed, Jan 10 at 10a");
+  await user.click(card.getByRole("button", { name: "Edit" }));
+  expect((card.getByLabelText("On") as HTMLSelectElement).value).toBe("date");
+  expect((card.getByLabelText("Close date") as HTMLInputElement).value).toBe(
+    "2024-01-03"
+  );
+
+  // changing only the pickup time leaves the deadline where it was
+  fireEvent.change(card.getByLabelText("Pickup at"), {
+    target: { value: "11:00" },
+  });
+  await user.click(card.getByRole("button", { name: "Save" }));
+  expect(patchMock).toHaveBeenCalledWith("/admin/pickup_days/1.json", {
+    pickupAt: "2024-01-10T11:00",
+    orderDeadlineAt: "2024-01-03T21:00",
+  });
+});
+
 test("opens the pickup day editor right after a menu reload", async () => {
   const user = userEvent.setup();
   // Regression for #376: a mount-time reset effect in EditablePickupDay could
@@ -372,36 +863,350 @@ test("opens the pickup day editor right after a menu reload", async () => {
   await renderBuilder();
 
   const card = pickupDayCard("Wed, Jan 10 at 10a");
-  await user.click(card.getByRole("button", { name: "x" }));
+  await user.click(card.getByRole("button", { name: "Remove" }));
+  await user.click(
+    within(card.getByRole("group")).getByRole("button", { name: "Remove" })
+  );
   expect(deleteMock).toHaveBeenCalledWith("/admin/pickup_days/1.json");
 
   await user.click(card.getByRole("button", { name: "Edit" }));
-  expect(await card.findByLabelText("Pickup at:")).toBeTruthy();
+  expect(await card.findByLabelText("Pickup at")).toBeTruthy();
 });
 
-test("adds a menu item", async () => {
+test("adds a menu item by typing its name and pressing Enter", async () => {
   const user = userEvent.setup();
   await renderBuilder();
 
-  const addButton = screen.getByRole("button", { name: "Add Item" });
-  const addItemForm = addButton.closest("form");
-  if (!addItemForm) {
-    throw new Error("Expected Add Item form to be present");
-  }
-  fireEvent.change(within(addItemForm).getByRole("combobox"), {
-    target: { value: "102" },
+  const input = addBar();
+  currentMenu = menuWith((menu) => {
+    menu.addedMenuItemId = 12;
+    menu.menuItems.push({
+      ...menu.menuItems[0],
+      menuItemId: 12,
+      itemId: 102,
+      name: "Ciabatta",
+      sortOrder: 2,
+    });
   });
-  await user.click(addButton);
+  await user.type(input, "ciab{Enter}");
 
+  expect(postMock).toHaveBeenCalledWith("/admin/menus/42/menu_item.json", {
+    itemId: 102,
+    subscriber: true,
+    marketplace: true,
+    payWhatYouCan: true,
+    pickupDayIds: [1, 2],
+    menuId: "42",
+  });
+  // ready for the next one: cleared, still focused
+  expect(input.value).toBe("");
+  expect(document.activeElement).toBe(input);
+
+  // the new row is there (from the POST's answer, with no reload) and it says so
+  expect(await screen.findByTestId("menu-item-card-102")).toBeTruthy();
+  expect(within(feedback()).getByText("Added Ciabatta.")).toBeTruthy();
+  expect(menuLoads()).toBe(1);
+
+  // Undo takes it back off
+  postMock.mockClear();
+  await user.click(within(feedback()).getByRole("button", { name: "Undo" }));
+  await waitFor(() =>
+    expect(postMock).toHaveBeenCalledWith(
+      "/admin/menus/42/remove_menu_item.json",
+      { itemId: 102 }
+    )
+  );
+});
+
+test("search matches names first, then descriptions, and leaves out what's on the menu", async () => {
+  const user = userEvent.setup();
+  await renderBuilder();
+  const input = addBar();
+
+  // nothing typed: every item not on the menu (by id), A to Z, then "create"
+  await user.click(input);
+  expect(input.getAttribute("aria-expanded")).toBe("true");
+  expect(results()).toEqual([
+    "Challah$5.00 · 1 credit",
+    "Ciabatta$5.00 · 1 credit",
+    "Seeded Rye$6.00 · 2 credits",
+    "+ Create a new item",
+  ]);
+
+  // "chewy" is in two descriptions; "ch" is in a name, which goes first
+  await user.type(input, "CH");
+  expect(results()).toEqual([
+    "Challah$5.00 · 1 credit",
+    "Ciabatta$5.00 · 1 credit",
+    "+ Create “CH” as a new item",
+  ]);
+
+  // an item on the menu can't be found, whatever it's called
+  await user.clear(input);
+  await user.type(input, "sourdough");
+  expect(results()).toEqual(["+ Create “sourdough” as a new item"]);
+
+  // arrows move, Escape closes
+  await user.clear(input);
+  await user.type(input, "e");
+  const activeOption = () =>
+    within(screen.getByRole("listbox"))
+      .getAllByRole("option")
+      .find((el) => el.getAttribute("aria-selected") === "true");
+  // the first match is ready for Enter
+  expect(activeOption()?.textContent).toContain("Seeded Rye");
+  await user.keyboard("{ArrowDown}");
+  expect(activeOption()?.textContent).toContain("Challah");
+  expect(input.getAttribute("aria-activedescendant")).toBe(
+    activeOption()?.id ?? ""
+  );
+  await user.keyboard("{Escape}");
+  expect(screen.queryByRole("listbox")).toBeNull();
+  expect(input.getAttribute("aria-expanded")).toBe("false");
+  expect(postMock).not.toHaveBeenCalled();
+});
+
+test("matching is by id: a second item with the same name can still be added", async () => {
+  const user = userEvent.setup();
+  itemsResponse.items.push({ id: 105, name: "Sourdough", description: "the other one", imagePath: null, price: 9, credits: 1 }); // prettier-ignore
+  try {
+    await renderBuilder();
+    await user.type(addBar(), "sourd");
+    expect(results()).toEqual([
+      "Sourdough$9.00 · 1 credit",
+      "+ Create “sourd” as a new item",
+    ]);
+  } finally {
+    itemsResponse.items.pop();
+  }
+});
+
+test("a pickup day added after the page loaded is on the next item added", async () => {
+  const user = userEvent.setup();
+  await renderBuilder();
+
+  // the menu gains a third day (as after "Add pickup day" and its reload)
+  currentMenu = menuWith((menu) => {
+    menu.pickupDays.push({
+      id: 3,
+      pickupAt: "2024-01-13T10:00:00Z",
+      orderDeadlineAt: "2024-01-12T10:00:00Z",
+      deadlineText: "Sat 10am",
+    });
+  });
+  await user.click(screen.getByRole("button", { name: "Add a pickup day" }));
+  await user.click(
+    within(screen.getByRole("form", { name: "Add a pickup day" })).getByRole(
+      "button",
+      { name: "Add pickup day" }
+    )
+  );
+  await screen.findByText("Sat, Jan 13 at 10a");
+
+  await user.type(addBar(), "rye{Enter}");
   expect(postMock).toHaveBeenCalledWith(
     "/admin/menus/42/menu_item.json",
-    expect.objectContaining({
-      itemId: 102,
-      subscriber: true,
-      marketplace: true,
-      pickupDayIds: [1, 2],
+    expect.objectContaining({ itemId: 103, pickupDayIds: [1, 2, 3] })
+  );
+});
+
+test("Options set the audience and days for the next items added", async () => {
+  const user = userEvent.setup();
+  await renderBuilder();
+
+  await user.click(screen.getByRole("button", { name: "Options" }));
+  await user.click(screen.getByRole("checkbox", { name: "Subscribers" }));
+  await user.click(screen.getByRole("checkbox", { name: "Pay what you can" }));
+  await user.click(screen.getByRole("checkbox", { name: "Wed" }));
+  await user.click(screen.getByRole("button", { name: "Options" }));
+  expect(
+    screen.getByText("Adding to: Fri only · Marketplace only · fixed price")
+  ).toBeTruthy();
+
+  await user.type(addBar(), "chal{Enter}");
+  expect(postMock).toHaveBeenCalledWith("/admin/menus/42/menu_item.json", {
+    itemId: 104,
+    subscriber: false,
+    marketplace: true,
+    payWhatYouCan: false,
+    pickupDayIds: [2],
+    menuId: "42",
+  });
+});
+
+test("says so when the server refuses an add", async () => {
+  const user = userEvent.setup();
+  await renderBuilder();
+
+  postMock.mockImplementationOnce(() =>
+    Promise.reject({
+      response: {
+        status: 422,
+        data: { error: "Ciabatta is already on this menu." },
+      },
     })
   );
+  await user.type(addBar(), "ciab{Enter}");
+
+  expect(
+    await within(feedback()).findByText("Ciabatta is already on this menu.")
+  ).toBeTruthy();
+  expect(screen.queryByText(/Couldn't save that/)).toBeNull();
+});
+
+test("creates a new item right in the builder", async () => {
+  const user = userEvent.setup();
+  await renderBuilder();
+
+  const input = addBar();
+  // nothing matches, so Enter lands on "create"
+  await user.type(input, "Olive Loaf{Enter}");
+  const form = within(screen.getByRole("form", { name: "Create a new item" }));
+  expect((form.getByLabelText("Name") as HTMLInputElement).value).toBe(
+    "Olive Loaf"
+  );
+  // defaults: 1 credit, and the price most items have
+  expect((form.getByLabelText("Credits") as HTMLInputElement).value).toBe("1");
+  expect((form.getByLabelText("Price ($)") as HTMLInputElement).value).toBe(
+    "5"
+  );
+
+  await user.type(form.getByLabelText("Description"), "Castelvetrano olives");
+  await user.clear(form.getByLabelText("Price ($)"));
+  await user.type(form.getByLabelText("Price ($)"), "7.50");
+  const photo = new File(["jpeg bytes"], "loaf.jpg", { type: "image/jpeg" });
+  await user.upload(form.getByLabelText("Photo"), photo);
+
+  // the server says the name is taken: shown beside the field
+  postMock.mockImplementationOnce(() =>
+    Promise.reject({
+      response: {
+        status: 422,
+        data: {
+          error:
+            "There's already an item called Olive Loaf. Add that one instead.",
+          errors: {
+            name: "There's already an item called Olive Loaf. Add that one instead.",
+          },
+        },
+      },
+    })
+  );
+  await user.click(form.getByRole("button", { name: "Create and add" }));
+  expect(
+    await form.findByText(
+      "There's already an item called Olive Loaf. Add that one instead."
+    )
+  ).toBeTruthy();
+  expect(form.getByLabelText("Name").getAttribute("aria-invalid")).toBe("true");
+
+  // rename it and send again
+  currentMenu = menuWith((menu) => {
+    menu.addedMenuItemId = 13;
+    menu.menuItems.push({
+      ...menu.menuItems[0],
+      menuItemId: 13,
+      itemId: 200,
+      name: "Olive Sourdough",
+      price: 7.5,
+      sortOrder: 2,
+    });
+  });
+  postMock.mockClear();
+  await user.type(
+    form.getByLabelText("Name"),
+    "{Control>}a{/Control}Olive Sourdough"
+  );
+  await user.click(
+    form.getByRole("button", { name: /Create and add|Creating/ })
+  );
+
+  await waitFor(() => expect(postMock).toHaveBeenCalledTimes(1));
+  const [url, body] = postMock.mock.calls[0] as [string, FormData];
+  expect(url).toBe("/admin/menus/42/create_item.json");
+  expect(body).toBeInstanceOf(FormData);
+  expect(Object.fromEntries([...body.entries()].filter(([key]) => key !== "image" && key !== "pickup_day_ids[]"))).toEqual({
+    name: "Olive Sourdough",
+    description: "Castelvetrano olives",
+    price: "7.50",
+    credits: "1",
+    subscriber: "true",
+    marketplace: "true",
+    pay_what_you_can: "true",
+  }); // prettier-ignore
+  expect(body.getAll("pickup_day_ids[]")).toEqual(["1", "2"]);
+  expect((body.get("image") as File).name).toBe("loaf.jpg");
+
+  // on the menu, and the form is gone
+  expect(await screen.findByTestId("menu-item-card-200")).toBeTruthy();
+  expect(
+    within(feedback()).getByText("Created and added Olive Sourdough.")
+  ).toBeTruthy();
+  expect(screen.queryByRole("form", { name: "Create a new item" })).toBeNull();
+
+  // off the menu again, it's in the picker's list from now on
+  currentMenu = menuResponse;
+  const row = within(screen.getByTestId("menu-item-card-200"));
+  await user.click(row.getByRole("button", { name: "Edit" }));
+  await user.click(row.getByRole("button", { name: "Remove from menu" }));
+  await waitFor(() =>
+    expect(screen.queryByTestId("menu-item-card-200")).toBeNull()
+  );
+  await user.type(addBar(), "olive");
+  expect(results()[0]).toContain("Olive Sourdough");
+});
+
+test("the new item form checks its fields before sending", async () => {
+  const user = userEvent.setup();
+  await renderBuilder();
+
+  await user.click(addBar());
+  await user.click(screen.getByRole("option", { name: "+ Create a new item" }));
+  const form = within(screen.getByRole("form", { name: "Create a new item" }));
+
+  await user.clear(form.getByLabelText("Price ($)"));
+  await user.clear(form.getByLabelText("Credits"));
+  const pdf = new File(["%PDF"], "menu.pdf", { type: "application/pdf" });
+  // applyAccept: false so the picker's accept="image/*" doesn't drop the file
+  await userEvent
+    .setup({ applyAccept: false })
+    .upload(form.getByLabelText("Photo"), pdf);
+  await user.click(form.getByRole("button", { name: "Create and add" }));
+
+  expect(form.getByText("Name is needed.")).toBeTruthy();
+  expect(form.getByText("Price must be more than $0.")).toBeTruthy();
+  expect(form.getByText("Credits must be 1 or more.")).toBeTruthy();
+  expect(
+    form.getByText("Photo needs to be a picture (JPEG, PNG, HEIC or WebP).")
+  ).toBeTruthy();
+  expect(postMock).not.toHaveBeenCalled();
+
+  await user.click(form.getByRole("button", { name: "Cancel" }));
+  expect(screen.queryByRole("form", { name: "Create a new item" })).toBeNull();
+});
+
+test("with no pickup days it asks for one first", async () => {
+  currentMenu = menuWith((menu) => {
+    menu.pickupDays = [];
+    menu.menuItems = [];
+  });
+  await renderBuilder();
+
+  expect(screen.getByText("Add a pickup day first.")).toBeTruthy();
+  expect(screen.queryByRole("combobox", { name: "Add an item" })).toBeNull();
+  // the day form is open and starts on the week's Thursday, closing the
+  // shop's lead time (27 hours) before a noon pickup
+  const form = within(screen.getByRole("form", { name: "Add a pickup day" }));
+  expect((form.getByLabelText("Date") as HTMLInputElement).value).toBe(
+    "2024-01-11"
+  );
+  expect((form.getByLabelText("Pickup at") as HTMLInputElement).value).toBe(
+    "12:00"
+  );
+  expect((form.getByLabelText("Orders close") as HTMLInputElement).value).toBe(
+    "09:00"
+  );
+  expect((form.getByLabelText("On") as HTMLSelectElement).value).toBe("1");
 });
 
 // Maya got a 422 copying a menu (2026-11-15): /admin checks the CSRF token
@@ -415,9 +1220,11 @@ test("copy from menu form posts the CSRF token", async () => {
     await renderBuilder();
 
     const form = screen
-      .getByText("Copy from menu")
+      .getByText("Copy from a past menu")
       .closest("section")
       ?.querySelector("form");
+    expect(form?.getAttribute("action")).toBe("/admin/menus/42/copy_from");
+    expect(form?.getAttribute("method")).toBe("POST");
     const field = form?.querySelector<HTMLInputElement>(
       'input[name="authenticity_token"]'
     );
@@ -430,18 +1237,27 @@ test("copy from menu form posts the CSRF token", async () => {
 test("copy from menu defaults are wired up", async () => {
   await renderBuilder();
 
-  // Scope queries to the copy-from section to avoid picking up other inputs.
-  const copySection = screen.getByText("Copy from menu").closest("section");
+  // With items on the menu, copying is tucked under "More" with Clear all.
+  const copySection = screen
+    .getByText("Copy from a past menu")
+    .closest("section");
   if (!copySection) {
     throw new Error("Expected copy-from section to be present");
   }
+  expect(copySection.closest("details")).toBeTruthy();
   const copyForm = within(copySection);
 
-  // The menu selector should exist and be required.
-  expect(
-    copyForm.getByRole<HTMLSelectElement>("combobox", { name: "Menu:" })
-      .required
-  ).toBe(true);
+  // The menu selector should exist and be required. Nothing is picked for
+  // you on a menu that already has items.
+  const select = await copyForm.findByRole<HTMLSelectElement>("combobox", {
+    name: "Menu:",
+  });
+  expect(select.required).toBe(true);
+  await waitFor(() => expect(select.options).toHaveLength(3));
+  expect(select.value).toBe("");
+  expect(select.options[1].textContent).toBe(
+    "24w01 - week1 - Wed, Fri - 9 items"
+  );
 
   // All note copy checkboxes should be present and default checked.
   for (const name of ["Subscriber", "Menu", "Day of"]) {
@@ -455,4 +1271,27 @@ test("copy from menu defaults are wired up", async () => {
   expect(
     copyForm.getByText(/Copying .* override an existing note/i)
   ).toBeTruthy();
+});
+
+test("an empty menu offers last week's menu to copy, right there", async () => {
+  currentMenu = menuWith((menu) => {
+    menu.menuItems = [];
+  });
+  await renderBuilder();
+
+  const copySection = screen
+    .getByText("Copy from a past menu")
+    .closest("section")!;
+  expect(copySection.closest("details")).toBeNull();
+  const select = within(copySection).getByRole<HTMLSelectElement>("combobox", {
+    name: "Menu:",
+  });
+  // last week's menu comes picked once the list loads
+  await waitFor(() => expect(select.isConnected && select.value).toBe("41"));
+  // the list of menus is fetched once, not with the menu
+  expect(
+    getMock.mock.calls.filter(([url]) => String(url).includes("copy_sources"))
+  ).toHaveLength(1);
+  // nothing to clear, nothing to filter
+  expect(screen.queryByRole("button", { name: /Clear all/i })).toBeNull();
 });

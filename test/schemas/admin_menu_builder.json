@@ -7,6 +7,9 @@
     "id",
     "orderingDeadlineText",
     "leadtimeHours",
+    "weekId",
+    "defaultPickupDate",
+    "addedMenuItemId",
     "recentMenus",
     "pickupDays",
     "menuItems"
@@ -15,6 +18,9 @@
     "id": { "type": "integer" },
     "orderingDeadlineText": { "type": "string" },
     "leadtimeHours": { "type": ["integer", "null"] },
+    "weekId": { "type": "string" },
+    "defaultPickupDate": { "type": "string" },
+    "addedMenuItemId": { "type": ["integer", "null"] },
     "recentMenus": {
       "type": "array",
       "items": {
@@ -59,6 +65,7 @@
           "sortOrder",
           "limitType",
           "weeklyLimit",
+          "orderedCount",
           "pickupDays"
         ],
         "properties": {
@@ -81,13 +88,21 @@
           "sortOrder": { "type": ["integer", "null"] },
           "limitType": { "type": "string", "enum": ["day", "week"] },
           "weeklyLimit": { "type": ["integer", "null"] },
+          "orderedCount": { "type": "integer" },
           "pickupDays": {
             "type": "array",
             "items": {
               "type": "object",
-              "required": ["id", "pickupAt", "orderDeadlineAt", "limit"],
+              "required": [
+                "id",
+                "pickupDayId",
+                "pickupAt",
+                "orderDeadlineAt",
+                "limit"
+              ],
               "properties": {
                 "id": { "type": "integer" },
+                "pickupDayId": { "type": "integer" },
                 "pickupAt": { "type": "string" },
                 "orderDeadlineAt": { "type": "string" },
                 "limit": { "type": ["integer", "null"] },

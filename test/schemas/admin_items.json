@@ -7,11 +7,20 @@
       "type": "array",
       "items": {
         "type": "object",
-        "required": ["id", "name", "description", "imagePath"],
+        "required": [
+          "id",
+          "name",
+          "description",
+          "imagePath",
+          "price",
+          "credits"
+        ],
         "properties": {
           "id": { "type": "integer" },
           "name": { "type": "string" },
           "description": { "type": "string" },
+          "price": { "type": "number" },
+          "credits": { "type": "integer" },
           "imagePath": {
             "type": ["null", "string"],
             "examples": [

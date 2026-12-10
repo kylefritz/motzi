@@ -28,55 +28,39 @@ ActiveAdmin.register Menu do
   end
 
 
+  # A compact list: one line per menu. Sales are on each menu's page; the
+  # index used to render every item, a sales table and the pickup days per row.
+  config.per_page = 50
+
   index do
+    order_counts = Order.where(menu_id: collection.map(&:id)).group(:menu_id).count
+
     id_column
     column :name do |menu|
-      div auto_link menu
-      if menu.current?
-        br
-        status_tag true, style: "margin-left: 3px", label: "Current"
-      end
-      if menu.holiday?
-        br
-        status_tag "Holiday", color: "orange", style: "margin-left: 3px"
-      end
-      if menu.preorder?
-        br
-        status_tag "Pre-order", color: "orange", style: "margin-left: 3px"
-      end
-    end
-    column :items do |menu|
-      ul style: "list-style: \tdisc outside none !important; white-space: nowrap" do
-        menu.sorted_menu_items.map do |menu_item|
-          li menu_item.item.name
-        end
-      end
+      span auto_link(menu)
+      status_tag "Current", class: "yes" if menu.current?
+      status_tag "Holiday", class: "orange holiday-tag" if menu.holiday?
+      status_tag "Pre-order", class: "orange holiday-tag" if menu.preorder?
     end
     column :week_id do |menu|
-      para auto_link menu.week_id
-      t = Time.zone.from_week_id(menu.week_id)
-      small "#{t.strftime('%a %m/%d')}"
+      span menu.week_id, title: "Week of #{Time.zone.from_week_id(menu.week_id).strftime('%a %-m/%-d')}"
       if menu.week_mismatch?
-        br
-        status_tag "Pickups in #{menu.pickup_week_id}", class: "week-mismatch", color: "red",
+        status_tag "Pickups in #{menu.pickup_week_id}", class: "week-mismatch red",
                    title: menu.week_mismatch_message
       end
     end
-    column :stats do |menu|
-      if menu.emailed_at.blank? || menu.emailed_at > 6.weeks.ago
-        render "admin/menus/sales", { menu: menu }
-      else
-        span "Sales stats "
-        a("in menu details", href: admin_menu_path(menu))
-      end
-    end
-    column :emailed_at
     column :pickup_days do |menu|
-      ul style: "list-style: \tdisc outside none !important; white-space: nowrap" do
-        menu.pickup_days.map do |pickup_day|
-          li a(pickup_day.name_abbr, href: admin_pickup_day_path(pickup_day))
-        end
-      end
+      menu.pickup_days.map(&:day_abbr).join(", ")
+    end
+    column :items do |menu|
+      menu.menu_items.size
+    end
+    column :orders do |menu|
+      count = order_counts.fetch(menu.id, 0)
+      count.zero? ? "0" : link_to(count, admin_orders_path(q: { menu_id_eq: menu.id }))
+    end
+    column :emailed_at do |menu|
+      menu.emailed_at&.strftime("%a %-m/%-d/%y")
     end
     actions defaults: false do |menu|
       item "View", admin_menu_path(menu), class: "member_link"
@@ -185,27 +169,19 @@ ActiveAdmin.register Menu do
     attributes_table do
       row :week_id do
         span menu.week_id
-        if menu.current?
-          status_tag true, style: "margin-left: 3px", label: "Current"
-        end
+        status_tag "Current", class: "yes" if menu.current?
         if menu.week_mismatch?
-          para menu.week_mismatch_message, class: "flash flash_alert week-mismatch", style: "margin-top: 8px"
+          para menu.week_mismatch_message, class: "flash flash_alert week-mismatch"
         end
       end
-      row :sales do
-        render "admin/menus/sales", { menu: menu }
-      end
-      row :subscriber_note do
-        menu.subscriber_note_html
-      end
-      row :menu_note do
-        menu.menu_note_html
-      end
-      row :day_of_note do
-        menu.day_of_note_html
-      end
-      row :menu_items do
-        render "builder"
+      row :emailed_at do
+        if menu.preorder?
+          render "preorder_status", menu: menu
+        elsif menu.holiday?
+          render "holiday_open", menu: menu
+        else
+          render "email", { menu: menu }
+        end
       end
       row :send_test_email do
         if menu.preorder? && menu.emails_on_its_own?
@@ -220,15 +196,36 @@ ActiveAdmin.register Menu do
       end
       row :created_at
       row :updated_at
-      row :emailed_at do
-        if menu.preorder?
-          render "preorder_status", menu: menu
-        elsif menu.holiday?
-          render "holiday_open", menu: menu
+    end
+
+    # The React menu builder (app/javascript/packs/builder), full width
+    panel "Menu builder", id: "menu-builder" do
+      render "builder"
+    end
+
+    panel "Notes", id: "menu-notes" do
+      notes = { "Subscriber note" => [ menu.subscriber_note, :subscriber_note_html ],
+                "Menu note" => [ menu.menu_note, :menu_note_html ],
+                "Day-of note" => [ menu.day_of_note, :day_of_note_html ] }
+      notes.each do |label, (text, html_method)|
+        if text.blank?
+          para do
+            strong "#{label}: "
+            em "none"
+          end
         else
-          render "email", { menu: menu }
+          html = menu.public_send(html_method)
+          details do
+            summary do
+              strong "#{label}: "
+              # the start of the note as members read it (no markdown marks)
+              text_node truncate(strip_tags(html).squish, length: 80)
+            end
+            div html
+          end
         end
       end
+      para link_to("Edit notes", edit_admin_menu_path(menu))
     end
 
     if menu.preorder?
@@ -244,8 +241,7 @@ ActiveAdmin.register Menu do
       end
     end
 
-    panel "Pay what you can" do
-      # NB: this is an N+1 query but let's leave it for now because it's valuable
+    panel "Sales" do
       render "admin/menus/sales", { menu: menu }
     end
 
@@ -396,22 +392,31 @@ ActiveAdmin.register Menu do
     render "admin/menus/menu_builder", formats: [ :json ]
   end
 
+  # Add an item that exists. A duplicate is a 422 with words, not a second row.
   member_action :menu_item, method: :post do
-    @menu = Menu.find(params[:id])
-    Menu.transaction do
-      mi = @menu.menu_items.create!(
-        item_id: params[:item_id],
-        subscriber: params[:subscriber],
-        marketplace: params[:marketplace],
-        pay_what_you_can: params.fetch(:pay_what_you_can, true)
-      )
+    @menu = resource
+    result = MenuItemAdder.call(menu: @menu, item: Item.find_by(id: params[:item_id]), **builder_add_options)
+    render_builder_or_errors(result)
+  end
 
-      params[:pickup_day_ids].each do |pickup_day_id|
-        mi.menu_item_pickup_days.create!(pickup_day_id: pickup_day_id)
-      end
+  # Make a brand-new item and put it on this menu in one go (multipart, for the
+  # photo), like the pizza kitchen's "add a pizza".
+  member_action :create_item, method: :post do
+    @menu = resource
+    image = params[:image] if params[:image].is_a?(ActionDispatch::Http::UploadedFile)
+    result = MenuItemAdder.call(menu: @menu, item_attributes: params.permit(:name, :description, :price, :credits),
+                                image: image, **builder_add_options)
+    render_builder_or_errors(result)
+  end
+
+  # Menus for the builder's "Copy from a past menu"
+  member_action :copy_sources do
+    @sources = Menu.unscoped.includes(:pickup_days).where.not(id: resource.id).order("LOWER(week_id) desc").limit(100).to_a
+    @item_counts = MenuItem.where(menu_id: @sources.map(&:id)).group(:menu_id).count
+    @suggested = @sources.find do |menu|
+      menu.menu_type == resource.menu_type && menu.week_id.downcase < resource.week_id.downcase && @item_counts[menu.id]
     end
-
-    render "admin/menus/menu_builder", formats: [ :json ]
+    render "admin/menus/copy_sources", formats: [ :json ]
   end
 
   # TODO: should use DELETE instead of POST but axios doesn't send body
@@ -439,6 +444,37 @@ ActiveAdmin.register Menu do
   end
 
   controller do
+    private
+
+    # What the builder sends along with an item to add. JSON arrives
+    # snake_cased by olive_branch; the multipart create_item form sends the
+    # same names, with booleans as "true"/"false".
+    def builder_add_options
+      boolean = ActiveModel::Type::Boolean.new
+      limits = params[:limits].respond_to?(:to_unsafe_h) ? params[:limits].to_unsafe_h : {}
+      {
+        subscriber: boolean.cast(params[:subscriber]),
+        marketplace: boolean.cast(params[:marketplace]),
+        pay_what_you_can: boolean.cast(params[:pay_what_you_can]),
+        pickup_day_ids: Array(params[:pickup_day_ids]),
+        limits: limits.transform_values { |limit| limit.presence&.to_i },
+        weekly_limit: params[:weekly_limit].presence&.to_i,
+        limit_type: params[:limit_type].presence,
+        sort_order: params[:sort_order].presence&.to_i
+      }
+    end
+
+    def render_builder_or_errors(result)
+      if result.ok?
+        @added_menu_item = result.menu_item
+        render "admin/menus/menu_builder", formats: [ :json ]
+      else
+        render json: { error: result.error, errors: result.errors }.compact, status: :unprocessable_content
+      end
+    end
+
+    public
+
     def create
       super do |success, failure|
         success.html do

@@ -1,248 +1,323 @@
-import React from "react";
+import React, { useState } from "react";
 import styled from "styled-components";
 
-import AddItemForm from "./AddItemForm";
+import AddBar from "./AddBar";
 import CopyFrom from "./CopyFrom";
-import MenuItemGrid from "./MenuItemGrid";
-import PickupDaysPanel from "./PickupDaysPanel";
-import { Button } from "./ui/Button";
+import ItemList from "./ItemList";
+import PickupDays, { Heading } from "./PickupDays";
+import { Button, Card, Chip, Confirm, LinkButton } from "./ui";
 import { useApi } from "../Context";
-import type { AdminItem, AdminMenuBuilderResponse } from "../../../types/api";
+import type { BuilderMenu, Notice } from "../Context";
+import type { SaveState } from "../Builder";
+import { dayAndDate, shopTime } from "../lib/shopTime";
+import { shortTime } from "../../../lib/dates";
+import { phone, theme } from "../theme";
+import type { AdminCopySourcesResponse, AdminItem } from "../../../types/api";
 
 type BuilderLayoutProps = {
   allItems: AdminItem[];
-  menu: AdminMenuBuilderResponse;
+  menu: BuilderMenu;
+  copySources: AdminCopySourcesResponse | null;
+  saveState: SaveState;
+  banner: string | null;
+  notice: Notice | null;
+  highlightId: number | null;
+  onDismissBanner: () => void;
 };
 
-export default function BuilderLayout({ allItems, menu }: BuilderLayoutProps) {
+export default function BuilderLayout({
+  allItems,
+  menu,
+  copySources,
+  saveState,
+  banner,
+  notice,
+  highlightId,
+  onDismissBanner,
+}: BuilderLayoutProps) {
   const api = useApi();
-  const [tab, setTab] = React.useState(0);
-  const [pickupDayTab, setPickupDayTab] = React.useState(0);
-  const [isClearHover, setIsClearHover] = React.useState(false);
-  const { pickupDays, leadtimeHours, recentMenus } = menu;
-  const hasMenuItems = menu.menuItems.length > 0;
-  const pickupDayFilters = [
-    { label: "All days", pickupAt: null },
-    ...pickupDays.map((pickupDay) => ({
-      label: pickupDay.debug || pickupDay.deadlineText || pickupDay.pickupAt,
-      pickupAt: pickupDay.pickupAt,
-    })),
-  ];
-  const activePickupAt = pickupDayFilters[pickupDayTab]?.pickupAt || null;
+  const [confirmingClear, setConfirmingClear] = useState(false);
+  const { pickupDays, leadtimeHours, menuItems } = menu;
+  const count = menuItems.length;
+  const isEmpty = count === 0;
 
-  const filterMenuItemsByPickupDay = (
-    items: AdminMenuBuilderResponse["menuItems"]
-  ) => {
-    if (!activePickupAt) {
-      return items;
-    }
-    return items.filter((item) =>
-      item.pickupDays.some((day) => day.pickupAt === activePickupAt)
-    );
-  };
-
-  function handleClearAllItems() {
-    if (!hasMenuItems) {
-      return;
-    }
-    const confirmed = window.confirm(
-      "Remove all items from this menu? This cannot be undone."
-    );
-    if (!confirmed) {
-      return;
-    }
+  function clearAll() {
+    setConfirmingClear(false);
     api.menuItem.clearAll();
+    api.notify({
+      kind: "ok",
+      text: `Removed all ${count === 1 ? "1 item" : `${count} items`}.`,
+    });
   }
+
   return (
     <Root>
-      <CopyFrom menuId={menu.id} recentMenus={recentMenus} />
-      <hr />
-      <PickupDaysPanel pickupDays={pickupDays} leadtimeHours={leadtimeHours} />
-      <hr />
-      <HeaderRow>
-        <h2>Menu Items</h2>
-        <Button
-          type="button"
-          size="sm"
-          variant="danger"
-          onClick={handleClearAllItems}
-          disabled={!hasMenuItems}
-          title={hasMenuItems ? "Remove all items" : "No items to clear"}
-          onMouseEnter={() => setIsClearHover(true)}
-          onMouseLeave={() => setIsClearHover(false)}
-        >
-          {isClearHover ? "💣 Delete all menu items!" : "💥 Clear all"}
-        </Button>
-      </HeaderRow>
-      <FilterTabs>
-        <TabList role="tablist" aria-label="pickup day filters">
-          {pickupDayFilters.map((filter, index) => (
-            <TabButton
-              key={filter.label}
-              type="button"
-              role="tab"
-              aria-selected={pickupDayTab === index}
-              active={pickupDayTab === index}
-              onClick={() => setPickupDayTab(index)}
-              {...pickupDayTabProps(index)}
-            >
-              {filter.label}
-            </TabButton>
-          ))}
-        </TabList>
-      </FilterTabs>
-      <FilterTabs>
-        <TabList role="tablist" aria-label="menu item filters">
-          <TabButton
-            type="button"
-            role="tab"
-            aria-selected={tab === 0}
-            active={tab === 0}
-            onClick={() => setTab(0)}
-            {...a11yProps(0)}
-          >
-            All menus
-          </TabButton>
-          <TabButton
-            type="button"
-            role="tab"
-            aria-selected={tab === 1}
-            active={tab === 1}
-            onClick={() => setTab(1)}
-            {...a11yProps(1)}
-          >
-            Subscribers
-          </TabButton>
-          <TabButton
-            type="button"
-            role="tab"
-            aria-selected={tab === 2}
-            active={tab === 2}
-            onClick={() => setTab(2)}
-            {...a11yProps(2)}
-          >
-            Marketplace
-          </TabButton>
-        </TabList>
-      </FilterTabs>
-      <TabPanel value={tab} index={0}>
-        <MenuItemGrid
-          {...{
-            menuItems: filterMenuItemsByPickupDay(menu.menuItems),
-            pickupDays,
-          }}
-        />
-      </TabPanel>
-      <TabPanel value={tab} index={1}>
-        <MenuItemGrid
-          {...{
-            menuItems: filterMenuItemsByPickupDay(
-              menu.menuItems.filter((i) => i.subscriber)
-            ),
-            pickupDays,
-          }}
-        />
-      </TabPanel>
-      <TabPanel value={tab} index={2}>
-        <MenuItemGrid
-          {...{
-            menuItems: filterMenuItemsByPickupDay(
-              menu.menuItems.filter((i) => i.marketplace)
-            ),
-            pickupDays,
-          }}
-        />
-      </TabPanel>
+      {/* What this menu is right now, and whether it's saved */}
+      <Strip>
+        <div>
+          <Facts aria-label="This menu">
+            <Chip>{count === 1 ? "1 item" : `${count} items`}</Chip>
+            {pickupDays.map((day) => (
+              <Chip key={day.id}>
+                {dayAndDate(day.pickupAt)} · orders close{" "}
+                {shopTime(day.orderDeadlineAt).toFormat("ccc")}{" "}
+                {shortTime(shopTime(day.orderDeadlineAt))}
+              </Chip>
+            ))}
+          </Facts>
+          {menu.orderingDeadlineText && (
+            <MembersSee>Members see: {menu.orderingDeadlineText}</MembersSee>
+          )}
+        </div>
+        <SaveStatus role="status" aria-label="Save status">
+          {saveState === "saving" && "Saving…"}
+          {saveState === "saved" && "Saved"}
+        </SaveStatus>
+      </Strip>
 
-      <AddItemForm
-        items={allItems}
-        not={menu.menuItems.map(({ name }) => name)}
-        pickupDays={menu.pickupDays}
+      {banner && (
+        <Banner role="alert">
+          <span>{banner}</span>
+          <LinkButton onClick={onDismissBanner}>Dismiss</LinkButton>
+        </Banner>
+      )}
+
+      <PickupDays
+        pickupDays={pickupDays}
+        leadtimeHours={leadtimeHours}
+        defaultPickupDate={menu.defaultPickupDate}
       />
+
+      <section aria-labelledby="builder-menu-items">
+        <Heading id="builder-menu-items">Menu items</Heading>
+        <Stack>
+          {pickupDays.length === 0 ? (
+            <NeedsDay>
+              <strong>Add a pickup day first.</strong> Items go on the menu for
+              the days it&rsquo;s picked up.{" "}
+              <LinkButton
+                onClick={() =>
+                  document
+                    .querySelector<HTMLInputElement>("[data-pickup-date]")
+                    ?.focus()
+                }
+              >
+                Set the date
+              </LinkButton>
+            </NeedsDay>
+          ) : (
+            <AddBar
+              items={allItems}
+              onMenu={menuItems.map((item) => item.itemId)}
+              pickupDays={pickupDays}
+            />
+          )}
+
+          {/* One place for "Added…", "Removed…" and what went wrong */}
+          <Feedback role="status" $kind={notice?.kind ?? null}>
+            {notice && (
+              <>
+                <span>{notice.text}</span>
+                {notice.undo && (
+                  <LinkButton
+                    onClick={() => {
+                      const { undo } = notice;
+                      api.notify(null);
+                      undo?.();
+                    }}
+                  >
+                    Undo
+                  </LinkButton>
+                )}
+              </>
+            )}
+          </Feedback>
+
+          {isEmpty ? (
+            // The pizza kitchen's "Copy last week": only on an empty menu
+            <CopyCard>
+              <CopyFrom menuId={menu.id} sources={copySources} preselect />
+            </CopyCard>
+          ) : (
+            <ItemList
+              menuItems={menuItems}
+              pickupDays={pickupDays}
+              highlightId={highlightId}
+            />
+          )}
+        </Stack>
+      </section>
+
+      {!isEmpty && (
+        <More>
+          <summary>More: copy from a past menu, clear all</summary>
+          <MoreBody>
+            <CopyFrom
+              menuId={menu.id}
+              sources={copySources}
+              preselect={false}
+            />
+            <div>
+              <Heading as="h3">Start over</Heading>
+              {confirmingClear ? (
+                <Confirm role="group" aria-label="Remove all items?">
+                  <span>
+                    Remove all {count === 1 ? "1 item" : `${count} items`}?
+                  </span>
+                  <Button variant="danger" onClick={clearAll}>
+                    Remove all
+                  </Button>
+                  <Button onClick={() => setConfirmingClear(false)}>
+                    Keep
+                  </Button>
+                </Confirm>
+              ) : (
+                <Button
+                  variant="danger"
+                  onClick={() => setConfirmingClear(true)}
+                >
+                  Clear all items
+                </Button>
+              )}
+            </div>
+          </MoreBody>
+        </More>
+      )}
     </Root>
   );
 }
 
-type TabPanelProps = React.HTMLAttributes<HTMLDivElement> & {
-  children: React.ReactNode;
-  value: number;
-  index: number;
-};
-
-function TabPanel(props: TabPanelProps) {
-  const { children, value, index, ...other } = props;
-
-  return (
-    <div
-      role="tabpanel"
-      hidden={value !== index}
-      id={`simple-tabpanel-${index}`}
-      aria-labelledby={`simple-tab-${index}`}
-      {...other}
-    >
-      {value === index && <PanelContent>{children}</PanelContent>}
-    </div>
-  );
-}
-
-function a11yProps(index: number) {
-  return {
-    id: `simple-tab-${index}`,
-    "aria-controls": `simple-tabpanel-${index}`,
-  };
-}
-
-function pickupDayTabProps(index: number) {
-  return {
-    id: `pickup-day-tab-${index}`,
-    "aria-controls": `pickup-day-tabpanel-${index}`,
-  };
-}
-
 const Root = styled.div`
-  flex-grow: 1;
-  background: #fff;
-`;
-
-const PanelContent = styled.div`
-  padding: 0.75rem 0.2rem 0.4rem;
-`;
-
-const HeaderRow = styled.div`
+  box-sizing: border-box;
   display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  h2 {
-    margin: 0;
+  flex-direction: column;
+  gap: 24px;
+  width: 100%;
+  max-width: 860px;
+  color: ${theme.ink};
+  font-family: ${theme.font};
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 1.4;
+  text-align: left;
+
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
   }
 `;
 
-const FilterTabs = styled.div`
-  margin: 0.35rem 0 0.75rem;
-  border-bottom: 1px solid #e9e9e9;
+const MembersSee = styled.p`
+  && {
+    margin: 6px 0 0;
+    color: ${theme.inkSoft};
+    font-size: 14px;
+    line-height: 1.35;
+  }
 `;
 
-const TabList = styled.div`
+const Strip = styled.div`
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px 16px;
+`;
+
+const Facts = styled.div`
   display: flex;
   flex-wrap: wrap;
-  gap: 0.2rem;
+  gap: 6px;
+  min-width: 0;
 `;
 
-const TabButton = styled.button<{ active: boolean }>`
-  text-transform: none;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  min-width: 90px;
-  padding: 6px 12px;
-  border: 0;
-  border-bottom: 3px solid
-    ${({ active }) => (active ? "#3f3a80" : "transparent")};
-  color: ${({ active }) => (active ? "#222" : "#6b6b6b")};
-  background: transparent;
-  cursor: pointer;
+const SaveStatus = styled.div`
+  flex: 0 0 auto;
+  min-width: 64px;
+  min-height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  color: ${theme.inkSoft};
+  font-family: ${theme.accent};
+  font-size: 13px;
+  letter-spacing: 0.05rem;
+  text-transform: uppercase;
+`;
 
-  &:focus-visible {
-    outline: 2px solid #3f3a80;
-    outline-offset: 1px;
+const Banner = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 10px 12px;
+  border: 1px solid ${theme.red};
+  border-radius: ${theme.radius};
+  background: ${theme.errorFill};
+  color: ${theme.ink};
+  font-weight: 600;
+`;
+
+const Stack = styled.div`
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+`;
+
+const NeedsDay = styled(Card)`
+  padding: 12px;
+  background: ${theme.wheat};
+`;
+
+const Feedback = styled.div<{ $kind: "ok" | "error" | null }>`
+  display: ${({ $kind }) => ($kind ? "flex" : "block")};
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  min-height: ${({ $kind }) => ($kind ? theme.tap : "0")};
+  padding: ${({ $kind }) => ($kind ? "6px 12px" : "0")};
+  border-radius: ${theme.radius};
+  background: ${({ $kind }) =>
+    $kind === "error"
+      ? theme.errorFill
+      : $kind === "ok"
+        ? theme.wheat
+        : "transparent"};
+  color: ${theme.ink};
+  font-size: 16px;
+`;
+
+const CopyCard = styled(Card)`
+  padding: 16px;
+`;
+
+const More = styled.details`
+  border-top: 1px solid ${theme.line};
+  padding-top: 12px;
+
+  > summary {
+    display: inline-flex;
+    align-items: center;
+    min-height: ${theme.tap};
+    color: ${theme.purple};
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    cursor: pointer;
+  }
+  > summary:focus-visible {
+    outline: 2px solid ${theme.purple};
+    outline-offset: 2px;
+  }
+`;
+
+const MoreBody = styled.div`
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 24px;
+  padding-top: 12px;
+  ${phone} {
+    grid-template-columns: minmax(0, 1fr);
   }
 `;

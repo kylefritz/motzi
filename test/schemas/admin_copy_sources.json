@@ -1,0 +1,23 @@
+{
+  "definitions": {},
+  "$id": "/admin/menu/id/copy_sources.json",
+  "type": "object",
+  "required": ["menus", "suggestedId"],
+  "properties": {
+    "menus": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "name", "weekId", "pickupDaysLabel", "itemCount"],
+        "properties": {
+          "id": { "type": "integer" },
+          "name": { "type": "string" },
+          "weekId": { "type": "string" },
+          "pickupDaysLabel": { "type": "string" },
+          "itemCount": { "type": "integer" }
+        }
+      }
+    },
+    "suggestedId": { "type": ["integer", "null"] }
+  }
+}
