@@ -87,7 +87,7 @@ $accent: "Oswald", sans-serif;
 }
 .pk-tabs {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 4px;
   background: #fff;
   border-radius: 6px;
@@ -576,6 +576,127 @@ textarea.pk-input {
   background: $success;
   border-color: $success;
   color: #fff;
+}
+
+// --- what to make (prep) ---
+// Like the bread "What to bake" cards on the admin dashboard: a crust top
+// accent, item → count rows and a TOTAL row.
+.pk-prep {
+  border-top: 3px solid $crust;
+  scroll-margin-top: 16px;
+}
+.pk-prep-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+}
+.pk-prep-date {
+  margin: 0;
+  color: $crust;
+  font-family: $accent;
+  font-weight: 400;
+  font-size: 26px;
+  line-height: 1.1;
+  text-transform: uppercase;
+  letter-spacing: 0.03rem;
+}
+.pk-prep-links {
+  display: flex;
+  gap: 12px;
+  flex: none;
+  .pk-link {
+    min-height: 32px;
+  }
+}
+.pk-prep-pies {
+  display: flex;
+  flex-direction: column;
+  background: $wheat;
+  border-radius: 4px;
+  padding: 8px 10px;
+}
+.pk-prep-list {
+  display: flex;
+  flex-direction: column;
+}
+.pk-prep-label {
+  margin: 0 0 2px;
+  font-weight: 600;
+}
+.pk-prep-row {
+  display: grid;
+  // name, count, switch: a fixed switch column keeps the counts (and
+  // TOTAL's) lined up whether a switch reads On or Off
+  grid-template-columns: minmax(0, 1fr) auto 104px;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  border-bottom: 1px solid $line;
+}
+.pk-prep-count {
+  font-family: $accent;
+  font-size: 24px;
+  min-width: 2ch;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.pk-prep-off .pk-prep-count {
+  color: $ink-soft;
+}
+.pk-prep-switch-space {
+  display: block;
+}
+.pk-prep-total {
+  background: $wheat;
+  border-bottom: 0;
+  padding: 0 0 0 8px;
+  border-radius: 0 0 4px 4px;
+}
+.pk-print-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+// ?print=1, and any printout: just the lists, no nav or switches
+.pk-print-view {
+  .pk-header {
+    display: none;
+  }
+  .pk-no-print:not(.pk-print-bar) {
+    display: none;
+  }
+  .pk-prep-row {
+    min-height: 36px;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+}
+@media print {
+  .pk {
+    background: #fff;
+  }
+  .pk .pk-header,
+  .pk .pk-no-print,
+  .pk .pk-switch-form,
+  .pk .pk-prep-switch-space,
+  .pk .pk-flash {
+    display: none;
+  }
+  .pk .pk-main {
+    padding: 0;
+    max-width: none;
+  }
+  .pk .pk-prep {
+    break-inside: avoid;
+    border: 1px solid #999;
+    border-top: 3px solid #000;
+  }
+  .pk .pk-prep-row {
+    min-height: 32px;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
 }
 
 // --- past weeks ---

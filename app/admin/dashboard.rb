@@ -135,8 +135,11 @@ ActiveAdmin.register_page "Dashboard" do
       end
       column span: 3 do
         bake_menus = [ menu, holiday_menu ].compact
+        # The same week's pizza nights get their own cards (Ezra's)
+        pizza_menu = Menu.preorder_for_week(menu.pickup_week_id || menu.week_id)
+        pizza_preps = pizza_menu ? PizzaKitchen.prep_for_days(pizza_menu.pickup_days) : []
         panel "What to bake", id: "what-to-bake" do
-          render "admin/menus/what_to_bake", { menus: bake_menus }
+          render "admin/menus/what_to_bake", { menus: bake_menus, pizza_preps: pizza_preps }
         end
       end
     end

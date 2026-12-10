@@ -92,6 +92,8 @@ Rails.application.routes.draw do
         post :toggle, on: :member
       end
     end
+    # What to make: pies and toppings per night, with the 86 switches
+    get "prep", to: "prep#show", as: :prep
     get "tonight", to: "tonight#show", as: :tonight
     post "orders/:id/picked_up", to: "tonight#picked_up", as: :picked_up
     get "labels", to: "labels#show", as: :labels
