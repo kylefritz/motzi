@@ -8,9 +8,12 @@ import Quantity from "menu/Quantity";
 test("increments and decrements within bounds", async () => {
   const user = userEvent.setup();
   const onChange = mock(() => {});
-  render(<Quantity defaultQuantity={1} onChange={onChange} max={3} />);
+  const { container } = render(
+    <Quantity defaultQuantity={1} onChange={onChange} max={3} />
+  );
 
-  const buttons = document.querySelectorAll("button");
+  // this render's own buttons, not ones another test left in the page
+  const buttons = container.querySelectorAll("button");
   const minusButton = buttons[0];
   const plusButton = buttons[1];
 
@@ -28,9 +31,11 @@ test("increments and decrements within bounds", async () => {
 
 test("disables increment at max", () => {
   const onChange = mock(() => {});
-  render(<Quantity defaultQuantity={2} onChange={onChange} max={2} />);
+  const { container } = render(
+    <Quantity defaultQuantity={2} onChange={onChange} max={2} />
+  );
 
-  const buttons = document.querySelectorAll("button");
+  const buttons = container.querySelectorAll("button");
   const minusButton = buttons[0];
   const plusButton = buttons[1];
 
