@@ -47,3 +47,11 @@
     color: #e9dcc6 !important;
   }
 }
+
+// Move to another pickup day (app/admin/orders.rb show page)
+.ap-move-pickup-day {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
