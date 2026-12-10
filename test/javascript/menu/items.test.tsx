@@ -165,6 +165,13 @@ test("a day whose ordering has closed is crossed out but still filters", async (
   fireEvent.click(closedDay);
   expect(closedDay.getAttribute("aria-pressed")).toBe("true");
   expect(screen.queryByTestId("pickup-day-2-22")).toBeNull();
+
+  // the item's own button for that day is the day crossed out, not "Closed"
+  const rye = within(screen.getByTestId("item-1"));
+  const closedButton = rye.getByRole("button", { name: /ordering closed/ });
+  expect(closedButton.style.textDecoration).toBe("line-through");
+  expect((closedButton as HTMLButtonElement).disabled).toBe(true);
+  expect(closedButton.textContent).not.toMatch(/closed/i);
 });
 
 // A holiday menu: Thu, Fri, Sat and the next week's Wednesday. Every label

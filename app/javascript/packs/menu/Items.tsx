@@ -52,13 +52,28 @@ export function DayButton({
   const short = pickupLabel(pickupAt, withDate);
   const isPastDeadline = useDeadlineContext().isClosed(orderDeadlineAt);
 
-  if (remaining < 1 || isPastDeadline) {
-    const [closedShort, closedLong] = isPastDeadline
-      ? [
-          withDate ? `${short} closed` : `Closed`,
-          `Ordering closed for ${short}`,
-        ]
-      : [withDate ? `${short} sold out` : "Sold Out", `${short} Sold Out`];
+  if (isPastDeadline) {
+    // the day, crossed out, like the closed day in the pickup filter above
+    return (
+      <button
+        type="button"
+        className="btn btn-outline-primary btn-sm mr-2 mb-2"
+        disabled={true}
+        aria-label={`${short} (ordering closed)`}
+        title="Ordering closed"
+        style={{ textDecoration: "line-through" }}
+      >
+        <span className="d-block d-md-none">{short}</span>
+        <span className="d-none d-md-block">{day}</span>
+      </button>
+    );
+  }
+
+  if (remaining < 1) {
+    const [closedShort, closedLong] = [
+      withDate ? `${short} sold out` : "Sold Out",
+      `${short} Sold Out`,
+    ];
 
     return (
       <button

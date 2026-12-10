@@ -1,10 +1,16 @@
 // override boostrap colors/variables
 // https://github.com/twbs/bootstrap-rubygem/blob/master/assets/stylesheets/bootstrap/_variables.scss
+// Bootstrap's steps start at 576px (sm), 768px (md) and 992px (lg). Below
+// 576px (every phone, the folded iPhone Duo) the menu is full width. The
+// unfolded Duo is ~670pt wide upright and ~890pt sideways, so sm and md fill
+// most of it instead of a 420px strip with cream on both sides.
 $container-max-widths: (
-  sm: 420px,
-  md: 640px,
-  lg: 680px,
+  sm: 560px,
+  md: 720px,
+  lg: 760px,
 );
+// the phone layout (tight padding, edge-to-edge title) stays at 420px and below
+$phone-max: 420px;
 $btn-padding-x-sm: 0.75rem;
 @import "shop";
 
@@ -88,7 +94,7 @@ $container-margin-padding: 34px + $container-margin;
   padding-bottom: $container-margin-padding + $container-margin;
   margin-bottom: 100px;
 }
-@media (max-width: map-get($container-max-widths, sm)) {
+@media (max-width: $phone-max) {
   .container {
     padding-left: 10px !important;
     padding-right: 10px !important;
