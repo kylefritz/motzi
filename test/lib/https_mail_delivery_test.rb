@@ -117,6 +117,39 @@ class HttpsMailDeliveryTest < ActiveSupport::TestCase
     assert_equal :sendgrid, opts[:context][:backup]
   end
 
+  test "records the provider that took the message on the mail" do
+    stub_request(:post, SENDGRID).to_return(status: 202)
+    deliver
+    assert_equal "sendgrid", @mail.delivery_provider
+
+    stub_request(:post, SENDGRID).to_return(status: 500)
+    stub_request(:post, CLOUDFLARE).to_return(status: 200)
+    Rails.error.stub(:report, ->(*, **) { }) { deliver }
+    assert_equal "cloudflare", @mail.delivery_provider, "the backup that actually sent it"
+  end
+
+  test "a tracked email saves the sending provider on its ahoy message" do
+    ActionMailer::Base.add_delivery_method :https_api_test, HttpsMailDelivery, **SETTINGS
+    previous = ConfirmationMailer.delivery_method
+    ConfirmationMailer.delivery_method = :https_api_test
+    stub_request(:post, SENDGRID).to_return(status: 500)
+    stub_request(:post, CLOUDFLARE).to_return(status: 200)
+
+    Rails.error.stub(:report, ->(*, **) { }) do
+      ConfirmationMailer.with(order: orders(:kyle_week1)).order_email.deliver_now
+    end
+
+    assert Ahoy::Message.last.sent_via_cloudflare?
+  ensure
+    ConfirmationMailer.delivery_method = previous
+  end
+
+  test "an email sent without a provider (dev, test) leaves it unknown" do
+    ConfirmationMailer.with(order: orders(:kyle_week1)).order_email.deliver_now
+
+    assert_nil Ahoy::Message.last.provider
+  end
+
   test "works with only one provider configured, and raises without a backup" do
     stub_request(:post, CLOUDFLARE).to_return(status: 200)
     deliver(SETTINGS.merge(sendgrid_api_key: nil))

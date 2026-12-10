@@ -142,8 +142,11 @@ class HttpsMailDelivery
     end
   end
 
+  # Records the provider that took the message on mail.delivery_provider, which
+  # config/initializers/ahoy_email.rb saves as Ahoy::Message#provider.
   def send_with(provider, mail)
     provider == :sendgrid ? send_sendgrid(mail) : send_cloudflare(mail)
+    mail.delivery_provider = provider.to_s if mail.respond_to?(:delivery_provider=)
   end
 
   def send_sendgrid(mail)
