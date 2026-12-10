@@ -1,6 +1,6 @@
 <%# A pizza. locals: item, modifier_ids, url, method %>
 <%= render "pizza/shared/errors", record: item %>
-<%= form_with model: item, scope: :pizza, url: url, method: method, class: "pk-form" do |f| %>
+<%= form_with model: item, scope: :pizza, url: url, method: method, multipart: true, class: "pk-form" do |f| %>
   <label class="pk-field">
     Name
     <%= f.text_field :name, required: true, class: "pk-input", placeholder: "Plain Red" %>
@@ -23,6 +23,21 @@
   <label class="pk-check">
     <%= f.check_box :vegan %> Vegan
   </label>
+  <div class="pk-field">
+    <label for="pizza_photo">Photo</label>
+    <% if item.persisted? && (current = item.photo(Item::PHOTO_THUMB)) %>
+      <div class="pk-photo-current">
+        <%= image_tag current, alt: "Photo of #{item.name_was}", class: "pk-photo", width: 80, height: 80 %>
+        <label class="pk-check">
+          <%= check_box_tag "pizza[remove_photo]", "1", false, id: "pizza_remove_photo" %> Remove photo
+        </label>
+      </div>
+    <% end %>
+    <%= file_field_tag "pizza[photo]", id: "pizza_photo", accept: "image/*", class: "pk-file" %>
+    <span class="pk-small pk-soft pk-hint">
+      Take one or pick from your photos. It shows on the menu and in the pizza email. Up to 10 MB.
+    </span>
+  </div>
   <% if @menu.modifiers.any? %>
     <fieldset class="pk-fieldset">
       <legend>Toppings it can have</legend>

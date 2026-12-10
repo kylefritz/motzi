@@ -6,6 +6,7 @@ class Item < ApplicationRecord
   has_many :order_items, dependent: :restrict_with_error
   has_paper_trail
   has_one_attached :image
+  before_save :name_new_image
   default_scope { order(Arel.sql("LOWER(items.name)")) }
 
   scope :active, -> { where(archived_at: nil) }
@@ -48,5 +49,47 @@ class Item < ApplicationRecord
     else
       url_helpers.rails_representation_path(image.representation(MENU_IMAGE_SIZE), only_path: true)
     end
+  end
+
+  # An image's URL ends in its filename, so it's named after the item
+  # ("plain-red-pizza.jpg"), never the uploaded file ("pizza-imagev23.png").
+  # The migration 20261210130000 renamed the images uploaded before this.
+  def self.image_filename(name, extension)
+    base = name.to_s.parameterize.presence || "item"
+    extension = extension.to_s.downcase
+    extension.present? ? "#{base}.#{extension}" : base
+  end
+
+  # Pizza photos, uploaded from a phone in the pizza kitchen. Each size is a
+  # JPEG variant, so a 10 MB (or HEIC) original is never what gets served.
+  PHOTO_TYPES = %w[image/jpeg image/png image/webp image/heic image/heif image/gif].freeze
+  PHOTO_MAX_BYTES = 10.megabytes
+  PHOTO_THUMB = { resize_to_fill: [ 160, 160 ], format: :jpeg }.freeze # kitchen, 80px
+  PHOTO_MENU = { resize_to_limit: [ 1200, 1200 ], format: :jpeg }.freeze # Pizza tab
+  PHOTO_EMAIL = { resize_to_fill: [ 960, 640 ], format: :jpeg }.freeze # email, 480px wide
+
+  # A photo (or an admin's PDF) that can be shown at one of the sizes above
+  def photo(size)
+    image.representation(size) if image.attached? && image.representable?
+  end
+
+  # The Pizza tab's picture: a resized copy, or the file itself when it can't be resized
+  def photo_path
+    representation = photo(PHOTO_MENU)
+    return image_path unless representation
+
+    Rails.application.routes.url_helpers.rails_representation_path(representation, only_path: true)
+  end
+
+  private
+
+  # Only a newly attached image (the kitchen, ActiveAdmin, or attach); a
+  # renamed item keeps its photo's name.
+  def name_new_image
+    blob = attachment_changes["image"].try(:blob)
+    return unless blob
+
+    blob.filename = self.class.image_filename(name, blob.filename.extension)
+    blob.save! if blob.persisted? && blob.changed? # attached by signed id
   end
 end

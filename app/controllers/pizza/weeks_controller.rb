@@ -67,7 +67,7 @@ class Pizza::WeeksController < Pizza::BaseController
     @weeks = PizzaKitchen.menus_newest_first.limit(20).to_a
     @weeks.unshift(@menu) unless @weeks.include?(@menu)
     @days = @menu.pickup_days.to_a
-    @menu_items = @menu.sorted_menu_items(includes: :item)
+    @menu_items = @menu.sorted_menu_items(includes: { item: { image_attachment: :blob } })
     @modifiers = @menu.modifiers.includes(menu_items: :item).to_a
     @ordered_by_day = Modifier.ordered_counts_by_day(@menu)
     render :show

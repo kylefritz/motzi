@@ -290,6 +290,109 @@ class PizzaKitchenTest < ActionDispatch::IntegrationTest
     assert_match "Name is needed", response.body
   end
 
+  # --- Pizza photos ---
+
+  def photo(name = "pizza.jpg", type = "image/jpeg")
+    fixture_file_upload(name, type)
+  end
+
+  def edit_pizza(menu_item, **attrs)
+    item = menu_item.item
+    patch "/pizza/admin/weeks/#{@menu.id}/pizzas/#{menu_item.id}", params: { pizza: {
+      name: item.name, price: item.price.to_s, credits: item.credits.to_s, modifier_ids: [ "" ]
+    }.merge(attrs) }
+  end
+
+  test "a chef adds a photo with a new pizza, replaces it and removes it" do
+    sign_in @chef
+    get "/pizza/admin/weeks/#{@menu.id}/pizzas/new"
+    assert_select "form.pk-form[enctype='multipart/form-data']"
+    assert_select "input[type=file][name='pizza[photo]'][accept='image/*']"
+    assert_select "input[name='pizza[remove_photo]']", 0, "nothing to remove yet"
+
+    post "/pizza/admin/weeks/#{@menu.id}/pizzas", params: { pizza: {
+      name: "Carrot Cream", price: "32", credits: "4", photo: photo
+    } }
+    item = Item.find_by!(name: "Carrot Cream")
+    menu_item = @menu.menu_items.find_by!(item: item)
+    assert item.image.attached?
+    assert_equal "carrot-cream.jpg", item.image.filename.to_s, "named after the pizza, not the upload"
+    first_blob = item.image.blob
+
+    follow_redirect!
+    assert_select "#pizzas img.pk-thumb[alt='Carrot Cream']", 1
+    assert_select "#pizzas img.pk-thumb[src*='/rails/active_storage/representations/']"
+
+    get "/pizza/admin/weeks/#{@menu.id}/pizzas/#{menu_item.id}/edit"
+    assert_select "img.pk-photo[src*='/rails/active_storage/representations/']"
+    assert_select "input[type=checkbox][name='pizza[remove_photo]']"
+
+    edit_pizza(menu_item, photo: photo("bread-corn.jpg"))
+    assert_redirected_to "/pizza/admin/weeks/#{@menu.id}#pizzas"
+    refute_equal first_blob.id, item.reload.image.blob.id
+    assert_equal file_fixture("bread-corn.jpg").binread, item.image.download
+    assert_equal "carrot-cream.jpg", item.image.filename.to_s
+
+    edit_pizza(menu_item, remove_photo: "1")
+    refute item.reload.image.attached?
+    follow_redirect!
+    assert_select "#pizzas img.pk-thumb", 0
+  end
+
+  test "saving a pizza without touching the photo keeps it" do
+    sign_in @chef
+    menu_item = menu_items(:pizza_plain_red)
+    menu_item.item.image.attach(photo)
+    edit_pizza(menu_item, price: "31", remove_photo: "0")
+    assert_equal 31, menu_item.item.reload.price
+    assert menu_item.item.image.attached?
+  end
+
+  test "a photo that isn't a picture, or is over 10 MB, is turned away and the rest of the form stays" do
+    sign_in @chef
+    menu_item = menu_items(:pizza_plain_red)
+
+    edit_pizza(menu_item, name: "Plain Red Pie", photo: photo("letterpress.pdf", "application/pdf"))
+    assert_response :unprocessable_content
+    assert_match "Photo needs to be a picture", response.body
+    assert_select "input[name='pizza[name]'][value='Plain Red Pie']"
+    refute menu_item.item.reload.image.attached?
+    assert_equal "Plain Red Pizza", menu_item.item.name
+
+    # a PDF that says it's a JPEG is still a PDF
+    edit_pizza(menu_item, photo: photo("letterpress.pdf", "image/jpeg"))
+    assert_response :unprocessable_content
+    refute menu_item.item.reload.image.attached?
+
+    big = Tempfile.new([ "big", ".jpg" ], binmode: true)
+    big.write(file_fixture("pizza.jpg").binread)
+    big.write("\0" * (Item::PHOTO_MAX_BYTES + 1))
+    big.rewind
+    assert_no_difference "Item.count" do
+      post "/pizza/admin/weeks/#{@menu.id}/pizzas", params: { pizza: {
+        name: "Huge Pie", price: "30", credits: "4", photo: Rack::Test::UploadedFile.new(big.path, "image/jpeg")
+      } }
+    end
+    assert_response :unprocessable_content
+    assert_match "Photo is too big", response.body
+    assert_select "input[name='pizza[name]'][value='Huge Pie']"
+  ensure
+    big&.close!
+  end
+
+  test "a member or a guest can't upload a pizza photo" do
+    menu_item = menu_items(:pizza_plain_red)
+    edit_pizza(menu_item, photo: photo)
+    assert_redirected_to "/users/sign_in"
+
+    sign_in users(:ljf)
+    get "/pizza/admin/weeks/#{@menu.id}/pizzas/#{menu_item.id}/edit"
+    assert_redirected_to "/"
+    edit_pizza(menu_item, photo: photo)
+    assert_redirected_to "/"
+    refute menu_item.item.reload.image.attached?
+  end
+
   test "switch a pizza off and on" do
     sign_in @chef
     menu_item = menu_items(:pizza_sweet_spicy)

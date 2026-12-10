@@ -80,7 +80,8 @@ Rails.application.configure do
   config.active_job.queue_adapter = :solid_queue
 
   # Setup the mailer config
-  config.action_mailer.default_url_options = { host: app_domain }
+  # https: the site forces SSL, so plain http links (and email images) only redirect
+  config.action_mailer.default_url_options = { host: app_domain, protocol: "https" }
   config.action_mailer.perform_caching = false
   config.action_mailer.perform_deliveries = ENV["SENDGRID_USERNAME"].present?
   # from send grid

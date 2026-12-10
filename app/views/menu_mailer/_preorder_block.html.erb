@@ -7,11 +7,15 @@
   <% unless details %><strong style="color: #352C63; font-size: 18px;"><%= preorder.name %></strong><br /><% end %>
   <%= preorder.preorder_summary(as_sent: preorder.emails_on_its_own?) %><br />
   <% if details %>
-    <% pies = preorder.sorted_menu_items(includes: :item).select(&:available) %>
+    <% pies = preorder.sorted_menu_items(includes: { item: { image_attachment: :blob } }).select(&:available) %>
     <% if pies.any? %>
       <span style="display: block; padding-top: 12px;">
         <% pies.each do |menu_item| %>
           <span style="display: block; padding: 4px 0;">
+            <%# The photo's URL is the app's (it redirects to storage when opened), so it never expires %>
+            <% if (photo = menu_item.item.photo(Item::PHOTO_EMAIL)) %>
+              <img src="<%= rails_representation_url(photo) %>" alt="<%= menu_item.item.name %>" width="480" style="display: block; width: 100%; max-width: 480px; height: auto; border: 0; border-radius: 6px; margin: 8px 0 6px;" />
+            <% end %>
             <strong><%= menu_item.item.name %></strong><% if menu_item.item.vegan %>&nbsp;<span style="color: #6B615B; font-size: 12px;">(vegan)</span><% end %>&nbsp;·&nbsp;<span style="font-family: Oswald, 'Arial Narrow', sans-serif; color: #352C63;"><%= number_to_currency(menu_item.item.price, strip_insignificant_zeros: true) %></span>
             <% if menu_item.item.description.present? %><br /><span style="color: #6B615B; font-size: 13px;"><%= menu_item.item.description %></span><% end %>
           </span>

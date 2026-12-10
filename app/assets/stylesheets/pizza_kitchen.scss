@@ -461,6 +461,59 @@ textarea.pk-input {
     accent-color: $purple;
   }
 }
+// Pizza photos: a square thumbnail on This week and on the pizza form
+.pk-with-thumb {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.pk-thumb,
+.pk-photo {
+  flex: none;
+  object-fit: cover;
+  border-radius: 6px;
+  border: 1px solid $line;
+  background: $wheat;
+}
+.pk-thumb {
+  width: 56px;
+  height: 56px;
+}
+.pk-photo {
+  width: 80px;
+  height: 80px;
+}
+.pk-photo-current {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-weight: 400;
+}
+.pk-hint {
+  font-weight: 400;
+}
+.pk-file {
+  min-height: $tap;
+  width: 100%;
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 400;
+  &::file-selector-button {
+    min-height: $tap;
+    margin-right: 10px;
+    padding: 8px 14px;
+    border: 1px solid $purple;
+    border-radius: 4px;
+    background: #fff;
+    color: $purple;
+    font-family: $accent;
+    font-size: 15px;
+    text-transform: uppercase;
+    letter-spacing: 0.05rem;
+  }
+}
+
 .pk-switcher {
   display: flex;
   align-items: center;

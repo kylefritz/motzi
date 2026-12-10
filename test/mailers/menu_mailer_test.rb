@@ -76,6 +76,41 @@ class MenuMailerTest < ActionMailer::TestCase
     end
   end
 
+  test "the pizza block shows a pizza's photo from a lasting app URL, and nothing for a pizza without one" do
+    menu = menus(:pizza_night)
+    menu.update!(emailed_at: Time.zone.parse("2026-12-07 10:00"))
+    items(:plain_red).image.attach(io: file_fixture("pizza-imagev23.png").open, filename: "pizza-imagev23.png", content_type: "image/png")
+
+    travel_to Time.zone.parse("2026-12-07 10:00") do
+      email = MenuMailer.with(user: users(:kyle), menu: menu).weekly_menu_email
+      email.deliver_now
+      html = Nokogiri::HTML(email.html_part.body.to_s)
+
+      imgs = html.css("img[alt='Plain Red Pizza']")
+      assert_equal 1, imgs.size
+      src = imgs.first["src"]
+      assert_match %r{\Ahttp://localhost:3000/rails/active_storage/representations/redirect/[^?]+/plain-red-pizza\.png\z}, src,
+                   "an absolute app URL that redirects to storage when opened, so it doesn't expire"
+      assert_equal "480", imgs.first["width"]
+      refute_includes email.html_part.body.to_s, "imagev23", "the uploaded file's name never shows"
+      assert_empty html.css("img[alt='Sweet & Spicy Pizza']")
+      refute_includes email.text_part.body.to_s, "/rails/active_storage", "the text email stays text"
+    end
+  end
+
+  # The bread email's pizza block is a short link that lists no pies, so no photos
+  test "the short pizza block in the bread email shows no photos" do
+    Setting.preorders_public = true
+    weekly = email_pizza_week_menu!
+    items(:plain_red).image.attach(io: file_fixture("pizza.jpg").open, filename: "pizza.jpg", content_type: "image/jpeg")
+    email = MenuMailer.with(user: users(:kyle), menu: weekly).weekly_menu_email
+    email.deliver_now
+    assert_includes email.html_part.body.to_s, "Pizza Mazone"
+    refute_includes email.html_part.body.to_s, "/rails/active_storage"
+  ensure
+    Setting.preorders_public = false
+  end
+
   private
   def assert_in_both(email, substring, msg = nil)
     assert_includes email.html_part.body.to_s, substring, msg

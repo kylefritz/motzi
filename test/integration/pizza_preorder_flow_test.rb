@@ -108,6 +108,19 @@ class PizzaPreorderFlowTest < ActionDispatch::IntegrationTest
     assert_nil json["modifiers"].find { |m| m["name"] == "Extra basil" }["remaining"]
   end
 
+  test "/pizza.json gives a pizza's photo as a resized picture, and null without one" do
+    items(:plain_red).image.attach(fixture_file_upload("pizza-imagev23.png", "image/png"))
+    get "/pizza.json"
+    json = JSON.parse(response.body)
+    validate_json_schema :preorder, response.body
+
+    plain = json["items"].find { |i| i["name"] == "Plain Red Pizza" }
+    spicy = json["items"].find { |i| i["name"] == "Sweet & Spicy Pizza" }
+    assert_match %r{\A/rails/active_storage/representations/redirect/.+/plain-red-pizza\.png\z}, plain["image"]
+    refute_includes response.body, "imagev23", "the uploaded file's name never shows"
+    assert_nil spicy["image"]
+  end
+
   # #489: the menu lives in the Pizza tab on /menu; /pizza keeps the link
   # preview card for Instagram and texts, then sends the browser on
   test "/pizza is a preview card that sends you to /menu#pizza" do
