@@ -133,6 +133,7 @@ function pizzaJson(
     placedOrder: null,
     cancelledOrderId: null,
     contactEmail: "orders@example.com",
+    logo: "/assets/pizza-mazone-logo.png",
   };
 }
 
