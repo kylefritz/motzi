@@ -20,6 +20,7 @@ $body: "Raleway", sans-serif;
 $accent: "Oswald", sans-serif;
 
 @import "week_picker";
+@import "whats_new";
 
 .pk {
   margin: 0;
@@ -85,6 +86,13 @@ $accent: "Oswald", sans-serif;
   }
   a:hover {
     color: $wheat;
+  }
+  // What's new: one line, bold while you're on it
+  .pk-whats-new {
+    white-space: nowrap;
+  }
+  .pk-whats-new[aria-current="page"] {
+    font-weight: 700;
   }
 }
 .pk-tabs {

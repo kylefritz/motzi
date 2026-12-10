@@ -107,6 +107,8 @@ Rails.application.routes.draw do
     get "accounting", to: "accounting#show", as: :accounting
     patch "accounting/:id", to: "accounting#update", as: :accounting_cut
     get "past", to: redirect("/admin/pizza/accounting")
+    # What's New, the entries a pizza chef may read (staff: /admin/whats_new)
+    get "whats_new", to: "whats_new#index", as: :whats_new
   end
   # The kitchen lived at /pizza/admin until Dec 2026: old links and bookmarks
   # land on the same page (and query) under /admin/pizza.
@@ -114,6 +116,11 @@ Rails.application.routes.draw do
     path = [ "/admin/pizza", params[:rest] ].compact.join("/")
     req.query_string.present? ? "#{path}?#{req.query_string}" : path
   }
+
+  # What's New screenshots, served behind their entry's audience check
+  # (config/whats_new.yml; never from public/)
+  get "whats_new/screenshots/:key/:file", to: "whats_new#screenshot", as: :whats_new_screenshot,
+      constraints: { key: /[a-z0-9-]+/, file: /[a-z0-9-]+\.webp/ }, format: false
 
   # browser error ingest — accepts a session, posts errors to error_events
   resources :error_events, only: [ :create ]

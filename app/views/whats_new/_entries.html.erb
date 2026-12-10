@@ -1,0 +1,28 @@
+<%# What's New entries (WhatsNew.page_entries), shared by /admin/whats_new and
+    the pizza kitchen's What's new tab. Styles: stylesheets/_whats_new.scss. %>
+<div class="wn">
+  <p class="wn-intro">What shipped, newest first. <strong>Show me</strong> takes you to it and makes it blink.</p>
+  <% if entries.empty? %>
+    <p class="wn-empty">Nothing yet.</p>
+  <% end %>
+  <% entries.each do |entry| %>
+    <article class="wn-entry" id="wn-<%= entry[:key] %>">
+      <p class="wn-date"><%= Date.iso8601(entry[:date]).strftime("%a %b %-d, %Y") %></p>
+      <h2 class="wn-title"><%= entry[:title] %></h2>
+      <p class="wn-body"><%= entry[:body] %></p>
+      <% entry[:screenshots].each do |shot| %>
+        <%= image_tag shot[:src], alt: shot[:alt], width: shot[:width], height: shot[:height], loading: "lazy",
+                      class: "wn-shot#{' wn-shot-phone' if shot[:phone]}" %>
+      <% end %>
+      <p class="wn-actions">
+        <%= link_to "Show me →", entry[:href], class: "wn-show-me" %>
+        <% if entry[:landed_by].any? %>
+          <span class="wn-meta">Landed by <%= entry[:landed_by].to_sentence %></span>
+        <% end %>
+        <% entry[:prs].each do |pr| %>
+          <%= link_to "##{pr[:number]}", pr[:url], class: "wn-meta wn-pr", target: "_blank", rel: "noopener" %>
+        <% end %>
+      </p>
+    </article>
+  <% end %>
+</div>

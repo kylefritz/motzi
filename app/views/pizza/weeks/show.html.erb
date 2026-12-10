@@ -42,7 +42,7 @@
   <% end %>
 </div>
 
-<section class="pk-card" id="note">
+<section class="pk-card" id="note" data-whats-new="pizza-note">
   <h2 class="pk-title">Note for customers</h2>
   <p class="pk-small pk-soft">Shows under the banner on the Pizza tab. Say what makes the pizza special. Copy last week brings it along.</p>
   <%= form_with url: note_pizza_kitchen_week_path(@menu), method: :patch, class: "pk-form", id: "pizza-note-form" do %>

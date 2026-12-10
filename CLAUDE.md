@@ -11,6 +11,26 @@ Neighborhood bakery's CSA site. Members browse menus, choose pickup days, and pl
 - **Logging**: Keep existing `console.log` statements. Do not delete or globally silence logs unless explicitly asked.
 - **React tests**: Keep `act(...)` warnings as-is unless explicitly asked to change.
 - If you run into Spring socket errors, then use `DISABLE_SPRING=1`. Otherwise dont use that and let spring do it's thing!
+- **What's New** (skill `whats-new` has the how-to): every feature staff, pizza chefs or members would
+  notice gets an entry in `config/whats_new.yml`, added in the same PR as the feature. That means a new
+  page, menu item, panel or button, a new email or setting, or a fix that visibly changes what people
+  see. Refactors, tooling and invisible fixes don't get one. Staff read it at `/admin/whats_new`
+  ("What's new" tab, with a red dot until they've seen the newest entry); pizza chefs at
+  `/admin/pizza/whats_new` (the link in the kitchen's header).
+  - **Direct link:** every entry has `href` (the page) and `highlight` (a `data-whats-new="<key>"` tag
+    on the new thing: an ERB element, an Arbre `panel "…", "data-whats-new": "<key>"`, a menu item's
+    `html_options`, or a React element), so "Show me" lands on the feature with it pulsing
+    (`app/javascript/lib/whatsNewHighlight.ts`, loaded by `admin_mobile.ts`, `menu.tsx` and the kitchen
+    layout). For something on every record's page, use `example:` (`WhatsNewExamples`), never a
+    hardcoded id.
+  - **Audience no wider than the feature:** `admins` (staff: ActiveAdmin), `chefs` (the pizza kitchen:
+    chefs and staff), `members` (anyone signed in). A feature on the member site that staff should know
+    about can still be `admins`.
+  - **Screenshots:** the best 1-3 from the PR, as WebP under `config/whats_new/screenshots/<key>/`,
+    checked against the audience. This repo is public, so never real member names, emails or money.
+    Served by `WhatsNewController#screenshot`, never from `public/`.
+  - `bin/rails test test/models/whats_new_test.rb test/integration/whats_new_test.rb` checks the file,
+    the tags, the folder and who can see what.
 
 ## Tests
 

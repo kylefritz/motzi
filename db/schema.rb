@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_10_200000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_10_230000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pg_stat_statements"
@@ -670,6 +670,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_200000) do
     t.integer "sign_in_count", default: 0, null: false
     t.datetime "updated_at", null: false
     t.boolean "pizza_chef", default: false, null: false
+    t.datetime "whats_new_seen_at"
     t.index "lower((first_name)::text), lower((last_name)::text)", name: "index_users_on_LOWER_first_name_LOWER_last_name"
     t.index [ "email" ], name: "index_users_on_email", unique: true
     t.index [ "reset_password_token" ], name: "index_users_on_reset_password_token", unique: true
