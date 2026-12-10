@@ -111,6 +111,20 @@ class TimeWithZoneTest < ActiveSupport::TestCase
     assert_equal Time.zone.from_week_id("21w05"), Time.zone.parse("2021-01-31 9:00 AM EST")
   end
 
+  # January 1st on a Sunday (2017, 2023) or on a Saturday after a 52-week
+  # year (2022, 2028): from_week_id used to land a week early all year.
+  test "from_week_id in years starting on a weekend" do
+    assert_roundtrip "2017-01-01 9:00 AM EST", "17w01"
+    assert_roundtrip "2023-01-01 9:00 AM EST", "23w01"
+    assert_roundtrip "2023-06-04 9:00 AM EDT", "23w23"
+    assert_roundtrip "2022-01-02 9:00 AM EST", "22w01"
+    assert_roundtrip "2021-12-26 9:00 AM EST", "21w52"
+    assert_roundtrip "2028-01-02 9:00 AM EST", "28w01"
+    assert_roundtrip "2027-12-26 9:00 AM EST", "27w52"
+    assert_roundtrip "2026-12-27 9:00 AM EST", "26w53"
+    assert_roundtrip "2027-01-03 9:00 AM EST", "27w01"
+  end
+
   test "2021 week_id_new" do
     assert_equal Time.zone.parse("2021-01-31 9:00 AM EST").week_id, "21w05"
   end
