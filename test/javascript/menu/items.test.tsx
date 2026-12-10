@@ -3,8 +3,8 @@ import { expect, test } from "bun:test";
 import { render } from "@testing-library/react";
 
 import mockMenuJson from "./mockMenuJson";
-import Items, { DayButton, Item } from "menu/Items";
-import { Duration } from "luxon";
+import Items, { DayButton, Item, dayOptions } from "menu/Items";
+import { DateTime, Duration } from "luxon";
 import { now } from "../support/clock";
 
 const basePickupAt = now().plus(Duration.fromISO("PT24H")).toISO()!;
@@ -165,4 +165,53 @@ test("a day whose ordering has closed is crossed out but still filters", async (
   fireEvent.click(closedDay);
   expect(closedDay.getAttribute("aria-pressed")).toBe("true");
   expect(screen.queryByTestId("pickup-day-2-22")).toBeNull();
+});
+
+// A holiday menu: Thu, Fri, Sat and the next week's Wednesday. Every label
+// gets its date so it's clear which Wednesday; a usual week stays "Thurs".
+test("a menu spanning two weeks labels each day with its date", async () => {
+  const { screen, within } = await import("@testing-library/react");
+  const thursday = DateTime.fromISO("2099-12-17T12:00").set({ weekday: 4 });
+  const day = (id: number, days: number) => ({
+    id,
+    pickupAt: thursday.plus({ days }).toISO()!,
+    orderDeadlineAt: thursday.plus({ days: days - 1 }).toISO()!,
+    remaining: 10,
+  });
+  const [thu, fri, sat, wed] = [day(21, 0), day(22, 1), day(23, 2), day(24, 6)];
+  const md = (d: { pickupAt: string }) =>
+    DateTime.fromISO(d.pickupAt).toFormat("M/d");
+
+  render(
+    <Items
+      items={[
+        baseItem({ id: 7, name: "Babka", pickupDays: [fri, sat, wed, thu] }),
+      ]}
+      onAddToCart={() => {}}
+    />
+  );
+  const filter = within(screen.getByTestId("day-filter"));
+  expect(filter.getAllByRole("button").map((b) => b.textContent)).toEqual([
+    "All days",
+    `Thu ${md(thu)}`,
+    `Fri ${md(fri)}`,
+    `Sat ${md(sat)}`,
+    `Wed ${md(wed)}`,
+  ]);
+  expect(screen.getByTestId("pickup-day-7-24").textContent).toContain(
+    `Wed ${md(wed)}`
+  );
+});
+
+test("dayOptions: one week keeps plain weekdays", () => {
+  const thursday = DateTime.fromISO("2099-12-17T12:00").set({ weekday: 4 });
+  const days = [0, 2].map((n, i) => ({
+    id: i + 1,
+    pickupAt: thursday.plus({ days: n }).toISO(),
+    orderDeadlineAt: thursday.plus({ days: n - 1 }).toISO(),
+    remaining: 10,
+  }));
+  expect(
+    dayOptions([baseItem({ pickupDays: days })]).map((o) => o.label)
+  ).toEqual(["Thurs", "Sat"]);
 });

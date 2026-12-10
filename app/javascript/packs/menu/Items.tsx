@@ -1,6 +1,6 @@
-import React, { useRef, useState } from "react";
+import React, { createContext, useContext, useRef, useState } from "react";
 import { sortBy, isNumber, uniqBy } from "lodash";
-import { parse, weekday } from "../../lib/dates";
+import { dayLabel, needsDates, weekday } from "../../lib/dates";
 
 import Price from "./Price";
 import Quantity from "./Quantity";
@@ -23,6 +23,17 @@ function shortDay(day: string) {
   return day;
 }
 
+// Whether this menu's days need dates (needsDates): set once by Items for
+// every item's day buttons.
+const WithDates = createContext(false);
+
+// "Thurs" or "Thursday"; "Thu 12/17" or "Thursday 12/17" when dates are needed
+function pickupLabel(iso: string, withDate: boolean, long = false) {
+  if (withDate) return dayLabel(iso, { withDate, long });
+  const day = weekday(iso);
+  return long ? day : shortDay(day);
+}
+
 type DayButtonProps = MenuItemPickupDay & {
   itemId: number;
   onSetDayId: (dayId: number) => void;
@@ -36,13 +47,18 @@ export function DayButton({
   id: dayId,
   onSetDayId,
 }: DayButtonProps) {
-  const day = weekday(pickupAt);
+  const withDate = useContext(WithDates);
+  const day = pickupLabel(pickupAt, withDate, true);
+  const short = pickupLabel(pickupAt, withDate);
   const isPastDeadline = useDeadlineContext().isClosed(orderDeadlineAt);
 
   if (remaining < 1 || isPastDeadline) {
-    const [short, long] = isPastDeadline
-      ? [`Closed`, `Ordering closed for ${shortDay(day)}`]
-      : ["Sold Out", `${shortDay(day)} Sold Out`];
+    const [closedShort, closedLong] = isPastDeadline
+      ? [
+          withDate ? `${short} closed` : `Closed`,
+          `Ordering closed for ${short}`,
+        ]
+      : [withDate ? `${short} sold out` : "Sold Out", `${short} Sold Out`];
 
     return (
       <button
@@ -50,8 +66,8 @@ export function DayButton({
         className="btn btn-outline-primary btn-sm mr-2 mb-2"
         disabled={true}
       >
-        <span className="d-block d-md-none">{short}</span>
-        <span className="d-none d-md-block">{long}</span>
+        <span className="d-block d-md-none">{closedShort}</span>
+        <span className="d-none d-md-block">{closedLong}</span>
       </button>
     );
   }
@@ -64,7 +80,7 @@ export function DayButton({
         data-testid={`pickup-day-${itemId}-${dayId}`}
         onClick={() => onSetDayId(dayId)}
       >
-        <span className="d-block d-md-none">{shortDay(day)}</span>
+        <span className="d-block d-md-none">{short}</span>
         <span className="d-none d-md-block">{day}</span>
       </button>
       {isNumber(remaining) && remaining < 5 && (
@@ -163,6 +179,7 @@ function Ordering(props: OrderingProps) {
   const resetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const { onChange, pickupDays, itemId } = props;
+  const withDate = useContext(WithDates);
 
   const handleAdd = () => {
     if (!onChange || pickupDayId === null) {
@@ -199,7 +216,7 @@ function Ordering(props: OrderingProps) {
     const { remaining, pickupAt } = pickupDays.find(
       ({ id }) => pickupDayId === id
     ) as MenuItemPickupDay;
-    const day = weekday(pickupAt);
+    const day = pickupLabel(pickupAt, withDate, true);
 
     return (
       <QuantityAdd
@@ -250,7 +267,8 @@ type ItemsProps = {
 type DayOption = { id: number; label: string; orderDeadlineAt: string };
 
 // The pickup days anything on this menu can be picked up, soonest first,
-// labeled "Thu"; "Thu 12/17" when two share a weekday.
+// labeled "Thurs"; "Thu 12/17" when the days span more than one week
+// (needsDates), as on a holiday menu or one with two Thursdays.
 export function dayOptions(items: MenuItem[]): DayOption[] {
   const days = sortBy(
     uniqBy(
@@ -259,21 +277,12 @@ export function dayOptions(items: MenuItem[]): DayOption[] {
     ),
     (day) => day.pickupAt
   );
-  const short = (iso: string) => shortDay(weekday(iso));
-  const counts = new Map<string, number>();
-  days.forEach((day) =>
-    counts.set(short(day.pickupAt), (counts.get(short(day.pickupAt)) || 0) + 1)
-  );
-  return days.map((day) => {
-    const label = short(day.pickupAt);
-    const { id, orderDeadlineAt } = day;
-    if ((counts.get(label) || 0) < 2) return { id, label, orderDeadlineAt };
-    return {
-      id,
-      label: `${label} ${parse(day.pickupAt).toFormat("M/d")}`,
-      orderDeadlineAt,
-    };
-  });
+  const withDate = needsDates(days.map((day) => day.pickupAt));
+  return days.map(({ id, pickupAt, orderDeadlineAt }) => ({
+    id,
+    label: pickupLabel(pickupAt, withDate),
+    orderDeadlineAt,
+  }));
 }
 
 // "Only Thursday": narrows the menu to what can be picked up that day, and
@@ -326,6 +335,9 @@ export default function Items({
   onAddToCart: handleAddToCart,
 }: ItemsProps) {
   const options = dayOptions(items);
+  const withDate = needsDates(
+    items.flatMap((i) => i.pickupDays.map((d) => d.pickupAt))
+  );
   const [dayId, setDayId] = useState<number | null>(null);
   // a day that's gone from the menu (it changed underneath) means all days
   const selected = options.some((o) => o.id === dayId) ? dayId : null;
@@ -345,23 +357,25 @@ export default function Items({
       {options.length > 1 && (
         <DayFilter options={options} selected={selected} onSelect={setDayId} />
       )}
-      <div className="row mt-2">
-        {shown.map((i) => (
-          <Item
-            key={i.id}
-            {...i}
-            onChange={
-              handleAddToCart
-                ? ({ quantity, pickupDayId }) =>
-                    handleAddToCart({ ...i, quantity, pickupDayId })
-                : undefined
-            }
-          />
-        ))}
-        {shown.length === 0 && (
-          <p className="col-12 text-muted">Nothing for that day this week.</p>
-        )}
-      </div>
+      <WithDates.Provider value={withDate}>
+        <div className="row mt-2">
+          {shown.map((i) => (
+            <Item
+              key={i.id}
+              {...i}
+              onChange={
+                handleAddToCart
+                  ? ({ quantity, pickupDayId }) =>
+                      handleAddToCart({ ...i, quantity, pickupDayId })
+                  : undefined
+              }
+            />
+          ))}
+          {shown.length === 0 && (
+            <p className="col-12 text-muted">Nothing for that day this week.</p>
+          )}
+        </div>
+      </WithDates.Provider>
     </>
   );
 }

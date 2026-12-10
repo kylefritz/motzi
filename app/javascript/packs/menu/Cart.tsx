@@ -1,7 +1,7 @@
 import React from "react";
 import _ from "lodash";
 import { useState } from "react";
-import { weekday } from "../../lib/dates";
+import { dayLabel, needsDates, weekday } from "../../lib/dates";
 
 import Price from "./Price";
 import { useDeadlineContext, usePriceContext } from "./Contexts";
@@ -98,8 +98,12 @@ function Days({ menu, cart, rmCartItem }: DaysProps) {
     ({ itemId }) => itemId !== PAY_IT_FORWARD_ID
   );
 
+  // "Wednesday", or "Wednesday 12/23" when the menu spans weeks (holiday)
+  const withDate = needsDates(menu.pickupDays.map((d) => d.pickupAt));
   const sections = pickupDays.map(({ id, pickupAt, orderDeadlineAt }) => {
-    const day = weekday(pickupAt);
+    const day = withDate
+      ? dayLabel(pickupAt, { withDate, long: true })
+      : weekday(pickupAt);
     const daysItems = items.filter(({ pickupDayId }) => pickupDayId === id);
     const canEdit = !isClosed(orderDeadlineAt);
     return (
