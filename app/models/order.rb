@@ -53,6 +53,27 @@ class Order < ApplicationRecord
     order_items.filter { |oi| oi.pickup_day == pickup_day && !oi.pay_it_forward? }
   end
 
+  # Staff move what a member picks up on one day of the menu to another, when
+  # their schedule changes. Like the pizza kitchen's move, it skips the
+  # per-day item limits: staff decide. Pizza orders keep their own move (they
+  # have pickup times). Returns the names of moved items the menu doesn't
+  # normally offer on the new day, so staff can double-check with the bakers.
+  def move_pickup_day!(from:, to:)
+    raise ArgumentError, "Pizza orders move from the pizza kitchen" if menu.preorder?
+    raise ArgumentError, "#{to.name} isn't on this order's menu" unless to.menu_id == menu_id
+
+    moving = order_items.select { |oi| oi.pickup_day_id == from.id && !oi.pay_it_forward? }
+    raise ArgumentError, "Nothing to pick up on #{from.name}" if moving.empty?
+
+    offered = MenuItemPickupDay.joins(:menu_item)
+                               .where(pickup_day_id: to.id, menu_items: { menu_id: menu_id })
+                               .pluck("menu_items.item_id").to_set
+    transaction do
+      moving.each { |oi| oi.update!(pickup_day: to) }
+    end
+    moving.reject { |oi| offered.include?(oi.item_id) }.map { |oi| oi.item.name }.uniq
+  end
+
   # Days this order has something to pick up (pay it forward isn't picked up).
   def pickup_days_with_items
     PickupDay.where(id: order_items.map(&:pickup_day_id).uniq)

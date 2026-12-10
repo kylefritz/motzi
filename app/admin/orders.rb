@@ -102,6 +102,69 @@ ActiveAdmin.register Order do
       row :updated_at
     end
 
+    # A member's schedule changed: move what they pick up on one day to
+    # another day on the same menu. Pizza orders move from the pizza kitchen.
+    days_with_items = order.pickup_days_with_items
+    other_days = order.menu.pickup_days.to_a
+    if !order.menu.preorder? && days_with_items.any? && other_days.size > 1
+      panel "Move to another pickup day" do
+        form action: move_pickup_day_admin_order_path(order), method: :post, class: "ap-move-pickup-day" do
+          input type: "hidden", name: "authenticity_token", value: form_authenticity_token
+          input type: "hidden", name: "_method", value: "patch"
+          if days_with_items.size == 1
+            input type: "hidden", name: "from", value: days_with_items.first.id
+            para "Picks up #{days_with_items.first.long_name}. Move to:", class: "ap-note"
+          else
+            label "From", for: "move-from"
+            select name: "from", id: "move-from" do
+              days_with_items.each { |day| option day.long_name, value: day.id }
+            end
+            label "To", for: "move-to"
+          end
+          # Preselect the first day they don't already pick up on
+          suggested = other_days.find { |day| !days_with_items.include?(day) }
+          select name: "to", id: "move-to" do
+            other_days.each do |day|
+              attrs = { value: day.id }
+              attrs[:selected] = "selected" if day == suggested
+              option day.long_name, **attrs
+            end
+          end
+          div do
+            label do
+              input type: "checkbox", name: "email", value: "1", checked: true
+              text_node " Email them the new day"
+            end
+          end
+          button "Move", type: "submit", class: "ap-btn"
+        end
+      end
+    end
+
     active_admin_comments
+  end
+
+  member_action :move_pickup_day, method: :patch do
+    order = resource
+    back = admin_order_path(order)
+    from = order.menu.pickup_days.find_by(id: params[:from])
+    to = order.menu.pickup_days.find_by(id: params[:to])
+    return redirect_to(back, alert: "Pick a day on this order's menu.") unless from && to
+    return redirect_to(back, notice: "This order is already on #{to.long_name}.") if from == to
+
+    begin
+      unusual = order.move_pickup_day!(from: from, to: to)
+    rescue ArgumentError => e
+      return redirect_to(back, alert: e.message)
+    end
+
+    emailed = params[:email] == "1"
+    ConfirmationMailer.with(order: order.reload).order_email.deliver_later if emailed
+    logger.info "[orders] moved order_id=#{order.id} from=#{from.id} to=#{to.id} emailed=#{emailed}"
+
+    message = "Moved to #{to.long_name}."
+    message += " We emailed #{order.user.first_name.presence || 'them'} the new day." if emailed
+    message += " Heads up: #{unusual.to_sentence} #{unusual.size == 1 ? "isn't" : "aren't"} usually on the menu that day." if unusual.any?
+    redirect_to back, notice: message
   end
 end
