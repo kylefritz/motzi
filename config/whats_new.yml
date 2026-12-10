@@ -182,7 +182,7 @@ entries:
     href: /admin/orders
     example: movable_order
     highlight: order-items-editor
-    prs: [ 543 ]
+    prs: [ 543, 561 ]
     landed_by: [ kylefritz ]
     screenshots:
       - file: items-editor.webp
