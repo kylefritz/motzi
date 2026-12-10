@@ -89,20 +89,20 @@ class Admin::UsersControllerTest < ActionDispatch::IntegrationTest
 
     panel = admin_panel("Orders")
     headers = panel.css("thead th").map { |th| th.text.strip }
-    col = headers.index("Credits used")
-    assert col, "Credits used column: #{headers.inspect}"
+    assert_equal %w[Menu Items Paid Comments], headers
     row = panel.css("tbody tr").find { |tr| tr.css("a[href='/admin/orders/#{orders(:kyle_week1).id}']").any? }
-    assert_equal orders(:kyle_week1).credits.to_s, row.css("td")[col].text.strip
+    credits = orders(:kyle_week1).credits
+    assert_equal "#{credits} #{'credit'.pluralize(credits)}", row.css("td")[headers.index("Paid")].text.strip
   end
 
-  test "user details summarize the account and drop breads per week" do
+  test "at a glance summarizes the account and drops breads per week" do
     get "/admin/users/#{users(:kyle).id}"
     assert_response :success
 
-    details = admin_panel("User Details")
-    assert_includes details.text, users(:kyle).credits.to_s
-    assert_includes details.text, "Weekly menu"
-    assert_match(/member since/i, details.text)
+    glance = admin_panel("At a glance")
+    assert_equal users(:kyle).credits.to_s, glance.at_css("#credit-balance").text.strip
+    assert_includes glance.text, "Weekly menu"
+    assert_match(/member since/i, glance.text)
     assert_not_includes response.body, "Breads Per Week"
   end
 

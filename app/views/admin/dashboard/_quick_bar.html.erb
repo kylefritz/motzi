@@ -1,0 +1,22 @@
+<%# The dashboard's first row: the three things admin is opened for on a
+    phone. menu: the current menu. pickup_days: one per date from today on
+    (AdminPagesHelper#quick_bar_pickup_days). today: a Date. %>
+<div class="ap-quickbar" id="quick-bar">
+  <form action="<%= admin_users_path %>" method="get" role="search" class="ap-search-form">
+    <label for="ap-quick-search" class="ap-visually-hidden">Find a member</label>
+    <input type="search" id="ap-quick-search" name="search" class="ap-input" placeholder="Find a member"
+           enterkeyhint="search" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false">
+    <button type="submit" class="ap-btn ap-btn-primary">Search</button>
+  </form>
+  <div class="ap-quick-links">
+    <% pickup_days.each_with_index do |pickup_day, i| %>
+      <% is_today = pickup_day.pickup_at.to_date == today %>
+      <% label = is_today ? "Today's pickup list" : "Pickup list · #{pickup_day.pickup_at.strftime('%a %-m/%-d')}" %>
+      <%= link_to label, admin_pickup_day_path(pickup_day),
+                  class: "ap-btn ap-quick-pickup #{'ap-btn-primary' if i.zero?}" %>
+    <% end %>
+    <%= link_to "This week's menu", admin_menu_path(menu), class: "ap-btn", id: "quick-menu" %>
+    <%= link_to "Add credits", admin_users_path(anchor: "member-search"), class: "ap-btn", id: "quick-credits",
+                title: "Find the member, then add credits on their page" %>
+  </div>
+</div>
