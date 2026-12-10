@@ -48,6 +48,18 @@ entries:
         alt: "The Ask Kyle panel on a phone: a numbered pin on a title, a circled paragraph, and a note saying what to change"
 
   - date: 2026-12-10
+    title: A shorter dashboard on your phone
+    body: >-
+      The Orders table (Subscribers, Not yet, Orders) is gone from the dashboard; the This week tiles
+      already show orders so far and the pace. On a phone, What to bake and What to make: Pizza are
+      hidden too, so the dashboard is just the quick checks. On a computer they're where they were.
+    audience: admins
+    href: /admin/dashboard
+    highlight: this-week
+    prs: [ 560 ]
+    landed_by: [ kylefritz ]
+
+  - date: 2026-12-10
     title: What's New
     body: >-
       This page lists what shipped, newest first. Show me takes you straight to the new thing and
