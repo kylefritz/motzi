@@ -193,7 +193,7 @@ const Root = styled.div`
   flex-direction: column;
   gap: 24px;
   width: 100%;
-  max-width: 860px;
+  max-width: 1080px;
   color: ${theme.ink};
   font-family: ${theme.font};
   font-size: 16px;

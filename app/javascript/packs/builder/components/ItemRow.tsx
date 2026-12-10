@@ -77,7 +77,11 @@ export default function ItemRow({
         </Main>
         <InlineControls item={item} pickupDays={pickupDays} />
         <Side>
-          {item.orderedCount > 0 && <Stamp>{item.orderedCount} ordered</Stamp>}
+          <StampSlot>
+            {item.orderedCount > 0 && (
+              <Stamp>{item.orderedCount} ordered</Stamp>
+            )}
+          </StampSlot>
           <Button
             variant="quiet"
             aria-label={`Move ${item.name} up`}
@@ -85,7 +89,7 @@ export default function ItemRow({
             disabled={!onMove || isFirst}
             onClick={() => onMove?.(-1)}
           >
-            Up
+            ↑
           </Button>
           <Button
             variant="quiet"
@@ -94,7 +98,7 @@ export default function ItemRow({
             disabled={!onMove || isLast}
             onClick={() => onMove?.(1)}
           >
-            Down
+            ↓
           </Button>
           <Button
             variant="quiet"
@@ -186,6 +190,9 @@ function InlineControls({
                     api.menuItemPickupDay.updateLimit({ id: itemDay.id, limit })
                   }
                 />
+              )}
+              {!(itemDay && item.limitType === "day") && (
+                <LimitSpacer aria-hidden="true" />
               )}
             </DayPair>
           );
@@ -347,7 +354,7 @@ const Line = styled.div`
 const Main = styled.button`
   && {
     display: flex;
-    flex: 1 1 170px;
+    flex: 1 1 150px;
     align-items: center;
     gap: 8px;
     min-width: 0;
@@ -417,12 +424,36 @@ const Cluster = styled.div`
   flex-wrap: wrap;
   align-items: center;
   gap: 4px 6px;
+  & > label {
+    min-width: 54px;
+  }
 `;
 
 const DayPair = styled.span`
   display: inline-flex;
   align-items: center;
   gap: 3px;
+  & > label {
+    min-width: 54px;
+  }
+`;
+
+// holds the limit box's place on a day that's off, so columns line up
+const LimitSpacer = styled.span`
+  display: inline-block;
+  width: 40px;
+  ${phone} {
+    display: none;
+  }
+`;
+
+const StampSlot = styled.span`
+  display: inline-flex;
+  justify-content: flex-end;
+  min-width: 92px;
+  ${phone} {
+    min-width: 0;
+  }
 `;
 
 const Hidden = styled.span`

@@ -101,7 +101,7 @@ export default function NumberField({
 
 const Narrow = styled(Input)<{ $compact: boolean }>`
   && {
-    width: ${({ $compact }) => ($compact ? "52px" : "96px")};
+    width: ${({ $compact }) => ($compact ? "40px" : "96px")};
     text-align: center;
   }
   ${({ $compact }) =>
@@ -110,7 +110,7 @@ const Narrow = styled(Input)<{ $compact: boolean }>`
     @media (pointer: fine) and (min-width: 681px) {
       && {
         min-height: 28px;
-        padding: 2px 4px;
+        padding: 2px 2px;
         font-size: 14px;
       }
     }
