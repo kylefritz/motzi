@@ -36,7 +36,7 @@ class AdminPhonePagesTest < ActionDispatch::IntegrationTest
     get "/admin/dashboard", params: { as_of: (days.first.pickup_at - 1.day).iso8601 }
     assert_response :success
 
-    assert_select "#quick-bar form[action='/admin/users'][method=get] input[type=search][name=search]", 1
+    assert_select "#quick-bar form[action='/admin/users'][method=get] [data-user-picker=navigate][data-name=search]", 1
     days.each { |pd| assert_select "#quick-bar a.ap-quick-pickup[href=?]", "/admin/pickup_days/#{pd.id}" }
     assert_select "#quick-bar a#quick-menu[href=?]", "/admin/menus/#{menus(:week1).id}"
     assert_select "#quick-bar a#quick-credits[href^='/admin/users']"
@@ -113,7 +113,8 @@ class AdminPhonePagesTest < ActionDispatch::IntegrationTest
     get "/admin/users"
     assert_response :success
 
-    assert_select "#member-search form[action='/admin/users'] input[type=search][name=search][data-ap-autofocus]", 1
+    # autocompletes like the Add credit picker (user_picker.tsx in navigate mode)
+    assert_select "#member-search form[action='/admin/users'] [data-user-picker=navigate][data-name=search][data-autofocus=true]", 1
     assert_select "#member-search-status", 0
     body = response.body
     assert_operator body.index('id="member-search"'), :<, body.index('id="index_table_users"')
@@ -146,7 +147,7 @@ class AdminPhonePagesTest < ActionDispatch::IntegrationTest
     assert_not_includes names, "Russell Trimmer"
     assert_select "#member-search-status", text: /#{names.size} members match\s+“example.com”/
     assert_select "#member-search-status a[href='/admin/users']", text: "Clear"
-    assert_select "#member-search input[name=search][value='example.com']"
+    assert_select "#member-search [data-user-picker=navigate][data-query='example.com']"
   end
 
   test "a search with one hit goes straight to that member" do

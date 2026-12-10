@@ -8,7 +8,19 @@ $up-wheat: #f7e4c6;
 $up-ink: #2e2927;
 $up-ink-soft: #6b615b;
 $up-line: #e9dcc6;
-$up-tap: 44px;
+// compact for a mouse, 44px for fingers
+$up-tap: var(--up-tap, 34px);
+
+:root {
+  --up-tap: 34px;
+  --up-font: 14px;
+}
+@media (max-width: 768px), (pointer: coarse) {
+  :root {
+    --up-tap: 44px;
+    --up-font: 16px; // 16px keeps iOS from zooming in on focus
+  }
+}
 
 .user-picker {
   display: inline-block;
@@ -31,9 +43,9 @@ $up-tap: 44px;
 .user-picker__input {
   width: 100% !important;
   min-height: $up-tap;
-  padding: 8px 10px;
+  padding: 4px 10px;
   font: inherit;
-  font-size: 16px; // 16px keeps iOS from zooming in on focus
+  font-size: var(--up-font, 16px);
   color: $up-ink;
   background: #fff;
   border: 1px solid #c9bfb2;
@@ -69,7 +81,7 @@ $up-tap: 44px;
   float: none;
   width: auto;
   margin: 0 !important;
-  padding: 8px 12px !important;
+  padding: 6px 12px !important;
   min-height: $up-tap;
 }
 

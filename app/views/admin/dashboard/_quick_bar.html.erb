@@ -4,10 +4,12 @@
 <div class="ap-quickbar" id="quick-bar">
   <form action="<%= admin_users_path %>" method="get" role="search" class="ap-search-form">
     <label for="ap-quick-search" class="ap-visually-hidden">Find a member</label>
-    <input type="search" id="ap-quick-search" name="search" class="ap-input" placeholder="Find a member"
-           enterkeyhint="search" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false">
+    <%= tag.div class: "ap-picker", data: {
+          user_picker: "navigate", name: "search", input_id: "ap-quick-search", placeholder: "Find a member"
+        } %>
     <button type="submit" class="ap-btn ap-btn-primary">Search</button>
   </form>
+  <%= vite_typescript_tag "user_picker.tsx" %>
   <div class="ap-quick-links">
     <% pickup_days.each_with_index do |pickup_day, i| %>
       <% is_today = pickup_day.pickup_at.to_date == today %>
