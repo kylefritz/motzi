@@ -73,6 +73,18 @@ class PizzaKitchenTest < ActionDispatch::IntegrationTest
     assert_redirected_to "/admin/pizza"
   end
 
+  test "the header links to the bakery admin only for someone who can get into it" do
+    sign_in users(:kyle)
+    get "/admin/pizza"
+    assert_select ".pk-header a#pk-bakery-admin[href='/admin']", text: "Bakery admin →"
+    sign_out users(:kyle)
+
+    sign_in @chef
+    get "/admin/pizza"
+    assert_response :success
+    assert_select "a#pk-bakery-admin", false, "a pizza chef can't use /admin, so no link to it"
+  end
+
   test "only pre-order menus are reachable" do
     sign_in @chef
     get "/admin/pizza/weeks/#{menus(:week1).id}"

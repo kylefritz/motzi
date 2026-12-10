@@ -21,6 +21,10 @@
         <%# What's New (Pizza::WhatsNewController), with a dot until you've seen the newest entry %>
         <%= link_to pizza_kitchen_whats_new_path, class: "pk-whats-new", "data-whats-new": "whats-new-menu",
                     aria: { current: (tab == "whats_new" ? "page" : nil) } do %>What's new<% if whats_new_unseen? %><span class="whats-new-dot" title="New since your last visit"></span><% end %><% end %> ·
+        <%# Only for people who can get into the bakery's /admin too; a pizza chef never can %>
+        <% if current_admin_user %>
+          <%= link_to "Bakery admin →", admin_root_path, id: "pk-bakery-admin" %> ·
+        <% end %>
         <a href="/signout">Sign out</a>
       </span>
     </div>
