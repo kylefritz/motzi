@@ -1,76 +1,46 @@
-# Renders what-to-bake for one or more menus, grouped and summed by pickup date.
-# Each date gets one clean card with a single combined item list across all
-# menus sharing that date, laid out in a wrapping grid (up to 3 per row).
+# Renders what-to-bake for one or more menus: one card per pickup date with a
+# single combined item list across all menus sharing that date, laid out in a
+# wrapping grid (up to 3 per row). Order and grouping come from BakeList.
 #
 # Accepts either:
 #   - {menu: menu} for single menu (menu must be in locals)
-#   - {menus: [menu1, menu2]} for multiple menus
-#   - pizza_preps: PizzaKitchen.prep_for_days(...) (optional) adds a card per
-#     pizza night, kept apart from same-date bread: Russell bakes, Ezra makes
-#     pizza. No 86 switches here; those live in the kitchen.
+#   - {menus: [menu1, menu2]} for multiple menus (weekly first)
+#
+# Bread only: pizza nights have their own section, admin/menus/_what_to_make_pizza.
 menus_list = defined?(menus) ? menus : [ menu ]
-pizza_list = defined?(pizza_preps) ? Array(pizza_preps) : []
+bake_days = BakeList.for(menus_list)
 
-days_by_date = {}
-counts_by_date = Hash.new { |h, k| h[k] = Hash.new(0) }
-
-menus_list.each do |m|
-  menu_counts = m.item_counts_by_pickup_day
-  m.pickup_days.each do |pd|
-    date = pd.pickup_at.to_date
-    days_by_date[date] ||= []
-    days_by_date[date] << pd
-    (menu_counts[pd.id] || {}).each do |item_id, qty|
-      counts_by_date[date][item_id] += qty
-    end
-  end
-end
-
-all_item_ids = counts_by_date.values.flat_map(&:keys).uniq
-item_names = all_item_ids.any? ? Item.where(id: all_item_ids).pluck(:id, :name).to_h : {}
-
-grid_cols = (days_by_date.size + pizza_list.size).clamp(1, 3)
+grid_cols = bake_days.size.clamp(1, 3)
 seen_day_abbrs = Set.new
 
 div class: "what-to-bake-grid", style: "--bake-cols: #{grid_cols}" do
-  # Bread first on a date, then its pizza night
-  cards = days_by_date.map { |date, pickup_days| [ date, 0, pickup_days ] } +
-          pizza_list.map { |prep| [ prep.day.pickup_at.to_date, 1, prep ] }
-  cards.sort_by { |date, kind, _| [ date, kind ] }.each do |date, kind, payload|
-    if kind == 1
-      render "admin/menus/pizza_prep_card", prep: payload
-      next
-    end
-    pickup_days = payload
-    first_day = pickup_days.first
+  bake_days.each do |bake_day|
+    date = bake_day.date
+    first_day = bake_day.pickup_days.first
     day_abbr = first_day.day_abbr
     card_id = seen_day_abbrs.add?(day_abbr) ? "what-to-bake-#{day_abbr}" : "what-to-bake-#{day_abbr}-#{date.iso8601}"
-    has_holiday = pickup_days.any? { |pd| pd.menu.holiday? }
-    holiday_only = has_holiday && pickup_days.all? { |pd| pd.menu.holiday? }
 
     card_classes = [ "column", "what-to-bake-card" ]
-    card_classes << "what-to-bake-holiday" if holiday_only
+    card_classes << "what-to-bake-holiday" if bake_day.holiday_only?
 
     div class: card_classes.join(" "), id: card_id, "data-date": date.iso8601 do
       div class: "what-to-bake-card-header" do
         div class: "what-to-bake-card-title" do
           span first_day.pickup_at.strftime("%a %-m/%-d"), class: "what-to-bake-date"
-          if has_holiday
+          if bake_day.holiday?
             status_tag "Holiday", color: "orange", class: "holiday-tag"
           end
         end
         a("Pickup List", href: admin_pickup_list_path(date: date), class: "what-to-bake-pickup-link")
       end
 
-      counts = counts_by_date[date]
-      sorted_rows = counts.keys.map { |id| [ item_names[id].to_s, id ] }.sort_by { |name, _| name.downcase }
       total_tag = "<strong>TOTAL</strong>".html_safe
-      display_counts = counts.merge(total_tag => "<strong>#{counts.values.sum}</strong>".html_safe)
-      sorted_rows.push([ total_tag, total_tag ])
+      rows = bake_day.rows.map { |row| [ row.name, row.quantity ] }
+      rows << [ total_tag, "<strong>#{bake_day.total}</strong>".html_safe ]
 
-      table_for sorted_rows, class: "mt-0 breads" do
-        column("Item") { |name, _id| name }
-        column("Qty") { |_name, id| display_counts[id] }
+      table_for rows, class: "mt-0 breads" do
+        column("Item") { |name, _qty| name }
+        column("Qty") { |_name, qty| qty }
       end
     end
   end

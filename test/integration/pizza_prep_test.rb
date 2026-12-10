@@ -202,7 +202,7 @@ class PizzaPrepTest < ActionDispatch::IntegrationTest
 
   # --- admin dashboard ---
 
-  test "the dashboard shows the pizza night as its own card next to same-date bread" do
+  test "the dashboard shows pizza nights in their own section, apart from the bread" do
     bread = @bread
     bread.pickup_days.create!(pickup_at: Time.zone.parse("2026-12-10 15:00"), order_deadline_at: Time.zone.parse("2026-12-09 21:00"))
     bread.pickup_days.create!(pickup_at: Time.zone.parse("2026-12-12 10:00"), order_deadline_at: Time.zone.parse("2026-12-11 21:00"))
@@ -214,9 +214,16 @@ class PizzaPrepTest < ActionDispatch::IntegrationTest
     get "/admin/dashboard"
     assert_response :success
 
-    cards = document_root_element.css(".what-to-bake-grid > div").map { |c| c["id"] }
-    assert_equal %w[what-to-bake-Thu what-to-make-pizza-2026-12-10 what-to-bake-Sat], cards
-    assert_select ".what-to-bake-card", 2, "bread cards stay as they were"
+    bread_cards = document_root_element.css("#what-to-bake .what-to-bake-grid > div").map { |c| c["id"] }
+    assert_equal %w[what-to-bake-Thu what-to-bake-Sat], bread_cards, "no pizza in the bread list"
+    assert_select "#what-to-bake .what-to-bake-pizza", 0
+
+    assert_select ".panel.what-to-make-pizza-panel#what-to-make-pizza > h3", text: "What to make: Pizza"
+    pizza_cards = document_root_element.css("#what-to-make-pizza .what-to-bake-grid > div").map { |c| c["id"] }
+    assert_equal %w[what-to-make-pizza-2026-12-10], pizza_cards
+
+    panel_ids = document_root_element.css(".panel[id]").map { |p| p["id"] }
+    assert_equal panel_ids.index("what-to-bake") + 1, panel_ids.index("what-to-make-pizza"), "pizza sits right under the bread"
 
     assert_select "#what-to-make-pizza-2026-12-10" do
       assert_select ".what-to-bake-date", text: "Thu 12/10"

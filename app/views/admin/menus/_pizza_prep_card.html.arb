@@ -1,4 +1,4 @@
-# One pizza night in the dashboard's What to bake grid: pies by pizza with a
+# One pizza night in the dashboard's pizza section: pies by pizza with a
 # TOTAL, then the toppings those pies need. Counting is
 # PizzaKitchen.prep_for_days; 86-ing happens in the kitchen (the link).
 # locals: prep (PizzaKitchen::Prep)
