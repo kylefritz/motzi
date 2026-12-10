@@ -41,7 +41,7 @@ import {
   slotRoom,
   slotTime,
 } from "./logic";
-import { SlotDots, SlotKey } from "./Parts";
+import { PieDescription, SlotDots, SlotKey } from "./Parts";
 import * as S from "./styles";
 
 type AccountInfo = Pick<
@@ -297,9 +297,12 @@ export default function OrderForm({
   const allFull = slots.length > 0 && slots.every((s) => s.remaining < 1);
 
   return (
-    <>
+    <S.Steps>
       <S.Section aria-labelledby="pizza-step-1">
-        <S.Title id="pizza-step-1">1 · Pick your pickup time</S.Title>
+        {/* focusable so tapping a pie up top can bring you here */}
+        <S.Title id="pizza-step-1" tabIndex={-1}>
+          1 · Pick your pickup time
+        </S.Title>
         {pickupDays.length > 1 && (
           <S.Chips role="radiogroup" aria-label="Pickup day">
             {pickupDays.map((d) => (
@@ -332,6 +335,8 @@ export default function OrderForm({
               : "Ordering for this day is closed."}
           </S.Small>
         )}
+        {/* the key goes above the times, so you know the dots first */}
+        {capacity && slots.length > 0 && !allFull ? <SlotKey /> : null}
         {slots.length > 0 && (
           <S.Chips $columns={3} role="radiogroup" aria-label="Pickup time">
             {slots.map((s) => {
@@ -369,7 +374,6 @@ export default function OrderForm({
             Every time is full. Place an order for another day, or walk up!
           </S.Small>
         )}
-        {capacity && slots.length > 0 && !allFull ? <SlotKey /> : null}
       </S.Section>
 
       <S.Section aria-labelledby="pizza-step-2" data-whats-new="pizza-pies">
@@ -429,6 +433,9 @@ export default function OrderForm({
                       <S.Stamp>Sold out</S.Stamp>
                     )}
                   </div>
+                  {item.description && (
+                    <PieDescription text={item.description} />
+                  )}
                   {!item.available && (keep > 0 || mine.length > 0) && (
                     <S.Small $soft data-testid="pizza-out-tonight">
                       {keep > 0
@@ -633,6 +640,6 @@ export default function OrderForm({
           />
         )}
       </S.Bar>
-    </>
+    </S.Steps>
   );
 }

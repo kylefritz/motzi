@@ -1,6 +1,6 @@
 // The Pizza tab's read-only pieces (#489): the week's pies, the Bread tab's
 // card, the member's booked orders and the confirmation.
-import React, { useState } from "react";
+import React, { useLayoutEffect, useRef, useState } from "react";
 import styled from "styled-components";
 import { formatMoney } from "accounting";
 
@@ -84,7 +84,45 @@ function PieDrawing({ vegan }: { vegan: boolean }) {
   );
 }
 
-export function Showcase({ data }: { data: PreorderResponse }) {
+// A pie's description in the order form: two lines, then "more" to read the
+// rest ("less" folds it again). The button shows only when the text runs
+// past two lines.
+export function PieDescription({ text }: { text: string }) {
+  const ref = useRef<HTMLParagraphElement>(null);
+  const [open, setOpen] = useState(false);
+  const [overflows, setOverflows] = useState(false);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (el && !open) setOverflows(el.scrollHeight > el.clientHeight + 1);
+  }, [text, open]);
+
+  return (
+    <S.Description data-testid="pie-description">
+      <S.Clamp ref={ref} $open={open}>
+        {text}
+      </S.Clamp>
+      {(overflows || open) && (
+        <S.MoreButton
+          type="button"
+          aria-expanded={open}
+          onClick={() => setOpen((o) => !o)}
+        >
+          {open ? "less" : "more"}
+        </S.MoreButton>
+      )}
+    </S.Description>
+  );
+}
+
+// The week's pies. With the order form below (onPick), tapping a pie takes
+// you down to step 1, picking a time.
+export function Showcase({
+  data,
+  onPick,
+}: {
+  data: PreorderResponse;
+  onPick?: () => void;
+}) {
   const { items, modifiers, member } = data;
   const [first] = items;
   const samePrice =
@@ -105,19 +143,34 @@ export function Showcase({ data }: { data: PreorderResponse }) {
     <S.Section aria-label="This week's pies" data-testid="pizza-showcase">
       <S.Title>This week's pies</S.Title>
       <S.Showcase>
-        {items.map((item) => (
-          <S.ShowcaseCard key={item.id}>
-            {item.image ? (
-              <img src={item.image} alt="" />
-            ) : (
-              <PieDrawing vegan={item.vegan} />
-            )}
-            <strong>{item.name}</strong>
-            {item.description && <small>{item.description}</small>}
-            {item.vegan && <S.Stamp $tone="vegan">Vegan</S.Stamp>}
-            {!item.available && <S.Stamp>Sold out</S.Stamp>}
-          </S.ShowcaseCard>
-        ))}
+        {items.map((item) => {
+          const inside = (
+            <>
+              {item.image ? (
+                <img src={item.image} alt="" />
+              ) : (
+                <PieDrawing vegan={item.vegan} />
+              )}
+              <strong>{item.name}</strong>
+              {item.description && <small>{item.description}</small>}
+              {item.vegan && <S.Stamp $tone="vegan">Vegan</S.Stamp>}
+              {!item.available && <S.Stamp>Sold out</S.Stamp>}
+            </>
+          );
+          return onPick ? (
+            <S.ShowcaseCard
+              key={item.id}
+              as="button"
+              type="button"
+              $clickable
+              onClick={onPick}
+            >
+              {inside}
+            </S.ShowcaseCard>
+          ) : (
+            <S.ShowcaseCard key={item.id}>{inside}</S.ShowcaseCard>
+          );
+        })}
       </S.Showcase>
       {priceLine && <S.Small $soft>{priceLine}</S.Small>}
     </S.Section>
