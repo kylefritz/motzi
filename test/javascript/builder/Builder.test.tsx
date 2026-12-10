@@ -1052,6 +1052,8 @@ test("says so when the server refuses an add", async () => {
     await within(feedback()).findByText("Ciabatta is already on this menu.")
   ).toBeTruthy();
   expect(screen.queryByText(/Couldn't save that/)).toBeNull();
+  // nothing was saved, so the marker doesn't say it was
+  expect(screen.queryByText("Saved")).toBeNull();
 });
 
 test("creates a new item right in the builder", async () => {

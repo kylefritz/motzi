@@ -52,6 +52,8 @@ export default function MenuBuilder() {
   const queue = useRef({
     outstanding: 0,
     failed: false,
+    // a refused write whose caller shows the error itself: not "Saved"
+    refused: false,
     needsReload: false,
     response: null as BuilderMenu | null,
   });
@@ -71,10 +73,11 @@ export default function MenuBuilder() {
   }
 
   function drain() {
-    const { failed, needsReload, response } = queue.current;
+    const { failed, refused, needsReload, response } = queue.current;
     queue.current = {
       outstanding: 0,
       failed: false,
+      refused: false,
       needsReload: false,
       response: null,
     };
@@ -90,7 +93,7 @@ export default function MenuBuilder() {
     } else if (response) {
       setMenu(response);
     }
-    setSaveState("saved");
+    setSaveState(refused ? "idle" : "saved");
   }
 
   function enqueue<T = unknown>(job: Job): Promise<T> {
@@ -117,7 +120,10 @@ export default function MenuBuilder() {
         },
         (error) => {
           console.error("builder save failed", error);
-          if (job.quiet) return;
+          if (job.quiet) {
+            queue.current.refused = true;
+            return;
+          }
           reportException(error, { kind: "builder" });
           queue.current.failed = true;
         }
