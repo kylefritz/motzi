@@ -53,25 +53,94 @@ class Order < ApplicationRecord
     order_items.filter { |oi| oi.pickup_day == pickup_day && !oi.pay_it_forward? }
   end
 
-  # Staff move what a member picks up on one day of the menu to another, when
-  # their schedule changes. Like the pizza kitchen's move, it skips the
-  # per-day item limits: staff decide. Pizza orders keep their own move (they
-  # have pickup times). Returns the names of moved items the menu doesn't
-  # normally offer on the new day, so staff can double-check with the bakers.
-  def move_pickup_day!(from:, to:)
-    raise ArgumentError, "Pizza orders move from the pizza kitchen" if menu.preorder?
-    raise ArgumentError, "#{to.name} isn't on this order's menu" unless to.menu_id == menu_id
+  # What #update_items! did, for the admin's flash message.
+  #   moved      [[item name, PickupDay]] for each line that changed day
+  #   unusual    names of moved items the menu doesn't normally offer on their new day
+  #   quantities [[item name, new quantity]]
+  #   removed    item names
+  ItemChanges = Struct.new(:moved, :unusual, :quantities, :removed, keyword_init: true) do
+    def any? = [ moved, quantities, removed ].any?(&:present?)
+    def moved_day? = moved.present?
 
-    moving = order_items.select { |oi| oi.pickup_day_id == from.id && !oi.pay_it_forward? }
-    raise ArgumentError, "Nothing to pick up on #{from.name}" if moving.empty?
-
-    offered = MenuItemPickupDay.joins(:menu_item)
-                               .where(pickup_day_id: to.id, menu_items: { menu_id: menu_id })
-                               .pluck("menu_items.item_id").to_set
-    transaction do
-      moving.each { |oi| oi.update!(pickup_day: to) }
+    # "Moved Rye to Saturday 12/12. Changed Classic to 2. Removed Seeded.
+    # We emailed Dana the new day. Heads up: Rye isn't usually on the menu
+    # that day." emailed is who was emailed, or nil.
+    def summary(emailed: nil)
+      parts = moved.group_by(&:last).map { |day, pairs| "Moved #{pairs.map(&:first).to_sentence} to #{day.long_name}." }
+      parts += quantities.map { |name, quantity| "Changed #{name} to #{quantity}." }
+      parts << "Removed #{removed.to_sentence}." if removed.any?
+      parts << "We emailed #{emailed} the new day." if emailed
+      if unusual.any?
+        parts << "Heads up: #{unusual.to_sentence} #{unusual.size == 1 ? "isn't" : "aren't"} usually on the menu that day."
+      end
+      parts.join(" ")
     end
-    moving.reject { |oi| offered.include?(oi.item_id) }.map { |oi| oi.item.name }.uniq
+  end
+
+  # Staff edit an order's lines from its admin page (when a member's schedule
+  # changes, or they ask for one more loaf). changes maps an order item id to
+  # { pickup_day_id:, quantity: }; either key may be left out, and quantity 0
+  # removes the line. Like the pizza kitchen's move, it skips the per-day item
+  # limits: staff decide. Pizza orders keep their own move (they have pickup
+  # times). Quantities only change on credit orders: a card order would need
+  # a refund. Everything is checked before anything is saved.
+  def update_items!(changes)
+    raise ArgumentError, "Pizza orders change from the pizza kitchen" if menu.preorder?
+
+    lines = order_items.includes(:item).index_by(&:id)
+    days = menu.pickup_days.index_by(&:id)
+    plan = changes.to_h.map do |id, change|
+      line = lines[id.to_i] or raise ArgumentError, "That item isn't on this order"
+      change = change.to_h.symbolize_keys
+
+      day = line.pickup_day
+      if change[:pickup_day_id].present? && !line.pay_it_forward?
+        day = days[change[:pickup_day_id].to_i] or raise ArgumentError, "Pick a day on this order's menu"
+      end
+
+      quantity = line.quantity
+      if change.key?(:quantity)
+        quantity = Integer(change[:quantity].to_s, 10, exception: false)
+        raise ArgumentError, "#{line.item.name}: quantity must be a whole number from 0 to 99" unless quantity&.between?(0, 99)
+        if quantity != line.quantity && stripe_charge_amount
+          raise ArgumentError, "This order was paid by card, so its quantities can't change here (it would need a refund)"
+        end
+      end
+      [ line, day, quantity ]
+    end
+
+    remaining = lines.size - plan.count { |_line, _day, quantity| quantity.zero? }
+    raise ArgumentError, "That would leave the order empty. To cancel it, delete the order." if remaining.zero?
+
+    offered = offered_item_ids_by_day
+    result = ItemChanges.new(moved: [], unusual: [], quantities: [], removed: [])
+    transaction do
+      plan.each do |line, day, quantity|
+        name = line.display_name
+        if quantity.zero?
+          line.destroy!
+          result.removed << name
+          next
+        end
+
+        if day.id != line.pickup_day_id
+          result.moved << [ name, day ]
+          result.unusual |= [ line.item.name ] unless offered[day.id].include?(line.item_id)
+        end
+        result.quantities << [ name, quantity ] if quantity != line.quantity
+        line.update!(pickup_day: day, quantity: quantity) if line.pickup_day_id != day.id || line.quantity != quantity
+      end
+    end
+    order_items.reset
+    result
+  end
+
+  # { pickup_day_id => Set of item ids } the menu offers on that day.
+  def offered_item_ids_by_day
+    MenuItemPickupDay.joins(:menu_item)
+                     .where(menu_items: { menu_id: menu_id })
+                     .pluck(:pickup_day_id, "menu_items.item_id")
+                     .each_with_object(Hash.new { |h, k| h[k] = Set.new }) { |(day_id, item_id), acc| acc[day_id] << item_id }
   end
 
   # Days this order has something to pick up (pay it forward isn't picked up).

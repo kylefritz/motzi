@@ -172,20 +172,21 @@ entries:
         alt: "The pizza kitchen's Note for customers box with Save note, and the Logo section with the Pizza Mazone logo"
 
   - date: 2026-12-10
-    title: Move a bread order to another pickup day
+    title: Change an order's items right on its page
     body: >-
-      When someone's schedule changes, open their order and use Move to another pickup day. It
-      emails them the new day unless you uncheck the box, and it skips the day's item limits,
-      telling you if an item isn't usually offered that day.
+      Open an order and its Items list is editable: pick a new pickup day for any one item, and on
+      credit orders change the quantity or remove it. Changed lines turn tan until you press Save
+      changes. If a day moved, it emails them the new day unless you uncheck the box, and tells
+      you if an item isn't usually baked that day.
     audience: admins
     href: /admin/orders
     example: movable_order
-    highlight: move-pickup-day
-    prs: [ 543 ]
+    highlight: order-items-editor
+    prs: [ 543, 561 ]
     landed_by: [ kylefritz ]
     screenshots:
-      - file: move-panel.webp
-        alt: "The Move to another pickup day panel: picks up Friday, move to Thursday, Email them the new day, Move"
+      - file: items-editor.webp
+        alt: "An order's Items list on a phone: Herby Focaccia moved to Thursday and marked changed, with Save changes below"
 
   - date: 2026-12-10
     title: Edit the words on the marketing site

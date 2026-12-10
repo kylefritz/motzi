@@ -48,12 +48,127 @@
   }
 }
 
-// Move to another pickup day (app/admin/orders.rb show page)
-.ap-move-pickup-day {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 10px;
+// An order's items, editable in place (admin/orders/_items_editor). A table
+// with a mouse; on a phone each line stacks: its name, then qty, day and
+// remove on one row. Changed lines (lib/orderItemsEditor.ts) turn wheat.
+.am-order-items {
+  table {
+    width: 100%;
+    margin: 0 0 12px;
+  }
+  th,
+  td {
+    vertical-align: middle;
+  }
+  .am-oi-qty input {
+    width: 64px;
+  }
+  .am-oi-day select {
+    max-width: 100%;
+  }
+  .am-oi-soft {
+    color: $ink-soft;
+  }
+  .am-oi-remove label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0;
+    white-space: nowrap;
+  }
+  .am-oi-changed {
+    display: none;
+    margin-left: 8px;
+    font-family: $accent-font;
+    text-transform: uppercase;
+    letter-spacing: 0.05rem;
+    font-size: 11px;
+    color: $purple;
+    background: $card;
+    border: 1px solid $purple;
+    border-radius: $radius;
+    padding: 0 5px;
+  }
+  tr.am-oi-is-changed > td {
+    background: $wheat;
+  }
+  tr.am-oi-is-changed .am-oi-changed {
+    display: inline-block;
+  }
+  tr.am-oi-is-removed .am-oi-name > span:first-child {
+    text-decoration: line-through;
+    color: $ink-soft;
+  }
+  .am-oi-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 16px;
+  }
+  .am-oi-email {
+    margin: 0;
+  }
+  .am-oi-summary {
+    color: $ink-soft;
+    font-size: 13px;
+  }
+
+  @media screen and (max-width: $phone) {
+    table,
+    tbody,
+    tr {
+      display: block;
+    }
+    thead {
+      display: none;
+    }
+    // name, then the day (it needs the width), then qty and remove
+    tr {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      grid-template-areas: "name name" "day day" "qty remove";
+      align-items: center;
+      gap: 8px 12px;
+      padding: 12px 8px;
+      border-bottom: 1px solid $line;
+    }
+    body.active_admin & td {
+      display: block;
+      padding: 0;
+      border: 0;
+      background: transparent;
+    }
+    td.am-oi-name {
+      grid-area: name;
+      font-weight: 600;
+    }
+    td.am-oi-day {
+      grid-area: day;
+    }
+    td.am-oi-qty {
+      grid-area: qty;
+    }
+    td.am-oi-remove {
+      grid-area: remove;
+    }
+    tr.am-oi-is-changed {
+      background: $wheat;
+    }
+    .am-oi-qty input {
+      width: 60px;
+    }
+    .am-oi-day select {
+      width: 100%;
+    }
+    .am-oi-qty input,
+    .am-oi-day select,
+    .am-oi-remove label {
+      min-height: $tap;
+    }
+    .am-oi-actions .ap-btn {
+      width: 100%;
+    }
+  }
 }
 
 // An item's Stock panel (admin/items/_stock_panel)

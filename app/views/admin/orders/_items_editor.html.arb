@@ -1,0 +1,80 @@
+# The order's lines, editable in place (app/admin/orders.rb show page): each
+# line's pickup day, and on credit orders its quantity and a remove box.
+# Nothing saves until Save changes. lib/orderItemsEditor.ts marks the rows
+# that changed; without it the form still works.
+card_paid = order.stripe_charge_amount.present?
+days = order.menu.pickup_days.sort_by(&:pickup_at)
+offered = order.offered_item_ids_by_day
+lines = order.order_items.sort_by { |oi| [ oi.pay_it_forward? ? 1 : 0, oi.pickup_day.pickup_at, oi.display_name ] }
+
+form action: update_items_admin_order_path(order), method: :post, class: "am-order-items", "data-order-items-editor": true do
+  input type: "hidden", name: "authenticity_token", value: form_authenticity_token
+  input type: "hidden", name: "_method", value: "patch"
+
+  table "data-no-cards": true do
+    thead do
+      tr do
+        th "Item"
+        th "Qty"
+        th "Pickup day"
+        th "Remove" unless card_paid
+      end
+    end
+    tbody do
+      lines.each do |line|
+        field = "items[#{line.id}]"
+        tr "data-order-item": line.id do
+          td class: "am-oi-name" do
+            span line.display_name
+            span "changed", class: "am-oi-changed", "aria-hidden": "true"
+          end
+          td class: "am-oi-qty" do
+            if card_paid
+              span line.quantity
+            else
+              input type: "number", name: "#{field}[quantity]", value: line.quantity, min: 1, max: 99,
+                    inputmode: "numeric", "aria-label": "Quantity of #{line.display_name}", "data-original": line.quantity
+            end
+          end
+          td class: "am-oi-day" do
+            if line.pay_it_forward?
+              span "Not picked up", class: "am-oi-soft"
+            else
+              select name: "#{field}[pickup_day_id]", "aria-label": "Pickup day for #{line.display_name}",
+                     "data-original": line.pickup_day_id do
+                days.each do |day|
+                  day_text = day.long_name
+                  day_text += " (not usually baked)" unless offered[day.id].include?(line.item_id)
+                  attrs = { value: day.id }
+                  attrs[:selected] = "selected" if day.id == line.pickup_day_id
+                  option day_text, **attrs
+                end
+              end
+            end
+          end
+          unless card_paid
+            td class: "am-oi-remove" do
+              label do
+                input type: "checkbox", name: "#{field}[remove]", value: "1", "data-original": ""
+                span "Remove", class: "am-oi-remove-label"
+              end
+            end
+          end
+        end
+      end
+    end
+  end
+
+  if card_paid
+    para "Paid by card, so quantities can't change here: that would need a refund in Stripe. You can still move a line to another day.", class: "ap-note"
+  end
+
+  div class: "am-oi-actions" do
+    label class: "am-oi-email" do
+      input type: "checkbox", name: "email", value: "1", checked: true
+      text_node " Email them the new day"
+    end
+    button "Save changes", type: "submit", class: "ap-btn ap-btn-primary"
+    span "", class: "am-oi-summary", "aria-live": "polite"
+  end
+end
