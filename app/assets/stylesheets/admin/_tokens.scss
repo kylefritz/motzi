@@ -1,0 +1,43 @@
+// Motzi design-system tokens for /admin.
+//
+// Purple and red come from _shop.scss.erb ($primary / $secondary differ per
+// SHOP_ID). The SCSS variables are for use inside this stylesheet (lighten(),
+// mix()); the --motzi-* custom properties are the contract other admin CSS
+// and the React islands read, always with a fallback:
+//   color: var(--motzi-purple, #352C63);
+$purple: $primary;
+$red: $secondary;
+$cream: #ffeed6;
+$ink: #2e2927;
+$ink-soft: #6b615b;
+$wheat: #f7e4c6;
+$line: #e9dcc6;
+$crust: #b8793a;
+$card: #ffffff;
+// Errors and destructive actions stay red in every shop ($red is the shop's
+// secondary color, which is black for one of them).
+$danger: #d5482c;
+$tap: 44px;
+$radius: 4px;
+$radius-card: 6px;
+$accent-font: $accent-font-family;
+
+// The one phone breakpoint: at or below it the shell goes single-column.
+$phone: 768px;
+
+:root {
+  --motzi-purple: #{$purple};
+  --motzi-red: #{$red};
+  --motzi-cream: #{$cream};
+  --motzi-ink: #{$ink};
+  --motzi-ink-soft: #{$ink-soft};
+  --motzi-wheat: #{$wheat};
+  --motzi-line: #{$line};
+  --motzi-crust: #{$crust};
+  --motzi-card: #{$card};
+  --motzi-tap: #{$tap};
+  --motzi-radius: #{$radius};
+  --motzi-radius-card: #{$radius-card};
+  --motzi-font: #{$font-family};
+  --motzi-font-accent: #{$accent-font};
+}
