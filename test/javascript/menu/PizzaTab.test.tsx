@@ -232,8 +232,11 @@ test("shows the week's pies and the oven note", async () => {
   expect(document.body.textContent).not.toContain("isn't out yet");
 });
 
-test("the heading matches the other menus: Title with the pickup schedule", async () => {
+test("the purple band holds the shared Title: name and pickup schedule", async () => {
   await renderTab();
+  const band = screen.getByTestId("pizza-band");
+  expect(getComputedStyle(band).backgroundColor).toBe("rgb(53, 44, 99)");
+  expect(getComputedStyle(band).color).toBe("rgb(255, 255, 255)");
   const heading = screen.getByRole("heading", { level: 2 });
   expect(heading.id).toBe("pizza-menu-name");
   expect(heading.textContent).toBe("Pizza Mazone");
@@ -244,6 +247,8 @@ test("the heading matches the other menus: Title with the pickup schedule", asyn
   expect(schedule.textContent).toContain("order by");
   expect(document.body.textContent).not.toContain("this week.");
   expect(document.getElementById("menu-name")).toBeNull();
+  expect(band.contains(heading)).toBe(true);
+  expect(band.contains(schedule)).toBe(true);
 });
 
 test("time first: pies stay locked until a time is picked", async () => {
@@ -541,10 +546,18 @@ test("an admin can order before it opens", async () => {
   expect(screen.queryByText(/Admin preview/)).toBeNull();
 });
 
-test("closed", async () => {
+test("closed: Title's closed box in the band says it, once", async () => {
   response = pizzaJson({ orderingStatus: "closed" });
+  response.pickupDays[0].orderDeadlineAt = "2020-12-10T16:00:00-05:00";
+  response.pickupDays[0].orderingClosed = true;
   await renderTab();
-  expect(screen.getByTestId("pizza-status").textContent).toContain("closed");
+  const closed = document.getElementById("pizza-past-deadline")!;
+  expect(closed.textContent).toContain("Ordering is closed for this menu");
+  expect(screen.getByTestId("pizza-band").contains(closed)).toBe(true);
+  expect(screen.queryByTestId("pizza-status")).toBeNull();
+  expect(document.body.textContent).not.toContain(
+    "Ordering is closed for this week's pizza."
+  );
   expect(screen.queryByText("1 · Pick your pickup time")).toBeNull();
 });
 

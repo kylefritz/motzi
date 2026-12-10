@@ -31,6 +31,23 @@ export const Tab = styled.div`
   color: ${INK};
 `;
 
+// The Pizza tab's purple banner (#489), holding the shared Title
+// (variant="band"): name and pickup schedule in white
+export const Band = styled.div`
+  background: ${PURPLE};
+  color: white;
+  padding: 20px 16px;
+  border-radius: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  h2 {
+    color: white;
+    margin: 0;
+    font-size: 1.6rem;
+  }
+`;
+
 export const Section = styled.section`
   display: flex;
   flex-direction: column;

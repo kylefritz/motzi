@@ -110,12 +110,13 @@ export default function PizzaTab({ data, uid, onData }: Props) {
   return (
     <S.Tab ref={top} data-testid="pizza-tab">
       {/* its own heading id: the Bread tab's Title (menu-name) stays mounted */}
-      <div>
+      <S.Band data-testid="pizza-band">
         <Title
           menu={{ name: menu.name, pickupDays: data.pickupDays }}
           headingId="pizza-menu-name"
+          variant="band"
         />
-      </div>
+      </S.Band>
 
       {menu.menuNote && <BakersNote note={menu.menuNote} />}
 
@@ -163,11 +164,7 @@ export default function PizzaTab({ data, uid, onData }: Props) {
           Orders open when this week's menu goes out.
         </S.Status>
       )}
-      {status === "closed" && (
-        <S.Status data-testid="pizza-status">
-          Ordering is closed for this week's pizza.
-        </S.Status>
-      )}
+      {/* closed: Title's "Ordering is closed for this menu" box says it */}
       {status !== "open" && menu.adminCanOrder && (
         <S.Small $soft>
           Admin preview: you can order even though it isn't open.
