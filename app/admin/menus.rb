@@ -404,7 +404,7 @@ ActiveAdmin.register Menu do
   member_action :create_item, method: :post do
     @menu = resource
     image = params[:image] if params[:image].is_a?(ActionDispatch::Http::UploadedFile)
-    result = MenuItemAdder.call(menu: @menu, item_attributes: params.permit(:name, :description, :price, :credits),
+    result = MenuItemAdder.call(menu: @menu, item_attributes: params.permit(:name, :description, :price, :credits, :stock),
                                 image: image, **builder_add_options)
     render_builder_or_errors(result)
   end

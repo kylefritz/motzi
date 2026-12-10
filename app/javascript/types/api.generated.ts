@@ -58,6 +58,8 @@ export type AdminMenuBuilderResponse = {
     limitType: "day" | "week";
     weeklyLimit: number | null;
     orderedCount: number;
+    stock: number | null;
+    stockLeft: number | null;
     pickupDays: Array<{
       id: number;
       pickupDayId: number;

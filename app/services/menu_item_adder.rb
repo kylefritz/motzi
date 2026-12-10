@@ -53,6 +53,9 @@ class MenuItemAdder
 
   def new_item_result
     @item = Item.new(@item_attributes.slice(:name, :description, :price, :credits))
+    # a starting stock count (Item#stock), from "create a new item"
+    stock = @item_attributes[:stock].presence&.to_i
+    @item.assign_attributes(stock: stock, stock_counted_from: Time.current) if stock
     @item.name = @item.name.to_s.squish
     errors = new_item_errors
     return Result.new(item: @item, error: errors.values.first, errors: errors) if errors.any?

@@ -22,6 +22,8 @@ def remaining(limit, ordered)
 end
 
 ordered_item_counts = menu.item_counts
+# items with a stock (shared across menus): sold since each was stocked
+stock_sold = Item.sold_since_stocked(menu_items.map(&:last))
 json.items menu_items.map do |menu_item, item|
   json.extract! item, :id, :name, :description, :price, :credits
   json.image item.image_path
@@ -33,6 +35,9 @@ json.items menu_items.map do |menu_item, item|
   json.pickup_days menu_item.menu_item_pickup_days do |mi_pd|
     json.extract! mi_pd.pickup_day, :id, :pickup_at, :order_deadline_at
     json.debug mi_pd.pickup_day.day_abbr
-    json.remaining weekly_left || remaining(mi_pd.limit, ordered_by_day[mi_pd.pickup_day_id])
+    left = weekly_left || remaining(mi_pd.limit, ordered_by_day[mi_pd.pickup_day_id])
+    # the item's stock caps every day on every menu
+    left = [ left, item.stock_left(stock_sold.fetch(item.id, 0)) ].min if item.stocked?
+    json.remaining left
   end
 end

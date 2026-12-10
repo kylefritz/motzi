@@ -28,6 +28,76 @@ class Item < ApplicationRecord
     menu_items.none? && order_items.none?
   end
 
+  # Stock: how many there are to sell across every menu (the Dana Bechert
+  # cups), on top of any per-day or per-week limit on a menu. Managed on the
+  # item's admin page. nil is not counted.
+  #
+  # stock is the last count of the shelf (at stock_counted_from). On hand is
+  #   stock - stock_sold_in_shop - orders placed online (any menu) since then.
+  # A recount sets stock to what's on the shelf and starts over from there.
+  validates :stock, numericality: { only_integer: true, greater_than_or_equal_to: 0 }, allow_nil: true
+
+  STOCK_ACTIONS = %w[item_stock_recount item_stock_shop_sale item_stock_stopped].freeze
+
+  def stocked?
+    !stock.nil?
+  end
+
+  # "We have n": the count starts again from now
+  def recount_stock!(on_hand, by: nil)
+    update!(stock: on_hand, stock_counted_from: Time.current, stock_sold_in_shop: 0)
+    log_stock("item_stock_recount", "Counted #{on_hand} #{name} on hand", by)
+  end
+
+  # n sold in the shop: lowers what's on hand, online orders keep counting
+  def record_shop_sale!(sold, by: nil)
+    with_lock do
+      raise ArgumentError, "Not counting stock for #{name}" unless stocked?
+      left = stock_left
+      raise ArgumentError, "Only #{left} on hand" if sold > left
+
+      update!(stock_sold_in_shop: stock_sold_in_shop + sold)
+    end
+    log_stock("item_stock_shop_sale", "#{sold} #{name} sold in the shop, #{stock_left} left", by)
+  end
+
+  def stop_counting_stock!(by: nil)
+    update!(stock: nil, stock_counted_from: nil, stock_sold_in_shop: 0)
+    log_stock("item_stock_stopped", "Stopped counting #{name}", by)
+  end
+
+  # Recent recounts and shop sales for this item, newest first
+  def stock_history(limit: 10)
+    ActivityEvent.where(action: STOCK_ACTIONS).where("metadata->>'item_id' = ?", id.to_s)
+                 .order(created_at: :desc).limit(limit)
+  end
+
+  # How many sold (on any menu) since the stock was set: { item_id => count }
+  def self.sold_since_stocked(items)
+    items = items.select(&:stocked?)
+    return {} if items.empty?
+
+    conditions = items.map do |item|
+      sanitize_sql_array([ "(order_items.item_id = ? AND order_items.created_at >= ?)", item.id, item.stock_counted_from ])
+    end
+    OrderItem.where(conditions.join(" OR ")).group(:item_id).sum(:quantity)
+  end
+
+  # What's left of the stock, or nil when the item has none
+  def stock_left(sold = nil)
+    return unless stocked?
+
+    sold ||= sold_online_since_counted
+    [ stock - stock_sold_in_shop - sold, 0 ].max
+  end
+
+  # Online orders (any menu) since the last count
+  def sold_online_since_counted
+    return 0 unless stocked?
+
+    Item.sold_since_stocked([ self ]).fetch(id, 0)
+  end
+
   PAY_IT_FORWARD_ID = -1
   def self.pay_it_forward
     self.find_by(id: PAY_IT_FORWARD_ID)
@@ -96,6 +166,11 @@ class Item < ApplicationRecord
   end
 
   private
+
+  def log_stock(action, description, user)
+    ActivityEvent.log(action: action, week_id: Time.zone.now.week_id, description: description,
+                      metadata: { item_id: id, stock: stock, on_hand: stock_left }, user: user)
+  end
 
   # Only a newly attached image (the kitchen, ActiveAdmin, or attach); a
   # renamed item keeps its photo's name.

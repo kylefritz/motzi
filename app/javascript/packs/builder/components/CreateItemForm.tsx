@@ -11,7 +11,7 @@ import { Button, Card, Field, FieldError, Hint, Input, TextArea } from "./ui";
 // picture before uploading it).
 export const PHOTO_MAX_BYTES = 10 * 1024 * 1024;
 
-type Fields = "name" | "description" | "price" | "credits" | "photo";
+type Fields = "name" | "description" | "price" | "credits" | "stock" | "photo";
 type Errors = Partial<Record<Fields, string>>;
 
 type CreateItemFormProps = {
@@ -48,6 +48,8 @@ export default function CreateItemForm({
   const [description, setDescription] = useState("");
   const [price, setPrice] = useState(initialPrice);
   const [credits, setCredits] = useState("1");
+  // how many there are across every menu (blank: not counted)
+  const [stock, setStock] = useState("");
   const [photo, setPhoto] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [errors, setErrors] = useState<Errors>({});
@@ -81,6 +83,9 @@ export default function CreateItemForm({
     if (!/^\d+$/.test(credits.trim()) || Number(credits) < 1) {
       found.credits = "Credits must be 1 or more.";
     }
+    if (stock.trim() !== "" && !/^\d+$/.test(stock.trim())) {
+      found.stock = "Stock is a whole number, or blank.";
+    }
     const problem = photo && photoProblem(photo);
     if (problem) found.photo = problem;
     return found;
@@ -100,6 +105,7 @@ export default function CreateItemForm({
     form.append("description", description.trim());
     form.append("price", price.trim());
     form.append("credits", credits.trim());
+    if (stock.trim() !== "") form.append("stock", stock.trim());
     if (photo) form.append("image", photo);
     form.append("subscriber", String(options.subscriber));
     form.append("marketplace", String(options.marketplace));
@@ -192,6 +198,24 @@ export default function CreateItemForm({
             {errors.credits && <FieldError>{errors.credits}</FieldError>}
           </Field>
         </Pair>
+        <Field htmlFor={`${id}-stock`} label="Stock (optional)">
+          <Input
+            id={`${id}-stock`}
+            type="text"
+            inputMode="numeric"
+            placeholder="not counted"
+            value={stock}
+            aria-invalid={Boolean(errors.stock)}
+            onChange={(event) => setStock(event.target.value)}
+          />
+          {errors.stock ? (
+            <FieldError>{errors.stock}</FieldError>
+          ) : (
+            <small>
+              How many you have, across every menu. Leave blank for bread.
+            </small>
+          )}
+        </Field>
         <Field htmlFor={`${id}-photo`} label="Photo">
           <PhotoRow>
             {preview && <Preview src={preview} alt="Photo preview" />}

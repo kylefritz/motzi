@@ -12,6 +12,7 @@ import {
   itemDayFor,
   limitStamps,
   priceAndCredits,
+  stockStamps,
 } from "../lib/summary";
 import { usePhone } from "../lib/usePhone";
 import { hoverable, phone, theme } from "../theme";
@@ -197,6 +198,7 @@ function PhoneSummary({
 function Exceptions({ item, pickupDays }: RowParts) {
   const stamps = [
     ...limitStamps(item, pickupDays),
+    ...stockStamps(item),
     ...(item.payWhatYouCan ? [] : ["Fixed price"]),
   ];
   if (stamps.length === 0) return null;
@@ -432,6 +434,24 @@ function LimitEditor({ item, pickupDays }: RowParts) {
   );
 }
 
+// Stock is counted on the item (every menu shares it) and managed on the
+// item's page, where shop sales are recorded: here it's only shown.
+function StockLine({ item }: Pick<RowParts, "item">) {
+  if (item.stockLeft == null) return null; // not counted (or an old tab)
+  return (
+    <Group>
+      <SectionLabel>Stock</SectionLabel>
+      <Hint>
+        {item.stockLeft === 0 ? "Out of stock" : `${item.stockLeft} on hand`},
+        shared by every menu.{" "}
+        <a href={`/admin/items/${item.itemId}#stock`}>
+          Record shop sales or recount on the item page
+        </a>
+      </Hint>
+    </Group>
+  );
+}
+
 function Editor({
   item,
   pickupDays,
@@ -482,6 +502,7 @@ function Editor({
       )}
 
       <LimitEditor item={item} pickupDays={pickupDays} />
+      <StockLine item={item} />
 
       <Group>
         <SectionLabel>Price</SectionLabel>
