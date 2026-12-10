@@ -179,3 +179,50 @@ test("editing an order with a line whose pickup day left the menu shows a note i
     onCreateOrder.mock.calls[0][0].cart.map(({ itemId }) => itemId)
   ).toStrictEqual([1]);
 });
+
+test("emptying the cart of a placed order turns Update into Cancel Order", async () => {
+  const user = userEvent.setup();
+  const { onCreateOrder } = renderMenu();
+  const confirm = mock(() => true);
+  const realConfirm = window.confirm;
+  window.confirm = confirm;
+  try {
+    await emptyCart(user);
+    await waitFor(() => expect(screen.getByText("No items")).toBeTruthy());
+
+    const cancel = screen.getByRole<HTMLButtonElement>("button", {
+      name: "Cancel Order",
+    });
+    expect(cancel.disabled).toBe(false);
+    await user.click(cancel);
+
+    expect(confirm).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(onCreateOrder).toHaveBeenCalledTimes(1));
+    expect(onCreateOrder.mock.calls[0][0].cart).toStrictEqual([]);
+  } finally {
+    window.confirm = realConfirm;
+  }
+});
+
+test("saying no to the cancel question keeps the order", async () => {
+  const user = userEvent.setup();
+  const { onCreateOrder } = renderMenu();
+  const realConfirm = window.confirm;
+  window.confirm = mock(() => false);
+  try {
+    await emptyCart(user);
+    await user.click(screen.getByRole("button", { name: "Cancel Order" }));
+    expect(onCreateOrder).not.toHaveBeenCalled();
+  } finally {
+    window.confirm = realConfirm;
+  }
+});
+
+// take every line out of the order, one at a time: each removal re-renders
+async function emptyCart(user: ReturnType<typeof userEvent.setup>) {
+  for (let i = 0; i < 20; i++) {
+    const close = screen.queryAllByRole("button", { name: "Close" });
+    if (close.length === 0) return;
+    await user.click(close[0]);
+  }
+}

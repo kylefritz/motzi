@@ -103,6 +103,72 @@ class OrdersControllerTest < ActionDispatch::IntegrationTest
     assert_response :unprocessable_content
   end
 
+  test "emptying the cart cancels the order and gives the credits back" do
+    user = users(:ljf)
+    before_deadline do
+      credits_before = user.credits
+      assert_order_placed user.hashid
+      assert_operator user.credits, :<, credits_before
+      order = user.current_order
+
+      assert_difference "Order.count", -1 do
+        put_order order.id, { uid: user.hashid, cart: [] }
+      end
+      assert_response :success
+      json = JSON.parse(response.body)
+      validate_json_schema :menu, json
+      assert_nil json["order"]
+      refute Order.exists?(order.id)
+      assert_equal credits_before, user.credits
+    end
+  end
+
+  test "a card order can't be cancelled by emptying the cart" do
+    user = users(:ljf)
+    before_deadline do
+      assert_order_placed user.hashid
+      order = user.current_order
+      order.update!(stripe_charge_amount: 8)
+
+      assert_no_difference "Order.count" do
+        put_order order.id, { uid: user.hashid, cart: [] }
+      end
+    end
+    assert_order_error "To cancel a card order, email us at #{Setting.shop.email_reply_to}."
+  end
+
+  test "an order with a day whose ordering has closed can't be cancelled" do
+    user = users(:ljf)
+    menu = Menu.current
+    first_day = menu.pickup_days.min_by(&:order_deadline_at)
+    skip "needs a menu whose days close at different times" if first_day.order_deadline_at == menu.latest_deadline
+
+    order = nil
+    before_deadline do
+      post "/orders.json", params: { uid: user.hashid, cart: [ { item_id: menu.items.first.id, pickup_day_id: first_day.id } ] }, as: :json
+      assert_success_and_validate
+      order = user.current_order
+    end
+
+    travel_to(first_day.order_deadline_at + 1.minute) do
+      assert_no_difference "Order.count" do
+        put_order order.id, { uid: user.hashid, cart: [] }
+      end
+    end
+    assert_response :unprocessable_content
+    assert_match(/has closed, so this order can't be cancelled/, JSON.parse(response.body)["message"])
+  end
+
+  test "admin can cancel any order by emptying the cart" do
+    sign_in users(:maya)
+    order = orders(:kyle_week2)
+    before_deadline do
+      put_order order.id, { cart: [] }
+    end
+    assert_response :success
+    refute Order.exists?(order.id)
+  end
+
   test "admin can update any order" do
     sign_in users(:maya)
     before_deadline do
