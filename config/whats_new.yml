@@ -18,6 +18,34 @@
 
 entries:
   - date: 2026-12-11
+    title: Use your credits on the holiday menu
+    body: >-
+      When you're signed in and have credits, checking out on the holiday menu offers "Apply
+      credits". Your credits pay for the breads you'd get with your subscription, and the rest goes
+      on your card. Before you pay you see how many credits are applied and what's left on your card.
+    audience: members
+    href: /menu#holiday
+    highlight: holiday-apply-credits
+    screenshots:
+      - file: apply-credits.webp
+        alt: "Holiday checkout on a phone: a Classic and a gingerbread in the cart, Apply credits checked, 1 credit applied and $15.00 on card"
+
+  - date: 2026-12-11
+    title: Holiday orders paid partly with credits
+    body: >-
+      A holiday order can now be paid partly with credits and partly by card. The order's page shows
+      both ("2 credits + $15.00 on card") and which items the credits paid for. The orders list and
+      the member's page show the credits next to the charge, and the member's balance counts them.
+      Deleting such an order gives the credits back; refund the card part in Stripe as usual.
+    audience: admins
+    href: /admin/orders
+    example: mixed_order
+    highlight: holiday-apply-credits-admin
+    screenshots:
+      - file: order-page.webp
+        alt: "A demo holiday order's page on a phone: Paid with 1 credit + $15.00 on card, and the Classic marked paid with 1 credit"
+
+  - date: 2026-12-11
     title: "Pickup list: picked-up orders drop to the bottom, plus a tally"
     body: >-
       On the pickup list, tapping "Picked up" moves that member down to a Picked up section at the

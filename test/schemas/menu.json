@@ -131,7 +131,7 @@
     "order": {
       "type": ["object", "null"],
       "title": "order",
-      "required": ["items", "id", "comments"],
+      "required": ["items", "id", "comments", "creditsUsed"],
       "properties": {
         "items": {
           "type": "array",
@@ -144,21 +144,24 @@
               "quantity",
               "day",
               "pickupDayId",
-              "pickupAt"
+              "pickupAt",
+              "paidWithCredits"
             ],
             "properties": {
               "itemId": { "type": "integer" },
               "quantity": { "type": "integer" },
               "day": { "type": "string" },
               "pickupDayId": { "type": "integer" },
-              "pickupAt": { "type": "string" }
+              "pickupAt": { "type": "string" },
+              "paidWithCredits": { "type": "boolean" }
             }
           }
         },
         "id": { "type": "integer" },
         "comments": { "type": ["string", "null"] },
         "stripeReceiptUrl": { "type": ["string", "null"] },
-        "stripeChargeAmount": { "type": ["number", "null"] }
+        "stripeChargeAmount": { "type": ["number", "null"] },
+        "creditsUsed": { "type": "integer" }
       }
     },
     "bundles": {
@@ -275,7 +278,7 @@
     "holidayOrder": {
       "type": ["object", "null"],
       "title": "holidayOrder",
-      "required": ["items", "id", "comments"],
+      "required": ["items", "id", "comments", "creditsUsed"],
       "properties": {
         "items": {
           "type": "array",
@@ -288,21 +291,24 @@
               "quantity",
               "day",
               "pickupDayId",
-              "pickupAt"
+              "pickupAt",
+              "paidWithCredits"
             ],
             "properties": {
               "itemId": { "type": "integer" },
               "quantity": { "type": "integer" },
               "day": { "type": "string" },
               "pickupDayId": { "type": "integer" },
-              "pickupAt": { "type": "string" }
+              "pickupAt": { "type": "string" },
+              "paidWithCredits": { "type": "boolean" }
             }
           }
         },
         "id": { "type": "integer" },
         "comments": { "type": ["string", "null"] },
         "stripeReceiptUrl": { "type": ["string", "null"] },
-        "stripeChargeAmount": { "type": ["number", "null"] }
+        "stripeChargeAmount": { "type": ["number", "null"] },
+        "creditsUsed": { "type": "integer" }
       }
     }
   }

@@ -13,6 +13,8 @@ import { applyTip } from "../buy/Tip";
 import { cartPricing, isBelowMinimum, MAX_ABOVE_MINIMUM } from "../buy/pricing";
 import PayWhatYouCan from "../buy/PayWhatYouCan";
 import FeedbackForm from "./FeedbackForm";
+import ApplyCredits from "./ApplyCredits";
+import { canApplyCredits, splitCart } from "./creditSplit";
 import { useDeadlineContext } from "./Contexts";
 import type {
   CartItem,
@@ -35,6 +37,10 @@ type MarketplaceProps = {
   // may cost no more than the old one
   editingOrder?: MenuOrder | null;
   onStopEditing?: () => void;
+  // the signed-in member's credit balance, on a menu where credits can pay
+  // for its subscriber items (the holiday menu's "Apply credits"); null
+  // otherwise
+  creditBalance?: number | null;
 };
 
 export default function Marketplace({
@@ -42,6 +48,7 @@ export default function Marketplace({
   onCreateOrder,
   editingOrder = null,
   onStopEditing,
+  creditBalance = null,
 }: MarketplaceProps) {
   const { cart, addToCart, rmCartItem, total, marketplaceItems, payItForward } =
     useCart({
@@ -64,8 +71,38 @@ export default function Marketplace({
   const [tip, setTip] = useState<string | null>(null);
   const { allClosed } = useDeadlineContext();
 
-  const totalPrice = applyTip(price, tip);
+  // "Apply credits": credits pay for the subscriber items, the card the rest.
+  // The card part's price starts at its suggested total (cardPrice null) and
+  // goes back to it whenever the cart or the checkbox changes.
+  const [applyCreditsChecked, setApplyCreditsChecked] = useState(false);
+  const [cardPrice, setCardPrice] = useState<number | null>(null);
+  const creditsOffered =
+    !editingOrder &&
+    canApplyCredits({ cart, items: menu.items, balance: creditBalance });
+  const applyingCredits = creditsOffered && applyCreditsChecked;
+  const split = applyingCredits
+    ? splitCart({ cart, items: menu.items, balance: creditBalance ?? 0 })
+    : null;
+  const payCart = split ? split.cardCart : cart;
+  const pricing = cartPricing({
+    cart: payCart,
+    items: menu.items,
+    enablePayWhatYouCan: menu.enablePayWhatYouCan,
+  });
+  const payPrice = split
+    ? split.cardCart.length
+      ? (cardPrice ?? pricing.suggestedTotal)
+      : 0
+    : price;
+  const setPayPrice = split ? setCardPrice : setPrice;
+
+  const totalPrice =
+    split && !split.cardCart.length ? 0 : applyTip(payPrice, tip);
   const canPay = () => {
+    // a member applying credits is signed in: no email to check
+    if (split) {
+      return true;
+    }
     if (_.isEmpty(account.email)) {
       alert("Enter email!");
       return false;
@@ -85,6 +122,18 @@ export default function Marketplace({
 
     // send the stripe payment to rails to complete purchase
     const finalPrice = typeof totalPrice === "number" ? totalPrice : 0;
+    if (split) {
+      // the member's own account: no email, so the server takes the
+      // signed-in member, and checks the split is still what they saw
+      return onCreateOrder({
+        comments,
+        cart,
+        price: finalPrice,
+        applyCredits: true,
+        creditsApplied: split.creditsApplied,
+        ...payment,
+      }).finally(() => setSubmitting(false));
+    }
     return onCreateOrder({
       ...account,
       comments,
@@ -100,7 +149,11 @@ export default function Marketplace({
     ? (cartTotal({ cart: editingOrder.items, items: menu.items }).price ?? 0)
     : 0;
   const cardOrder = editingOrder?.stripeChargeAmount != null;
-  const overPaid = cardOrder && (total.price ?? 0) > paidFor;
+  // an order placed with "Apply credits" is split again by the server
+  // (OrdersController#reapply_holiday_credits!), which says what's allowed
+  const usedCredits =
+    editingOrder?.items.some(({ paidWithCredits }) => paidWithCredits) ?? false;
+  const overPaid = cardOrder && !usedCredits && (total.price ?? 0) > paidFor;
 
   const handleSaveEdit = () => {
     if (_.isEmpty(cart)) {
@@ -117,6 +170,7 @@ export default function Marketplace({
   const handleAddToCart = (item: AddToCartPayload) => {
     const newCartPrice = addToCart(item);
     setPrice(newCartPrice);
+    setCardPrice(null);
   };
 
   const handleRemoveFromCart = (
@@ -126,6 +180,12 @@ export default function Marketplace({
   ) => {
     const newCartPrice = rmCartItem(itemId, quantity, pickupDayId);
     setPrice(newCartPrice);
+    setCardPrice(null);
+  };
+
+  const handleApplyCredits = (checked: boolean) => {
+    setApplyCreditsChecked(checked);
+    setCardPrice(null);
   };
 
   if (!marketplaceItems.length) {
@@ -141,12 +201,7 @@ export default function Marketplace({
   }
 
   const { menuNote, enablePayWhatYouCan } = menu;
-  const pricing = cartPricing({
-    cart,
-    items: menu.items,
-    enablePayWhatYouCan,
-  });
-  const belowMinimum = isBelowMinimum(price, pricing.minimum);
+  const belowMinimum = isBelowMinimum(payPrice, pricing.minimum);
   const menuClosed = allClosed(menu);
   const disabled = menuClosed || !onCreateOrder;
   const stripeApiKey = window.gon?.stripeApiKey;
@@ -179,14 +234,30 @@ export default function Marketplace({
         </div>
       </div>
 
-      <Cart {...{ cart, menu, rmCartItem: handleRemoveFromCart }} />
+      {/* What's New "Show me" for a member on the holiday menu lands here:
+          "Apply credits" appears below once a bread is in the cart */}
+      <div
+        data-whats-new={
+          creditBalance !== null ? "holiday-apply-credits" : undefined
+        }
+      >
+        <Cart {...{ cart, menu, rmCartItem: handleRemoveFromCart }} />
+      </div>
 
       {editingOrder ? (
         <div className="mt-3" data-testid="card-order-edit">
-          {cardOrder && (
+          {usedCredits ? (
             <p className="text-muted">
-              Card orders can be changed as long as the total doesn't go up.
+              Your credits are applied again when you save. Anything they
+              don&apos;t cover can&apos;t cost more on your card than before.
             </p>
+          ) : (
+            cardOrder && (
+              <p className="text-muted">
+                Card orders can be changed as long as the total doesn&apos;t go
+                up.
+              </p>
+            )
           )}
           {(editError || overPaid) && (
             <p className="text-danger" role="alert">
@@ -220,15 +291,30 @@ export default function Marketplace({
 
   // paying: who you are, pay what you can, the card (not when editing)
   function checkout() {
+    const allCredits = split !== null && split.cardCart.length === 0;
     return (
       <>
-        <div className="mt-3">
-          <Account onChange={setAccount} disabled={disabled} />
-        </div>
-        {enablePayWhatYouCan ? (
+        {creditsOffered && (
+          <ApplyCredits
+            checked={applyCreditsChecked}
+            onChange={handleApplyCredits}
+            balance={creditBalance ?? 0}
+            split={split}
+            cardTotal={typeof totalPrice === "number" ? totalPrice : 0}
+            disabled={disabled}
+          />
+        )}
+        {!split && (
+          <div className="mt-3">
+            <Account onChange={setAccount} disabled={disabled} />
+          </div>
+        )}
+        {enablePayWhatYouCan && !allCredits ? (
           <PayWhatYouCan
-            price={price}
-            onPricedChanged={setPrice}
+            // a fresh input when the price starts over (cart or checkbox)
+            key={split ? "card-part" : "whole-cart"}
+            price={payPrice}
+            onPricedChanged={setPayPrice}
             disabled={disabled}
             tip={tip}
             onTip={setTip}

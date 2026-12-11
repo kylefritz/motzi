@@ -63,10 +63,12 @@ ActiveAdmin.register Order do
           text_node " "
           a "Receipt", href: order.stripe_receipt_url, target: "_blank", title: "Stripe Receipt"
         end
+        # a holiday order can be part credits, part card: retail is the card part
         div class: "ap-retail" do
-          span "Retail #{number_to_currency(order.retail_price)} "
-          text_node price_diff(order.retail_price, order.stripe_charge_amount)
+          span "Retail #{number_to_currency(order.card_retail_price)} "
+          text_node price_diff(order.card_retail_price, order.stripe_charge_amount)
         end
+        div "+ #{order.credits_used} cr", title: "Credits applied", "data-whats-new": "holiday-apply-credits-admin" if order.mixed_payment?
       else
         span "#{order.credits} cr"
       end
@@ -102,6 +104,7 @@ ActiveAdmin.register Order do
       row :stripe_charge_amount do |order|
         number_to_currency(order.stripe_charge_amount)
       end
+      row("Paid with", &:payment_summary)
       row :stripe_charge_id
       row :created_at
       row :updated_at

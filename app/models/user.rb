@@ -60,8 +60,8 @@ class User < ApplicationRecord
   def credit_ledger
     # quantity is nullable on old rows; SUM skips NULLs, so count them as 0
     purchases = credit_items.map { |ci| { at: ci.created_at, change: ci.quantity.to_i, source: ci } }
-    deductions = orders.subscriber.includes(:menu, order_items: :item)
-                       .map { |o| { at: o.created_at, change: -o.credits, source: o } }
+    deductions = orders.spent_credits.includes(:menu, order_items: :item)
+                       .map { |o| { at: o.created_at, change: -o.credits_used, source: o } }
     entries = purchases + deductions
     creators = record_creators(entries.map { |e| e[:source] })
 

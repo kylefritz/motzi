@@ -9,17 +9,29 @@ type PriceProps = {
   price?: number | null;
   credits?: number;
   stripeChargeAmount?: number | null;
+  // a placed order's credits (Order#credits_used): with a card charge too,
+  // a holiday order paid with "Apply credits"
+  creditsUsed?: number;
 };
 
-function Format({ price, credits = 1, stripeChargeAmount }: PriceProps) {
+function Format({
+  price,
+  credits = 1,
+  stripeChargeAmount,
+  creditsUsed,
+}: PriceProps) {
   const { showCredits } = usePriceContext();
+
+  if (creditsUsed && !_.isNil(stripeChargeAmount)) {
+    return `${pluralize("credit", creditsUsed, true)} + ${accounting.formatMoney(stripeChargeAmount)} on card`;
+  }
 
   if (!_.isNil(stripeChargeAmount)) {
     return accounting.formatMoney(stripeChargeAmount);
   }
 
-  if (showCredits) {
-    return pluralize("credit", credits, true);
+  if (showCredits || creditsUsed) {
+    return pluralize("credit", creditsUsed || credits, true);
   }
   return accounting.formatMoney(price || 0);
 }

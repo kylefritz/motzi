@@ -59,6 +59,10 @@ class OrdersController < ApplicationController
     if pay_with_credits?
       # a member's credits instead of a card (#489): no charge, so no price
       assign_preorder_credits!(@menu, cart_items)
+    elsif apply_credits?
+      # credits first, the rest on the card: priced once the balance is
+      # read under the lock (apply_holiday_credits!)
+      require_member_for_credits!
     else
       pricing = OrderPricing.new(menu: @menu, cart_items: cart_items)
       enforce_minimum_price!(pricing)
@@ -89,7 +93,9 @@ class OrdersController < ApplicationController
       enforce_credit_balance!(user, cart_items) if pay_with_credits?
 
       # figure out if we need to charge this person or if we're using credits
-      if !pay_with_credits? && params[:price].present?
+      if apply_credits?
+        cart_items, payment = apply_holiday_credits!(user, cart_items)
+      elsif !pay_with_credits? && params[:price].present?
         # pay what you can: the customer sets the price, which
         # enforce_minimum_price! has already checked covers fixed-price items
         price_cents = StripeCheckout.to_cents(price_param.clamp(0, pricing.maximum))
@@ -138,9 +144,17 @@ class OrdersController < ApplicationController
       order.menu, params[:cart],
       existing: order.order_items.group(:item_id, :pickup_day_id).sum(:quantity)
     )
-    reject_adding_to_paid_order!(order, cart_items)
+    # a holiday order placed with "Apply credits" is split again (inside the
+    # transaction, where the balance is read under the lock)
+    reapply_credits = order.menu.holiday? && order.applied_credits?
+    reject_adding_to_paid_order!(order, cart_items) unless reapply_credits
 
     Order.transaction do
+      if reapply_credits
+        lock_member_menu!(order.user_id, order.menu_id)
+        order.lock!
+        cart_items = reapply_holiday_credits!(order, cart_items)
+      end
       enforce_item_limits!(order.menu, cart_items, order: order)
       order.update!(params.permit(:comments))
       order.order_items.destroy_all
@@ -555,6 +569,89 @@ class OrdersController < ApplicationController
   # Card checkout stays the default.
   def pay_with_credits?
     @menu&.preorder? && params[:pay_with] == "credits"
+  end
+
+  # "Apply credits" at holiday checkout: the member's credits pay for the
+  # menu's subscriber items, and the card pays for the rest (CreditAllocation).
+  # Weekly menus already take credits, and pizza has pay_with.
+  def apply_credits?
+    @menu&.holiday? && ActiveModel::Type::Boolean.new.cast(params[:apply_credits]) == true
+  end
+
+  # Only a signed-in member (or one using their menu-email link) has credits
+  # to spend; an email typed at checkout could be anyone's.
+  def require_member_for_credits!
+    if params.include?(:email) || current_user.blank?
+      raise OrderError.new("Sign in to use your credits")
+    end
+  end
+
+  # Splits the cart between the member's credits and their card, inside the
+  # order transaction after the advisory lock, so two orders can't both spend
+  # the same credits. The browser showed the member a split
+  # (params[:credits_applied]); if their balance changed since, nothing is
+  # charged and they're asked to look again. Returns the order's lines (credit
+  # lines marked paid_with_credits) and the card payment: nil when credits
+  # cover everything, which makes it a plain credit order.
+  def apply_holiday_credits!(user, cart_items)
+    allocation = CreditAllocation.new(menu: @menu, cart_items: cart_items, balance: user.credits)
+    if allocation.credits.zero?
+      raise OrderError.new("You don't have credits to use on this order. Uncheck \"Apply credits\" to pay by card")
+    end
+    if params[:credits_applied].to_i != allocation.credits
+      raise OrderError.new(
+        "Your credits changed since you opened this page: #{allocation.credits} would be applied now, " \
+        "not #{params[:credits_applied].to_i}. Nothing was charged. Please check your order and try again."
+      )
+    end
+    return [ allocation.cart_items, nil ] if allocation.card_items.empty?
+
+    # the card pays for the rest at the price the member chose (pay what you
+    # can), at least the rest's fixed-price items
+    pricing = OrderPricing.new(menu: @menu, cart_items: allocation.card_items)
+    raise OrderError.new(pricing.minimum_message) if pricing.below_minimum?(price_param)
+
+    price_cents = StripeCheckout.to_cents(price_param.clamp(0, pricing.maximum))
+    payment = price_cents.positive? ? charge_for_order!(user, allocation.cart_items, price_cents) : StripeCheckout::Payment.free
+    [ allocation.cart_items, payment ]
+  end
+
+  # Editing a holiday order placed with "Apply credits": the new cart is split
+  # again, with the credits the order already holds counting toward the
+  # balance, so taking a loaf off gives its credits back. An edit never
+  # charges the card, so for a member the card part may cost no more than it
+  # did (the rule for every card order), and an order paid only with credits
+  # has to stay within credits. Admins settle any difference themselves.
+  def reapply_holiday_credits!(order, cart_items)
+    allocation = CreditAllocation.new(menu: order.menu, cart_items: cart_items,
+                                      balance: order.user.credits + order.credits_used)
+    return allocation.cart_items if current_admin_user.present?
+
+    if order.stripe_charge_amount.nil?
+      if allocation.card_items.any?
+        names = Item.where(id: allocation.card_items.map { |attrs| attrs[:item_id] }).pluck(:name).uniq
+        raise OrderError.new(
+          "Your credits don't cover #{names.to_sentence}, and this order was paid with credits only, so we can't " \
+          "add to it by card here. Take it off, or email us at #{Setting.shop.email_reply_to} and we'll sort it out."
+        )
+      end
+      return allocation.cart_items
+    end
+
+    # card lines already on the order keep the price they were paid at
+    paid_prices = order.order_items.reject(&:paid_with_credits).to_h { |oi| [ oi.item_id, oi.price ] }
+    item_prices = Item.where(id: allocation.card_items.map { |attrs| attrs[:item_id] }).pluck(:id, :price).to_h
+    card_total = allocation.card_items.sum(BigDecimal("0")) do |attrs|
+      item_id = attrs[:item_id].to_i
+      (paid_prices[item_id] || item_prices[item_id].to_d) * attrs[:quantity].to_i
+    end
+    if card_total > order.card_retail_price
+      raise OrderError.new(
+        "This would put more on your card than you paid. Take something off, or email us at " \
+        "#{Setting.shop.email_reply_to} to add to your order."
+      )
+    end
+    allocation.cart_items
   end
 
   # Prices each pie in credits (OrderPricing.preorder_credits) onto its order

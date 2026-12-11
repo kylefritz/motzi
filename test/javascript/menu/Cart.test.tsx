@@ -211,12 +211,14 @@ test("an order line whose pickup day was trimmed from the item is dropped, not t
     pickupDayId,
     pickupAt: basePickupAt,
     day: "Thursday",
+    paidWithCredits: false,
   });
   const order = {
     id: 9,
     comments: null,
     stripeReceiptUrl: null,
     stripeChargeAmount: null,
+    creditsUsed: 3,
     items: [line(1, thur), line(2, sat)],
   };
 

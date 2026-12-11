@@ -8,9 +8,10 @@
 #   stocked_item     an item whose stock is counted (its admin page has the Stock panel)
 #   movable_order    a recent bread order whose items can move to another pickup day
 #   current_menu     the menu builder for this week's menu (Setting.menu_id)
+#   mixed_order      the newest holiday order paid partly with credits, partly by card
 #   whats_new_page   the reader's own What's New page (the pizza kitchen's tab for a chef)
 class WhatsNewExamples
-  KINDS = %w[stocked_item movable_order current_menu pickup_list whats_new_page].freeze
+  KINDS = %w[stocked_item movable_order current_menu pickup_list mixed_order whats_new_page].freeze
 
   def initialize(user)
     @user = user
@@ -24,6 +25,7 @@ class WhatsNewExamples
     when "movable_order" then (order = movable_order) && "/admin/orders/#{order.id}"
     when "current_menu" then (menu = current_menu) && "/admin/menus/#{menu.id}"
     when "pickup_list" then (day = pickup_list) && "/admin/pickup_days/#{day.id}"
+    when "mixed_order" then (order = mixed_order) && "/admin/orders/#{order.id}"
     when "whats_new_page" then @user&.is_admin? ? "/admin/whats_new" : "/admin/pizza/whats_new"
     else raise ArgumentError, "unknown What's New example #{entry.example.inspect}"
     end
@@ -52,6 +54,13 @@ class WhatsNewExamples
     with_orders = PickupDay.unscoped.where(id: OrderItem.select(:pickup_day_id))
     with_orders.where(pickup_at: Time.zone.now.beginning_of_day..).order(:pickup_at).first ||
       with_orders.order(pickup_at: :desc).first
+  end
+
+  # A card order with credit-paid lines ("Apply credits" on a holiday menu)
+  def mixed_order
+    Order.where.not(stripe_charge_amount: nil)
+      .where(id: OrderItem.where(paid_with_credits: true).select(:order_id))
+      .order(created_at: :desc).first
   end
 
   # This week's menu (Menu.current raises when the setting points nowhere).

@@ -10,9 +10,8 @@ import Order from "./Order";
 import type {
   Menu as MenuType,
   MenuOrder,
-  MenuOrderRequest,
   MenuUser,
-  MarketplaceOrderRequest,
+  OrderRequest,
   SaveOrder,
   SaveOrderOptions,
 } from "../../types/api";
@@ -34,10 +33,11 @@ export default function HolidayMenuTab({
   const orderingClosed = useDeadlineContext().allClosed(menu);
   const parentSettings = useSettingsContext();
 
-  // Override showCredits to false for holiday menus — show USD pricing
+  // Holiday menus show USD pricing; credits come in at checkout ("Apply
+  // credits")
   const holidaySettings = { ...parentSettings, showCredits: false };
 
-  // Ensure all items are available as marketplace items for card payment
+  // Every item can be bought in dollars (subscriber items too)
   const marketplaceMenu = useMemo(
     () => ({
       ...menu,
@@ -65,16 +65,21 @@ export default function HolidayMenuTab({
   }
 
   // passes the response on so a card needing 3D Secure can finish paying
-  const handleSave = (
-    o: MenuOrderRequest | MarketplaceOrderRequest,
-    options?: SaveOrderOptions
-  ) =>
-    handleCreateOrder(o, options).then((result) => {
+  // A member who came in by their email link (?uid=) isn't signed in, so
+  // spending their credits, or changing their order, names them by uid the
+  // way the weekly menu does. A guest checkout (email in the form) doesn't.
+  const handleSave = (o: OrderRequest, options?: SaveOrderOptions) =>
+    handleCreateOrder(
+      user && ("applyCredits" in o || order) ? { ...o, uid: user.hashid } : o,
+      options
+    ).then((result) => {
       setIsEditingOrder(false);
       return result;
     });
 
-  // Holiday orders always require card payment — use Marketplace for all users
+  // Holiday orders are priced in dollars for everyone (Marketplace); a
+  // signed-in member may apply their credits to the subscriber items, and
+  // the card pays for the rest
   return (
     <SettingsContext.Provider value={holidaySettings}>
       <Marketplace
@@ -82,6 +87,7 @@ export default function HolidayMenuTab({
         onCreateOrder={handleSave}
         editingOrder={order && isEditingOrder ? order : null}
         onStopEditing={() => setIsEditingOrder(false)}
+        creditBalance={user?.credits ?? null}
       />
     </SettingsContext.Provider>
   );

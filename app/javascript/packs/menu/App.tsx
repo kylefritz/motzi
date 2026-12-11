@@ -11,9 +11,8 @@ import Layout from "./Layout";
 import MenuTabs from "./MenuTabs";
 import PizzaTab from "./PizzaTab";
 import type {
-  MenuOrderRequest,
   MenuResponse,
-  MarketplaceOrderRequest,
+  OrderRequest,
   PreorderResponse,
   SaveOrderOptions,
 } from "../../types/api";
@@ -25,7 +24,7 @@ export const menuFetchRetry = { delaysMs: [500, 1500] };
 
 // The post-back after 3D Secure: the card has been charged, so a failure is
 // retried by Card instead of being shown as "couldn't create order".
-const isPaidPostBack = (order: MenuOrderRequest | MarketplaceOrderRequest) =>
+const isPaidPostBack = (order: OrderRequest) =>
   "paymentIntentId" in order && !!order.paymentIntentId;
 
 type AppProps = {
@@ -113,7 +112,7 @@ export default function App({ pizzaMenuId }: AppProps = {}) {
   };
 
   const handleCreateOrder = (
-    order: MenuOrderRequest | MarketplaceOrderRequest,
+    order: OrderRequest,
     { throwErrors = false }: SaveOrderOptions = {}
   ) => {
     const orderId = _.get(data, "order.id");
@@ -146,7 +145,7 @@ export default function App({ pizzaMenuId }: AppProps = {}) {
   };
 
   const handleCreateHolidayOrder = (
-    order: MenuOrderRequest | MarketplaceOrderRequest,
+    order: OrderRequest,
     { throwErrors = false }: SaveOrderOptions = {}
   ) => {
     const holidayOrderId = _.get(data, "holidayOrder.id");

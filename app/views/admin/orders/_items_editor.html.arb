@@ -26,6 +26,8 @@ form action: update_items_admin_order_path(order), method: :post, class: "am-ord
         tr "data-order-item": line.id do
           td class: "am-oi-name" do
             span line.display_name
+            # a holiday order paid partly with credits: which lines they paid for
+            span " · paid with #{helpers.pluralize(line.credits * line.quantity, 'credit')}", class: "am-oi-soft" if card_paid && line.paid_with_credits
             span "changed", class: "am-oi-changed", "aria-hidden": "true"
           end
           td class: "am-oi-qty" do
@@ -65,7 +67,11 @@ form action: update_items_admin_order_path(order), method: :post, class: "am-ord
     end
   end
 
-  if card_paid
+  if card_paid && order.mixed_payment?
+    para "Paid with #{order.payment_summary}, so quantities can't change here: the card part would need a refund in Stripe. " \
+         "Deleting the order gives the #{helpers.pluralize(order.credits_used, 'credit')} back. You can still move a line to another day.",
+         class: "ap-note", "data-whats-new": "holiday-apply-credits-admin"
+  elsif card_paid
     para "Paid by card, so quantities can't change here: that would need a refund in Stripe. You can still move a line to another day.", class: "ap-note"
   end
 

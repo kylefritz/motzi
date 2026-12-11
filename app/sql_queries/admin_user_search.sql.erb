@@ -66,11 +66,11 @@ last_menu as (
     order by orders.user_id, orders.created_at desc, orders.id desc
 ),
 used_credits as (
-    /* credit orders only, as in _user_credits.sql.erb */
+    /* credit orders and credit-paid lines of card orders, as in _user_credits.sql.erb */
     select orders.user_id, sum(order_items.quantity * order_items.credits) as value
     from order_items
         join orders on orders.id = order_items.order_id
-    where orders.stripe_charge_amount is null
+    where (orders.stripe_charge_amount is null or order_items.paid_with_credits)
         and orders.user_id in (select id from ranked)
     group by orders.user_id
 ),

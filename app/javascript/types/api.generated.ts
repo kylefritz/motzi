@@ -144,11 +144,13 @@ export type MenuResponse = {
       day: string;
       pickupDayId: number;
       pickupAt: string;
+      paidWithCredits: boolean;
     }>;
     id: number;
     comments: string | null;
     stripeReceiptUrl?: string | null;
     stripeChargeAmount?: number | null;
+    creditsUsed: number;
   } | null;
   bundles: Array<{
     name: string;
@@ -198,11 +200,13 @@ export type MenuResponse = {
       day: string;
       pickupDayId: number;
       pickupAt: string;
+      paidWithCredits: boolean;
     }>;
     id: number;
     comments: string | null;
     stripeReceiptUrl?: string | null;
     stripeChargeAmount?: number | null;
+    creditsUsed: number;
   } | null;
 };
 
