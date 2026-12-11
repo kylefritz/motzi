@@ -28,6 +28,8 @@ entries:
     audience: chefs
     href: /admin/pizza
     highlight: pizza-service-orders
+    prs: [ 568 ]
+    landed_by: [ kylefritz ]
     screenshots:
       - file: kitchen-settings.webp
         alt: "The Menu tab on a phone: Ordering during service, with the switch on, a 5-minute cutoff, a 2-minute grace period and the note for customers"
