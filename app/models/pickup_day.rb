@@ -58,6 +58,45 @@ class PickupDay < ApplicationRecord
     slot_times.map { |t| { at: t, remaining: [ slot_capacity - counts.fetch(t.to_i, 0), 0 ].max } }
   end
 
+  # Ordering during service (Ezra's ask): once this night's deadline has
+  # passed, while its pizza menu's switch is on and pickup hasn't ended,
+  # members may still book a time that starts at least the menu's cutoff from
+  # now. Before the deadline nothing changes; with the switch off, the
+  # deadline closes the night as it always has.
+  def in_service?(now = Time.zone.now)
+    menu.preorder? && menu.service_orders? && slotted? &&
+      now > order_deadline_at && now < pickup_end_at
+  end
+
+  # Whether a member may book `slot` right now. Never a time that has
+  # started; before the deadline every other time; during service only one
+  # at least service_cutoff_minutes away. `keep` is the time of the order
+  # being edited, which it may keep unless it has passed.
+  def bookable_slot?(slot, now = Time.zone.now, keep: nil)
+    return false if slot <= now
+    return true if now <= order_deadline_at
+    return false unless in_service?(now)
+    return true if keep && keep.to_i == slot.to_i
+
+    slot >= service_slot_cutoff(now)
+  end
+
+  # During service, the first time a member may still book
+  def service_slot_cutoff(now = Time.zone.now)
+    now + menu.service_cutoff_minutes.minutes
+  end
+
+  # During service, the moment `slot` stops taking online orders
+  def service_closes_at(slot)
+    slot - menu.service_cutoff_minutes.minutes
+  end
+
+  # Open to members: before the deadline, or in service with a time left
+  def taking_orders?(now = Time.zone.now)
+    return true if now <= order_deadline_at
+    in_service?(now) && slot_times.any? { |t| bookable_slot?(t, now) }
+  end
+
   def self.slot_label(time)
     time.strftime("%-l:%M%P")
   end

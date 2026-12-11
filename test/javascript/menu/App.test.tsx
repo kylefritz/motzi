@@ -150,6 +150,9 @@ const pizzaResponse = {
     notOpenYet: false,
     orderingClosed: false,
     orderingStatus: "open",
+    inService: false,
+    serviceNote: null,
+    serviceCutoffMinutes: 5,
     adminCanOrder: false,
   },
   pickupDays: [],
@@ -205,7 +208,15 @@ test("buying credits refreshes the pizza balance as well as the menu's", async (
         slotMinutes: 10,
         slotCapacity: 2,
         orderingClosed: false,
-        slots: [{ at: "2099-12-10T18:00:00-05:00", remaining: 2 }],
+        inService: false,
+        slots: [
+          {
+            at: "2099-12-10T18:00:00-05:00",
+            remaining: 2,
+            bookable: true,
+            closesAt: null,
+          },
+        ],
       },
     ],
     member: {

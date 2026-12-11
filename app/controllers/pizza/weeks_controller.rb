@@ -1,7 +1,7 @@
 # This week (#489): the week card, Copy last week, nights, pizzas and
 # toppings. /admin/pizza shows the week Ezra is working on.
 class Pizza::WeeksController < Pizza::BaseController
-  before_action :load_menu, only: [ :show, :copy_last_week, :send_menu, :update_note ]
+  before_action :load_menu, only: [ :show, :copy_last_week, :send_menu, :update_note, :update_service ]
   before_action :forbid_unless_admin!, only: :send_menu
 
   def index
@@ -51,6 +51,22 @@ class Pizza::WeeksController < Pizza::BaseController
     @menu.update!(menu_note: params[:menu_note].to_s.strip.presence)
     redirect_to pizza_kitchen_week_path(@menu, anchor: "note"), status: :see_other,
                 notice: @menu.menu_note ? "Saved the note. Customers see it on the Pizza tab." : "Note removed."
+  end
+
+  # Ordering during service (Ezra's ask): after a night's deadline, members
+  # may still book a time at least `service_cutoff_minutes` out while the
+  # switch is on, and change an order placed then for
+  # `service_grace_minutes`. The note shows on the Pizza tab meanwhile.
+  def update_service
+    attrs = params.require(:service).permit(:service_orders, :service_grace_minutes, :service_cutoff_minutes, :service_note)
+    attrs[:service_note] = attrs[:service_note].to_s.strip if attrs.key?(:service_note)
+    if @menu.update(attrs)
+      redirect_to pizza_kitchen_week_path(@menu, anchor: "service"), status: :see_other,
+                  notice: @menu.service_orders? ? "Saved. Customers can order during pickup." : "Saved. Orders close at each night's deadline."
+    else
+      redirect_to pizza_kitchen_week_path(@menu, anchor: "service"), status: :see_other,
+                  alert: @menu.errors.full_messages.to_sentence
+    end
   end
 
   # In a week with no bread menu, an admin emails the pizza menu to

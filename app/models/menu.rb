@@ -20,6 +20,14 @@ class Menu < ApplicationRecord
   validates :week_id, presence: true, uniqueness: { scope: :menu_type }
   validates :max_per_order, numericality: { only_integer: true, greater_than: 0 }, allow_nil: true
   validates :motzi_cut_percent, numericality: { in: 0..100 }, allow_nil: true
+  # Ordering during service (pizza): how long a member may change an order
+  # placed then, and how close to a pickup time they may still book it.
+  SERVICE_GRACE_MAX = 30
+  SERVICE_CUTOFF_MAX = 120
+  validates :service_grace_minutes, numericality: { only_integer: true, in: 0..SERVICE_GRACE_MAX,
+                                                    message: "must be 0 to #{SERVICE_GRACE_MAX} minutes" }
+  validates :service_cutoff_minutes, numericality: { only_integer: true, in: 0..SERVICE_CUTOFF_MAX,
+                                                     message: "must be 0 to #{SERVICE_CUTOFF_MAX} minutes" }
 
   # A new pizza week takes today's cut, and keeps it if the rate changes later
   before_validation(on: :create) do
@@ -292,6 +300,21 @@ class Menu < ApplicationRecord
     Time.zone.now > self.latest_deadline
   end
 
+  # A pizza night past its deadline that is still taking orders during
+  # service (PickupDay#in_service?)
+  def in_service?(now = Time.zone.now)
+    preorder? && service_orders? && pickup_days.any? { |day| day.in_service?(now) }
+  end
+
+  # Closed to members: every deadline has passed and no night is taking
+  # orders during service. Admins aren't held to it.
+  def closed_to_members?(now = Time.zone.now)
+    return false if latest_deadline.present? && now <= latest_deadline
+    !(preorder? && service_orders? && pickup_days.any? { |day| day.taking_orders?(now) })
+  end
+
+  SERVICE_SETTINGS = %i[service_orders service_grace_minutes service_cutoff_minutes service_note].freeze
+
   # "Thursday 12/10, pickup 6:00pm–8:30pm. Order by Thu 12/10 at 4:00pm."
   # Several days are joined: "Thursday 12/10, pickup 6:00pm–8:30pm and
   # Saturday 12/12, pickup 5:00pm–7:00pm." For the weekly menu email, the
@@ -346,6 +369,8 @@ class Menu < ApplicationRecord
 
   def copy_from(original_menu, options = {})
     copy_notes_from(original_menu, options)
+    # a pizza week keeps last week's ordering-during-service settings
+    update!(original_menu.slice(*SERVICE_SETTINGS)) if preorder? && original_menu.preorder?
 
     pickup_day_map = map_pickup_days_from(original_menu)
 

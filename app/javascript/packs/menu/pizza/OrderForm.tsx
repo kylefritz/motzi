@@ -32,6 +32,7 @@ import {
   editTotal,
   heldOn,
   numberWord,
+  openSlots,
   orderTotals,
   type PayWith,
   type Pie,
@@ -43,6 +44,7 @@ import {
 } from "./logic";
 import { PieDescription, SlotDots, SlotKey } from "./Parts";
 import * as S from "./styles";
+import useNow from "./useNow";
 
 type AccountInfo = Pick<
   MarketplaceOrderRequest,
@@ -113,7 +115,12 @@ export default function OrderForm({
   const [error, setError] = useState<string | null>(null);
 
   const day = pickupDays.find((d) => d.id === dayId);
-  const slots = day && dayOpen(day) ? day.slots : [];
+  // during service times close one by one, so check every 15 seconds
+  const now = useNow(!!day?.inService, 15_000);
+  const slots =
+    day && dayOpen(day)
+      ? openSlots(day, now, { admin, keep: editing?.pickupSlotAt ?? null })
+      : [];
   const chosen = slots.find((s) => s.at === slotAt && s.remaining > 0) ?? null;
   const room = chosen ? slotRoom(chosen, maxPerOrder) : 0;
   const perOrder = maxPerOrder ?? day?.slotCapacity ?? 2;
@@ -330,9 +337,17 @@ export default function OrderForm({
           <S.Small $soft>
             {pickupDays.length === 1 &&
               `${parse(day.pickupAt).toFormat("cccc")}, ${dayWindow(day)}. `}
-            {dayOpen(day)
-              ? `Order by ${parse(day.orderDeadlineAt).toFormat("ccc, LLL d")} at ${shortTime(parse(day.orderDeadlineAt))}.`
-              : "Ordering for this day is closed."}
+            {!dayOpen(day)
+              ? "Ordering for this day is closed."
+              : day.inService
+                ? `We're cooking now. Pick a time at least ${menu.serviceCutoffMinutes} minutes away.`
+                : `Order by ${parse(day.orderDeadlineAt).toFormat("ccc, LLL d")} at ${shortTime(parse(day.orderDeadlineAt))}.`}
+          </S.Small>
+        )}
+        {day && dayOpen(day) && day.inService && slots.length === 0 && (
+          <S.Small data-testid="pizza-service-no-times">
+            No more times can be booked online tonight. Walk up and we'll do our
+            best!
           </S.Small>
         )}
         {/* the key goes above the times, so you know the dots first */}

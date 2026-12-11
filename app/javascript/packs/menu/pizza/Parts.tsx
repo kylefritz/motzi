@@ -10,8 +10,17 @@ import type {
   PlacedPreorder,
   PreorderResponse,
 } from "../../../types/api";
-import { dollars, joinAnd, longDay, shortDay, slotTime } from "./logic";
+import {
+  dollars,
+  inGrace,
+  joinAnd,
+  longDay,
+  shortDay,
+  slotTime,
+  timeLeft,
+} from "./logic";
 import * as S from "./styles";
+import useNow from "./useNow";
 
 // One circle per spot at a pickup time: filled is booked, empty is open
 // (#489). Decorative; the time chip's aria-label says the same in words.
@@ -265,6 +274,9 @@ export function BookedOrders({
   const [confirming, setConfirming] = useState<number | null>(null);
   const [cancelling, setCancelling] = useState(false);
   const [error, setError] = useState<{ id: number; text: string } | null>(null);
+  // an order placed during service counts down its grace period
+  // (the server only sends editableUntil while it lasts)
+  const now = useNow(data.myOrders.some((o) => !!o.editableUntil));
   if (!data.myOrders.length && !notice) return null;
 
   const cancel = (order: MyPreorder) => {
@@ -290,70 +302,86 @@ export function BookedOrders({
         </S.Small>
       )}
       <ul>
-        {data.myOrders.map((order) => (
-          <li key={order.id} data-testid={`booked-${order.id}`}>
-            {pickupLabel(order.pickupSlotAt)}:{" "}
-            {order.items
-              .map((l) =>
-                l.quantity > 1 ? `${l.quantity}x ${l.name}` : l.name
-              )
-              .join(", ")}
-            {order.paidWith === "credits"
-              ? ` · ${order.credits} credits`
-              : order.stripeChargeAmount !== null
-                ? ` · ${formatMoney(order.stripeChargeAmount)}`
-                : ""}
-            {order.editable && onEdit && confirming !== order.id && (
-              <S.BookedActions>
-                <S.TextButton type="button" onClick={() => onEdit(order)}>
-                  Edit
-                </S.TextButton>
-                {order.cancellable && onCancel && (
+        {data.myOrders.map((order) => {
+          // placed during service: changeable only until its grace runs out
+          const grace = order.editableUntil;
+          const editable = order.editable && (!grace || inGrace(grace, now));
+          return (
+            <li key={order.id} data-testid={`booked-${order.id}`}>
+              {pickupLabel(order.pickupSlotAt)}:{" "}
+              {order.items
+                .map((l) =>
+                  l.quantity > 1 ? `${l.quantity}x ${l.name}` : l.name
+                )
+                .join(", ")}
+              {order.paidWith === "credits"
+                ? ` · ${order.credits} credits`
+                : order.stripeChargeAmount !== null
+                  ? ` · ${formatMoney(order.stripeChargeAmount)}`
+                  : ""}
+              {grace && editable && (
+                <S.Small data-testid={`pizza-grace-${order.id}`}>
+                  You can change this order until {slotTime(grace)} (
+                  {timeLeft(grace, now)} left).
+                </S.Small>
+              )}
+              {grace && !editable && (
+                <S.Small $soft data-testid={`pizza-locked-${order.id}`}>
+                  Locked in. The kitchen has it.
+                </S.Small>
+              )}
+              {editable && onEdit && confirming !== order.id && (
+                <S.BookedActions>
+                  <S.TextButton type="button" onClick={() => onEdit(order)}>
+                    Edit
+                  </S.TextButton>
+                  {order.cancellable && onCancel && (
+                    <S.TextButton
+                      type="button"
+                      onClick={() => {
+                        setError(null);
+                        setConfirming(order.id);
+                      }}
+                    >
+                      Cancel order
+                    </S.TextButton>
+                  )}
+                </S.BookedActions>
+              )}
+              {confirming === order.id && editable && (
+                <S.BookedActions data-testid="pizza-cancel-confirm">
+                  <span>
+                    Cancel this order?
+                    {order.paidWith === "credits" &&
+                      ` Your ${order.credits} credits come back.`}
+                  </span>
+                  <S.SecondaryButton
+                    type="button"
+                    disabled={cancelling}
+                    onClick={() => cancel(order)}
+                  >
+                    {cancelling ? "Cancelling..." : "Yes, cancel it"}
+                  </S.SecondaryButton>
                   <S.TextButton
                     type="button"
-                    onClick={() => {
-                      setError(null);
-                      setConfirming(order.id);
-                    }}
+                    disabled={cancelling}
+                    onClick={() => setConfirming(null)}
                   >
-                    Cancel order
+                    Keep it
                   </S.TextButton>
-                )}
-              </S.BookedActions>
-            )}
-            {confirming === order.id && (
-              <S.BookedActions data-testid="pizza-cancel-confirm">
-                <span>
-                  Cancel this order?
-                  {order.paidWith === "credits" &&
-                    ` Your ${order.credits} credits come back.`}
-                </span>
-                <S.SecondaryButton
-                  type="button"
-                  disabled={cancelling}
-                  onClick={() => cancel(order)}
-                >
-                  {cancelling ? "Cancelling..." : "Yes, cancel it"}
-                </S.SecondaryButton>
-                <S.TextButton
-                  type="button"
-                  disabled={cancelling}
-                  onClick={() => setConfirming(null)}
-                >
-                  Keep it
-                </S.TextButton>
-              </S.BookedActions>
-            )}
-            {order.editable && !order.cancellable && (
-              <S.Small $soft data-testid="pizza-card-cancel-note">
-                To cancel a card order, email us at {data.contactEmail}.
-              </S.Small>
-            )}
-            {error?.id === order.id && (
-              <S.ErrorText role="alert">{error.text}</S.ErrorText>
-            )}
-          </li>
-        ))}
+                </S.BookedActions>
+              )}
+              {editable && !order.cancellable && (
+                <S.Small $soft data-testid="pizza-card-cancel-note">
+                  To cancel a card order, email us at {data.contactEmail}.
+                </S.Small>
+              )}
+              {error?.id === order.id && (
+                <S.ErrorText role="alert">{error.text}</S.ErrorText>
+              )}
+            </li>
+          );
+        })}
       </ul>
     </S.Booked>
   );
@@ -362,10 +390,16 @@ export function BookedOrders({
 export function Confirmation({
   order,
   onAnother,
+  onChange,
 }: {
   order: PlacedPreorder;
   onAnother: () => void;
+  // placed during service: open it to change while its grace period lasts
+  onChange?: () => void;
 }) {
+  const grace = order.editableUntil;
+  const now = useNow(!!grace);
+  const canChange = !!grace && inGrace(grace, now);
   return (
     <S.Callout data-testid="pizza-confirmation" role="status">
       <strong>We've got your order!</strong>
@@ -393,7 +427,18 @@ export function Confirmation({
             : null}
       </p>
       <p>We emailed a confirmation to {order.email}.</p>
+      {canChange && (
+        <p data-testid="pizza-confirmation-grace">
+          Need to change something? You can until{" "}
+          <strong>{slotTime(grace!)}</strong> ({timeLeft(grace!, now)} left).
+        </p>
+      )}
       <div>
+        {canChange && onChange && (
+          <S.SecondaryButton type="button" onClick={onChange}>
+            Change my order
+          </S.SecondaryButton>
+        )}{" "}
         <S.SecondaryButton type="button" onClick={onAnother}>
           Place another order
         </S.SecondaryButton>

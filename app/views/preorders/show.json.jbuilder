@@ -10,7 +10,8 @@ if menu
     json.extract! menu, :id, :name, :menu_note, :opens_at, :max_per_order
     json.is_current menu.current?
     not_open_yet = menu.not_open_yet?
-    ordering_closed = menu.pickup_days.any? ? menu.ordering_closed? : true
+    # a night past its deadline may still take orders during service
+    ordering_closed = menu.pickup_days.any? ? menu.closed_to_members?(now) : true
     json.not_open_yet not_open_yet
     json.ordering_closed ordering_closed
     # "opens_with_weekly_menu" until the week's regular menu is emailed, then
@@ -19,12 +20,27 @@ if menu
     # admins may order whatever the status, to test; a pizza chef may try a
     # week before it opens (OrdersController#create)
     json.admin_can_order current_admin_user.present? || (pizza_previewer? && not_open_yet && !ordering_closed)
+    # Ordering during service: on while some night is past its deadline and
+    # still taking orders. The note is the chef's (menus.service_note).
+    json.in_service menu.in_service?(now)
+    json.service_note menu.service_note.presence
+    json.service_cutoff_minutes menu.service_cutoff_minutes
   end
 
   json.pickup_days menu.pickup_days do |pickup_day|
     json.extract! pickup_day, :id, :pickup_at, :pickup_end_at, :order_deadline_at, :slot_minutes, :slot_capacity
-    json.ordering_closed now > pickup_day.order_deadline_at
-    json.slots pickup_day.slots_with_remaining
+    in_service = pickup_day.in_service?(now)
+    json.ordering_closed !pickup_day.taking_orders?(now)
+    json.in_service in_service
+    # bookable: a member may book it now (never a time that has started;
+    # during service only one at least the cutoff away). closesAt: during
+    # service, when it stops taking orders, so the page can grey it out.
+    json.slots pickup_day.slots_with_remaining do |slot|
+      json.at slot[:at]
+      json.remaining slot[:remaining]
+      json.bookable pickup_day.bookable_slot?(slot[:at], now)
+      json.closes_at(in_service ? pickup_day.service_closes_at(slot[:at]) : nil)
+    end
   end
 
   # remaining: pizzas that may still have the topping, on that pickup day
@@ -69,12 +85,15 @@ if menu
   json.my_orders(my_orders) do |order|
     order_items = order.order_items.sort_by(&:id)
     day = order_items.first&.pickup_day
-    editable = day.present? && (current_admin_user.present? || now <= day.order_deadline_at)
+    # an order placed during service may change until service_edit_until
+    in_grace = order.in_service_grace?(now)
+    editable = day.present? && (current_admin_user.present? || now <= day.order_deadline_at || in_grace)
     json.extract! order, :id, :pickup_slot_at, :comments, :stripe_charge_amount
     json.pickup_day_id day&.id
     json.paid_with order.stripe_charge_amount.nil? ? "credits" : "card"
     json.credits order.stripe_charge_amount.nil? ? order.credits : 0
     json.editable editable
+    json.editable_until(in_grace ? order.service_edit_until : nil)
     json.cancellable editable && (order.stripe_charge_amount.nil? || current_admin_user.present?)
     json.items order_items do |order_item|
       json.name order_item.display_name
@@ -108,6 +127,8 @@ end
 json.placed_order do
   if placed_order
     json.extract! placed_order, :id, :pickup_slot_at, :comments, :stripe_receipt_url, :stripe_charge_amount
+    # placed during service: it may be changed until then
+    json.editable_until(placed_order.in_service_grace?(now) ? placed_order.service_edit_until : nil)
     json.email placed_order.user.email
     json.paid_with placed_order.stripe_charge_amount.nil? ? "credits" : "card"
     json.credits placed_order.stripe_charge_amount.nil? ? placed_order.credits : 0

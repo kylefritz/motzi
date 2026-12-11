@@ -1,6 +1,9 @@
 # Tonight (#489): one pizza night in service. Pies booked and picked up,
 # labels, 86 switches for every pizza and topping, and the pickups by time
-# with a Picked up toggle per order.
+# with a Picked up toggle per order. Orders placed during service show as
+# NEW until someone in the kitchen taps them (orders.kitchen_seen_at, kept on
+# the server so every phone in the kitchen agrees); the page refreshes itself
+# (lib/kitchenRefresh) so they turn up without a reload.
 class Pizza::TonightController < Pizza::BaseController
   def show
     picked = picked_menu
@@ -25,12 +28,22 @@ class Pizza::TonightController < Pizza::BaseController
                                .group(:item_id).sum(:quantity)
     @modifiers = @menu.modifiers.to_a
     @ordered_by_day = Modifier.ordered_counts_by_day(@menu)
+    @new_orders = @orders.select(&:kitchen_new?)
   end
 
-  # Toggles orders.picked_up_at
+  # Toggles orders.picked_up_at. A pickup is seen, too.
   def picked_up
     order = preorders.find(params[:id])
-    order.update!(picked_up_at: order.picked_up_at ? nil : Time.zone.now)
+    now = Time.zone.now
+    order.update!(picked_up_at: order.picked_up_at ? nil : now, kitchen_seen_at: order.kitchen_seen_at || now)
+    day_id = params[:day_id].presence || order.order_items.first&.pickup_day_id
+    redirect_to pizza_kitchen_tonight_path(day: day_id, anchor: "order-#{order.id}"), status: :see_other
+  end
+
+  # The kitchen has seen an order placed during service: its NEW badge goes
+  def seen
+    order = preorders.find(params[:id])
+    order.update!(kitchen_seen_at: Time.zone.now) unless order.kitchen_seen_at
     day_id = params[:day_id].presence || order.order_items.first&.pickup_day_id
     redirect_to pizza_kitchen_tonight_path(day: day_id, anchor: "order-#{order.id}"), status: :see_other
   end
