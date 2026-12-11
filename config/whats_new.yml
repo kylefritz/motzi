@@ -28,6 +28,8 @@ entries:
     href: /admin
     example: pickup_list
     highlight: pickup-tally
+    prs: [ 566 ]
+    landed_by: [ kylefritz ]
     screenshots:
       - file: phone.webp
         alt: "Pickup list on a phone: members still to come on top, Still to pick up with each item's count, and two picked-up members at the bottom"
