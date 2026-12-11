@@ -352,6 +352,44 @@ class AdminPhonePagesTest < ActionDispatch::IntegrationTest
     assert_select "#pickup-list tbody tr", 2
   end
 
+  # Maya: picked-up orders drop to the bottom, and a tally of what's still to
+  # pick up sits under the list. Ticks live in the browser, so the page starts
+  # with everyone open and the tally counting every item; admin_pages.ts moves
+  # rows and recounts (test/javascript/admin_pages.test.ts, and the system test).
+  test "pickup list: open rows first, an empty Picked up section, and a tally of what's still to pick up" do
+    thu = pickup_days(:w1_d1_thurs)
+    adrian_order = order_items(:a_w1_class).order
+    OrderItem.create!(order: adrian_order, item: items(:classic), pickup_day: thu, quantity: 2)
+    OrderItem.create!(order: orders(:kyle_week1), item: items(:pay_it_forward), pickup_day: thu)
+
+    get "/admin/pickup_days/#{thu.id}"
+    assert_response :success
+
+    # the open list comes first, then the tally, then the picked-up section
+    ids = css_select("#pickup-rows, #pickup-tally, #pickup-done-section").map { |el| el["id"] }
+    assert_equal %w[pickup-rows pickup-tally pickup-done-section], ids
+    assert_select "#pickup-rows li.ap-pickup-row", 2
+    assert_select "#pickup-done-section.ap-screen-only[hidden] ul#pickup-done li", 0
+    assert_select "#ap-picked-count", text: "0"
+    assert_select "#ap-pickup-all-done[hidden]", 1
+
+    # each row says what it takes home; pay-it-forward isn't picked up
+    items_for = ->(user) { JSON.parse(css_select("li.ap-pickup-row[data-ap-key='#{user.id}']").first["data-ap-items"]) }
+    assert_equal({ "Classic" => 3 }, items_for.(users(:adrian)))
+    assert_equal({ "Pumpkin" => 1 }, items_for.(users(:kyle)))
+
+    # the tally: every item still to pick up, by name, with the total
+    assert_select "#pickup-tally.ap-screen-only[data-whats-new=pickup-tally]", 1
+    tally = css_select("#pickup-tally li[data-ap-tally-item]").to_h do |li|
+      [ li["data-ap-tally-item"], li.at_css(".ap-tally-count").text.to_i ]
+    end
+    assert_equal({ "Classic" => 3, "Pumpkin" => 1 }, tally)
+    assert_select "#ap-tally-total", text: "4 items"
+
+    # paper is unchanged: one table, everyone on it
+    assert_select "table#pickup-list.ap-print-only tbody tr", 2
+  end
+
   test "pickup list links to the previous and next pickup day" do
     thu, sat = pickup_days(:w1_d1_thurs), pickup_days(:w1_d2_sat)
 

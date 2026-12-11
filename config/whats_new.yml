@@ -17,6 +17,23 @@
 #   screenshots: optional; webp files in config/whats_new/screenshots/<title-key>/, each with alt
 
 entries:
+  - date: 2026-12-11
+    title: "Pickup list: picked-up orders drop to the bottom, plus a tally"
+    body: >-
+      On the pickup list, tapping "Picked up" moves that member down to a Picked up section at the
+      bottom, so the people still to come stay on top (tap it again to move them back). Under the
+      list, "Still to pick up" counts each item still waiting on the shelf, and it counts down as
+      you tick people off.
+    audience: admins
+    href: /admin
+    example: pickup_list
+    highlight: pickup-tally
+    prs: [ 566 ]
+    landed_by: [ kylefritz ]
+    screenshots:
+      - file: phone.webp
+        alt: "Pickup list on a phone: members still to come on top, Still to pick up with each item's count, and two picked-up members at the bottom"
+
   - date: 2026-12-10
     title: "Pizza tab: descriptions while ordering, and tap a pie to pick a time"
     body: >-

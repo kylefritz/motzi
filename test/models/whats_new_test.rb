@@ -103,6 +103,15 @@ class WhatsNewTest < ActiveSupport::TestCase
 
     assert_nil WhatsNewExamples.new(users(:kyle)).href_for(entry)
 
+    # a pickup list someone ordered for: the next one, else the latest
+    list = entry(example: "pickup_list", href: "/admin")
+    latest = PickupDay.unscoped.where(id: OrderItem.select(:pickup_day_id)).reorder(pickup_at: :desc).first
+    assert_equal "/admin/pickup_days/#{latest.id}", WhatsNewExamples.new(users(:kyle)).href_for(list)
+    soon = menus(:week1).pickup_days.create!(pickup_at: 3.days.from_now, order_deadline_at: 1.day.from_now)
+    OrderItem.create!(order: orders(:kyle_week1), item: items(:classic), pickup_day: soon)
+    menus(:week1).pickup_days.create!(pickup_at: 2.days.from_now, order_deadline_at: 1.day.from_now) # nobody ordered
+    assert_equal "/admin/pickup_days/#{soon.id}", WhatsNewExamples.new(users(:kyle)).href_for(list)
+
     page = entry(example: "whats_new_page", href: "/admin/whats_new")
     assert_equal "/admin/whats_new", WhatsNewExamples.new(users(:kyle)).href_for(page)
     assert_equal "/admin/pizza/whats_new", WhatsNewExamples.new(User.new(pizza_chef: true)).href_for(page)
