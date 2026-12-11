@@ -2,7 +2,8 @@
   Credits bought (paid through Stripe) and credits used on orders, per calendar
   month in the bakery's time zone, for the @months months ending with the month
   of @as_of. Gifts and manual adjustments are not "bought". Used = the
-  order-time snapshot on credit orders, the same rule as _user_credits.
+  order-time snapshot on credit orders and on the credit-paid lines of card
+  orders, the same rule as _user_credits.
 %>
 <% tz = quote(Time.zone.tzinfo.identifier) %>
 <% as_of = quote(@as_of.to_date.iso8601) %>
@@ -27,7 +28,7 @@ used as (
         sum(order_items.quantity * order_items.credits) as credits
     from order_items
         join orders on orders.id = order_items.order_id
-    where orders.stripe_charge_amount is null
+    where orders.stripe_charge_amount is null or order_items.paid_with_credits
     group by 1
 )
 select months.month,

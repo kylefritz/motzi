@@ -202,6 +202,7 @@ ActiveAdmin.register User do
               text_node " "
               a "Receipt", href: order.stripe_receipt_url, target: "_blank", title: "Stripe Receipt"
             end
+            div "+ #{helpers.pluralize(order.credits_used, 'credit')}", title: "Credits applied" if order.mixed_payment?
           else
             span pluralize(order.credits, "credit")
           end
@@ -232,6 +233,7 @@ ActiveAdmin.register User do
             text_node " · "
             text_node auto_link(entry.source.menu)
             text_node " · #{entry.source.item_list}"
+            text_node " · rest paid by card (#{number_to_currency(entry.source.stripe_charge_amount)})" if entry.source.mixed_payment?
           end
         end
         column :by do |entry|

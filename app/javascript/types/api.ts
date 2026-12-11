@@ -93,6 +93,17 @@ export type MarketplaceOrderRequest = MenuOrderRequest &
     price: number;
   };
 
+// A signed-in member's holiday order with "Apply credits": credits pay for
+// the subscriber items, the card (price) for the rest. No email: the server
+// uses the signed-in member, and refuses the order if its split of the cart
+// no longer comes to creditsApplied.
+export type ApplyCreditsOrderRequest = MenuOrderRequest &
+  PaymentSubmission & {
+    price: number;
+    applyCredits: true;
+    creditsApplied: number;
+  };
+
 // Changing a pizza order (#489): the whole new cart, or an empty one to
 // cancel. Never charges a card.
 export type PreorderEditRequest = {
@@ -105,8 +116,10 @@ export type PreorderEditRequest = {
 // Saves an order (App.handleCreateOrder). throwErrors: reject with the
 // server's message instead of an alert, for a form that shows it inline.
 export type SaveOrderOptions = { throwErrors?: boolean };
+export type OrderRequest =
+  MenuOrderRequest | MarketplaceOrderRequest | ApplyCreditsOrderRequest;
 export type SaveOrder = (
-  order: MenuOrderRequest | MarketplaceOrderRequest,
+  order: OrderRequest,
   options?: SaveOrderOptions
 ) => Promise<unknown>;
 

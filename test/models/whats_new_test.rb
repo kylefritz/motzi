@@ -112,6 +112,14 @@ class WhatsNewTest < ActiveSupport::TestCase
     menus(:week1).pickup_days.create!(pickup_at: 2.days.from_now, order_deadline_at: 1.day.from_now) # nobody ordered
     assert_equal "/admin/pickup_days/#{soon.id}", WhatsNewExamples.new(users(:kyle)).href_for(list)
 
+    # a holiday order paid partly with credits (none in the fixtures until one is)
+    mixed = entry(example: "mixed_order", href: "/admin/orders")
+    assert_nil WhatsNewExamples.new(users(:kyle)).href_for(mixed)
+    order = orders(:kyle_week1)
+    order.update_columns(stripe_charge_amount: 5)
+    order.order_items.first.update_columns(paid_with_credits: true)
+    assert_equal "/admin/orders/#{order.id}", WhatsNewExamples.new(users(:kyle)).href_for(mixed)
+
     page = entry(example: "whats_new_page", href: "/admin/whats_new")
     assert_equal "/admin/whats_new", WhatsNewExamples.new(users(:kyle)).href_for(page)
     assert_equal "/admin/pizza/whats_new", WhatsNewExamples.new(User.new(pizza_chef: true)).href_for(page)

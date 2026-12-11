@@ -1,13 +1,30 @@
 marketplace = Order.for_menu_id(menu.id).includes(order_items: :item).marketplace
+# lines "Apply credits" paid for on a card order are counted under credits
+card_lines = ->(order) { order.order_items.reject(&:paid_with_credits) }
 mp = {
   type: "Market Place",
-  qty: marketplace.map { |o| o.order_items.map(&:quantity).sum }.sum,
-  retail: marketplace.map(&:retail_price).sum,
+  qty: marketplace.map { |o| card_lines.(o).map(&:quantity).sum }.sum,
+  retail: marketplace.map(&:card_retail_price).sum,
   paid: marketplace.map(&:stripe_charge_amount).sum
 }
 
 rows = [ mp ]
-unless menu.holiday?
+if menu.holiday?
+  # holiday orders paid with credits: whole credit orders, and the credit part
+  # of card orders that applied credits
+  credit_lines = Order.for_menu_id(menu.id).includes(order_items: :item).spent_credits.flat_map do |o|
+    o.stripe_charge_amount.nil? ? o.order_items.to_a : o.order_items.select(&:paid_with_credits)
+  end
+  if credit_lines.any?
+    credits = credit_lines.sum { |oi| oi.credits * oi.quantity }
+    rows << {
+      type: "Paid with credits (#{helpers.pluralize(credits, 'credit')})",
+      qty: credit_lines.sum(&:quantity),
+      retail: credit_lines.sum { |oi| oi.price * oi.quantity },
+      paid: nil
+    }
+  end
+else
   credit_items = CreditItem.for_menu(menu).bought
   # Retail price of a purchase: the first bundle by sort order with that many
   # credits. Looked up in memory so it isn't one query per purchase.
@@ -26,8 +43,8 @@ table_for rows, class: "sales" do
   if Setting.shop.pay_what_you_can
     column :retail do |r|number_to_currency r[:retail] end
   end
-  column :paid do |r|number_to_currency r[:paid] end
+  column :paid do |r| r[:paid].nil? ? "credits" : number_to_currency(r[:paid]) end
   if Setting.shop.pay_what_you_can
-    column :diff do |r|price_diff(r[:retail], r[:paid]) end
+    column :diff do |r| r[:paid].nil? ? "" : price_diff(r[:retail], r[:paid]) end
   end
 end

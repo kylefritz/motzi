@@ -156,6 +156,7 @@ export default function mockMenuJson({
       pickupDayId: pickupDays[0].id,
       pickupAt,
       day: DateTime.fromISO(pickupAt).toFormat("cccc"),
+      paidWithCredits: false,
     },
     {
       itemId: 1,
@@ -163,6 +164,7 @@ export default function mockMenuJson({
       pickupDayId: pickupDays[0].id,
       pickupAt,
       day: DateTime.fromISO(pickupAt).toFormat("cccc"),
+      paidWithCredits: false,
     },
   ];
 
@@ -172,6 +174,7 @@ export default function mockMenuJson({
     items: orderItems,
     stripeReceiptUrl: null,
     stripeChargeAmount: null,
+    creditsUsed: 3,
   };
 
   const bundles: CreditBundle[] = [

@@ -85,6 +85,9 @@ type DaysProps = {
   menu: MenuType;
   cart: CartItemType[];
   rmCartItem?: (itemId: number, quantity: number, pickupDayId?: number) => void;
+  // a placed order's payment, for its total (see Total)
+  stripeChargeAmount?: number | null;
+  creditsUsed?: number;
 };
 
 function Days({ menu, cart, rmCartItem }: DaysProps) {
@@ -145,14 +148,18 @@ function Total({
   cart,
   menu: { items },
   stripeChargeAmount,
+  creditsUsed,
 }: {
   cart: CartItemType[];
   menu: Pick<MenuType, "items">;
   stripeChargeAmount?: number | null;
+  creditsUsed?: number;
 }) {
   const { price, credits } = cartTotal({ cart, items });
   const { showCredits } = usePriceContext();
-  const showPrices = !showCredits;
+  // an order paid only in credits has no dollars to show
+  const showPrices =
+    !showCredits && !(creditsUsed && _.isNil(stripeChargeAmount));
   return (
     <div>
       <h6>
@@ -162,7 +169,7 @@ function Total({
       <div className="row">
         <div className="col-1" />
         <div className="col">
-          <Price {...{ price, credits, stripeChargeAmount }} />
+          <Price {...{ price, credits, stripeChargeAmount, creditsUsed }} />
         </div>
       </div>
     </div>

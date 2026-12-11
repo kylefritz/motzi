@@ -156,9 +156,12 @@ class Admin::DashboardControllerTest < ActionDispatch::IntegrationTest
     assert_equal "Market Place", regular_rows[0].css("td")[0].text.strip
     assert_equal "Credit Sales", regular_rows[1].css("td")[0].text.strip
 
+    # no credit sales (credits are bought per week, not per menu), but the
+    # credits members spent on this menu's orders ("Apply credits")
     holiday_rows = sales_tables[1].css("tbody tr")
-    assert_equal 1, holiday_rows.size, "marketplace only — credits are per-week, not per-menu"
+    assert_equal 2, holiday_rows.size
     assert_equal "Market Place", holiday_rows[0].css("td")[0].text.strip
+    assert_match(/\APaid with credits \(\d+ credits?\)\z/, holiday_rows[1].css("td")[0].text.strip)
   end
 
   # ── "This week" tiles and charts (DashboardInsights; its own tests cover the numbers) ──

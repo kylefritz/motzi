@@ -12,6 +12,12 @@ class Order < ApplicationRecord
   # (app/sql_queries/_user_credits.sql.erb, User#credit_ledger).
   scope :marketplace, -> { where("stripe_charge_amount is not NULL") }
   scope :subscriber, -> { where("stripe_charge_amount is NULL") }
+  # Orders that took credits from a balance: credit orders, and card orders
+  # that applied credits to some lines (Order#credits_used).
+  scope :spent_credits, -> {
+    where("stripe_charge_amount is NULL OR EXISTS (SELECT 1 FROM order_items oi " \
+          "WHERE oi.order_id = orders.id AND oi.paid_with_credits)")
+  }
 
   # Key for the pg_advisory_xact_lock that serializes order creation per
   # user+menu. Advisory locks are cluster-wide, not per-database, so the
@@ -47,6 +53,39 @@ class Order < ApplicationRecord
 
   def credits
     order_items.map { |oi| oi.credits * oi.quantity }.sum
+  end
+
+  # Credits this order took from the member's balance. A credit order spends
+  # every line's credits; a card order only the lines "Apply credits" paid for
+  # (a holiday order paid partly with credits, partly by card). The balance
+  # query (_user_credits.sql.erb) counts the same way.
+  def credits_used
+    return credits if stripe_charge_amount.nil?
+
+    order_items.select(&:paid_with_credits).sum { |oi| oi.credits * oi.quantity }
+  end
+
+  # Placed with "Apply credits" (a holiday order): credits paid some lines,
+  # or all of them.
+  def applied_credits?
+    order_items.any?(&:paid_with_credits)
+  end
+
+  # A card order that credits paid part of.
+  def mixed_payment?
+    stripe_charge_amount.present? && applied_credits?
+  end
+
+  # "3 credits", "3 credits + $12.00 on card" or "$12.00 on card"
+  def payment_summary
+    card = "#{ActiveSupport::NumberHelper.number_to_currency(stripe_charge_amount)} on card" if stripe_charge_amount
+    credits = "#{credits_used} #{'credit'.pluralize(credits_used)}" if stripe_charge_amount.nil? || mixed_payment?
+    [ credits, card ].compact.join(" + ")
+  end
+
+  # What the card paid for, at the prices the lines were ordered at.
+  def card_retail_price
+    order_items.reject(&:paid_with_credits).sum { |oi| oi.price * oi.quantity }
   end
 
   def items_for_pickup(pickup_day)

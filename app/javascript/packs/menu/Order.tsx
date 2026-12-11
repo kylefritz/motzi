@@ -23,7 +23,13 @@ export default function Order({
   showSubscription = true,
 }: OrderProps) {
   const { name } = menu;
-  const { items: cart, comments, stripeReceiptUrl, stripeChargeAmount } = order;
+  const {
+    items: cart,
+    comments,
+    stripeReceiptUrl,
+    stripeChargeAmount,
+    creditsUsed,
+  } = order;
 
   const isSubscriptionOrder = !stripeChargeAmount;
   return (
@@ -32,7 +38,7 @@ export default function Order({
 
       <h3 className="mt-5 mb-4">We've got your order!</h3>
 
-      <Cart {...{ cart, menu, stripeChargeAmount }} />
+      <Cart {...{ cart, menu, stripeChargeAmount, creditsUsed }} />
       {stripeReceiptUrl && (
         <p className="text-center my-2">
           <a href={stripeReceiptUrl} target="_blank" rel="noopener">

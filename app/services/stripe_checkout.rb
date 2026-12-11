@@ -175,21 +175,26 @@ class StripeCheckout
 
   # Cart lines as "item_id:pickup_day_id:quantity,..." so a cart fits in
   # Stripe metadata. A line with modifiers (#449) adds them as
-  # ":modifier_id.modifier_id".
+  # ":modifier_id.modifier_id". A line the member's credits pay for (a holiday
+  # order with "Apply credits") ends in ":c", after the modifiers field (empty
+  # when there are none), so the card is charged only for the other lines.
   def self.encode_cart(cart_items)
     cart_items.map do |attrs|
       fields = [ attrs[:item_id], attrs[:pickup_day_id], attrs[:quantity] ].map(&:to_i)
       modifier_ids = Array(attrs[:modifier_ids]).map(&:to_i)
-      fields << modifier_ids.join(".") if modifier_ids.any?
+      fields << modifier_ids.join(".") if modifier_ids.any? || attrs[:paid_with_credits]
+      fields << "c" if attrs[:paid_with_credits]
       fields.join(":")
     end.join(",")
   end
 
   def self.decode_cart(encoded)
     encoded.to_s.split(",").map do |line|
-      item_id, pickup_day_id, quantity, modifiers = line.split(":")
-      { item_id: item_id.to_i, pickup_day_id: pickup_day_id.to_i, quantity: quantity.to_i,
-        modifier_ids: modifiers.to_s.split(".").map(&:to_i) }
+      item_id, pickup_day_id, quantity, modifiers, credits = line.split(":")
+      attrs = { item_id: item_id.to_i, pickup_day_id: pickup_day_id.to_i, quantity: quantity.to_i,
+                modifier_ids: modifiers.to_s.split(".").map(&:to_i) }
+      attrs[:paid_with_credits] = true if credits == "c"
+      attrs
     end
   end
 
