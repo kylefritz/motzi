@@ -10,7 +10,7 @@
 #   current_menu     the menu builder for this week's menu (Setting.menu_id)
 #   whats_new_page   the reader's own What's New page (the pizza kitchen's tab for a chef)
 class WhatsNewExamples
-  KINDS = %w[stocked_item movable_order current_menu whats_new_page].freeze
+  KINDS = %w[stocked_item movable_order current_menu pickup_list whats_new_page].freeze
 
   def initialize(user)
     @user = user
@@ -23,6 +23,7 @@ class WhatsNewExamples
     when "stocked_item" then (item = stocked_item) && "/admin/items/#{item.id}"
     when "movable_order" then (order = movable_order) && "/admin/orders/#{order.id}"
     when "current_menu" then (menu = current_menu) && "/admin/menus/#{menu.id}"
+    when "pickup_list" then (day = pickup_list) && "/admin/pickup_days/#{day.id}"
     when "whats_new_page" then @user&.is_admin? ? "/admin/whats_new" : "/admin/pizza/whats_new"
     else raise ArgumentError, "unknown What's New example #{entry.example.inspect}"
     end
@@ -43,6 +44,14 @@ class WhatsNewExamples
     return if menu.nil? || menu.preorder? || menu.pickup_days.size < 2
 
     menu.orders.joins(:order_items).distinct.reorder("orders.created_at DESC").first
+  end
+
+  # A pickup list with people on it (an empty one has no tally to show): the
+  # next pickup day anyone ordered for, or else the latest one.
+  def pickup_list
+    with_orders = PickupDay.unscoped.where(id: OrderItem.select(:pickup_day_id))
+    with_orders.where(pickup_at: Time.zone.now.beginning_of_day..).order(:pickup_at).first ||
+      with_orders.order(pickup_at: :desc).first
   end
 
   # This week's menu (Menu.current raises when the setting points nowhere).

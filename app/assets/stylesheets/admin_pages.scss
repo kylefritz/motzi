@@ -520,6 +520,73 @@ body.active_admin .ap-pick {
     color: #fff !important;
   }
 }
+.ap-pickup-all-done {
+  @include card;
+  margin: 0 0 16px;
+  padding: 12px;
+  color: $purple;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+// "Still to pick up" under the open rows, then the "Picked up" rows
+.ap-tally,
+.ap-picked-section {
+  margin: 0 0 16px;
+}
+body.active_admin h3.ap-tally-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 20px 0 8px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: $purple;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.ap-tally-total {
+  @include stamp(15px);
+  color: $ink;
+}
+body.active_admin ul.ap-tally-list {
+  @include card;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  column-gap: 24px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ap-tally-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: -1px; // the last row's line sits on the card's edge
+  padding: 8px 12px;
+  border-bottom: 1px solid $line;
+  font-size: 15px;
+}
+.ap-tally-count {
+  @include stamp(18px);
+  flex: 0 0 auto;
+  min-width: 2ch;
+  color: $purple;
+  text-align: right;
+}
+.ap-tally-zero {
+  color: $soft;
+
+  .ap-tally-count {
+    color: $soft;
+  }
+}
+
 details.ap-item > summary {
   min-height: $tap;
   cursor: pointer;

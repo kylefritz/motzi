@@ -45,8 +45,10 @@ ActiveAdmin.register PickupDay do
   # a pickup day on it. Opened on a phone at the counter and printed on paper.
   # On screen each member is one row with a "Picked up" toggle and the list
   # filters by name as you type (app/javascript/entrypoints/admin_pages.ts;
-  # the ticks are saved in that browser only). Print keeps the table with
-  # the Sign column.
+  # the ticks are saved in that browser only). Ticked rows move down to a
+  # "Picked up" section, and "Still to pick up" counts each item the rows
+  # not yet ticked are waiting for. Print keeps the table with the Sign
+  # column.
   show title: proc { |pd| "#{pd.day_str} #{pd.pickup_at.strftime('%-m/%-d')} pickup list" } do |pickup_day|
     date = pickup_day.pickup_at.to_date
     pickup_days = PickupDay.unscoped
@@ -69,6 +71,17 @@ ActiveAdmin.register PickupDay do
     rows = rows_hash.sort_by { |user, _| user.sort_key }
     menus = pickup_days.map(&:menu).uniq
     item_total = rows.sum { |_, order_items| order_items.sum(&:quantity) }
+
+    # What each member takes home, by the name the row shows (pay-it-forward
+    # isn't picked up). The tally under the list adds up the rows not yet
+    # ticked; admin_pages.ts recounts it as rows are ticked.
+    to_pick_up = rows.to_h do |user, order_items|
+      counts = Hash.new(0)
+      order_items.each { |oi| counts[oi.display_name] += oi.quantity unless oi.item.pay_it_forward? }
+      [ user, counts ]
+    end
+    tally = Hash.new(0)
+    to_pick_up.each_value { |counts| counts.each { |name, qty| tally[name] += qty } }
 
     # Previous and next pickup dates among these menus' days
     neighbors = PickupDay.unscoped.where(menu_id: menus.map(&:id)).order(:pickup_at).to_a
@@ -121,14 +134,17 @@ ActiveAdmin.register PickupDay do
             para class: "ap-pickup-status" do
               span "", id: "ap-pickup-shown", "aria-live": "polite"
               span "0 of #{rows.size} picked up", id: "ap-pickup-count", "aria-live": "polite"
-              a "Reset", href: "#", id: "ap-pickup-reset", hidden: true
+              a "Reset", href: "#", id: "ap-pickup-reset", class: "ap-pickup-reset", hidden: true
             end
             para "Ticks are saved on this device only.", class: "ap-note"
           end
 
+          # Members still to come first; ticked rows move down to "Picked up"
+          # (admin_pages.ts), with the tally of what's left in between.
           ul class: "ap-pickup ap-screen-only", id: "pickup-rows" do
             rows.each do |user, order_items|
-              li class: "ap-pickup-row", "data-ap-name": [ user.last_name, user.first_name, user.email ].compact.join(" "), "data-ap-key": user.id do
+              li class: "ap-pickup-row", "data-ap-name": [ user.last_name, user.first_name, user.email ].compact.join(" "), "data-ap-key": user.id,
+                 "data-ap-items": to_pick_up[user].to_json do
                 div class: "ap-pickup-who" do
                   div class: "ap-pickup-name" do
                     a [ user.last_name.presence, user.first_name.presence ].compact.join(", ").presence || user.email, href: admin_user_path(user)
@@ -145,6 +161,30 @@ ActiveAdmin.register PickupDay do
                 button "Picked up", type: "button", class: "ap-pick", "aria-pressed": "false"
               end
             end
+          end
+          para "Everyone has picked up.", class: "ap-pickup-all-done ap-screen-only", id: "ap-pickup-all-done", hidden: true
+
+          div class: "ap-tally ap-screen-only", id: "pickup-tally", "data-whats-new": "pickup-tally" do
+            h3 class: "ap-tally-head" do
+              span "Still to pick up"
+              span "#{tally.values.sum} #{'item'.pluralize(tally.values.sum)}", id: "ap-tally-total", class: "ap-tally-total", "aria-live": "polite"
+            end
+            ul class: "ap-tally-list" do
+              tally.keys.natural_sort.each do |name|
+                li class: "ap-tally-row", "data-ap-tally-item": name do
+                  span name, class: "ap-tally-name"
+                  strong tally[name], class: "ap-tally-count"
+                end
+              end
+            end
+          end
+
+          div class: "ap-picked-section ap-screen-only", id: "pickup-done-section", hidden: true do
+            h3 class: "ap-tally-head" do
+              span "Picked up"
+              span "0", id: "ap-picked-count", class: "ap-tally-total"
+            end
+            ul class: "ap-pickup", id: "pickup-done"
           end
         else
           para "Nobody is picking up on this day yet.", class: "empty-state ap-screen-only"

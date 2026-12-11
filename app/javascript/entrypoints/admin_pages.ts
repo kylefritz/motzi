@@ -8,7 +8,8 @@
 //   by-item blocks). Opening a fold fires `resize` so charts inside lay out.
 // - A link to #panel inside a shut fold opens the fold first.
 // - Pickup list: filter by name as you type; "Picked up" ticks kept in
-//   localStorage per pickup date for 14 days.
+//   localStorage per pickup date for 14 days. Ticked rows move down to the
+//   "Picked up" section and "Still to pick up" recounts what's left.
 // - [data-ap-autofocus]: focused on a device with a mouse, never on touch
 //   (that would pop the keyboard).
 
@@ -175,6 +176,43 @@ function initFolds(): void {
 
 // ── pickup list ──
 
+// A row's items as the page wrote them: {"Rye": 2, "Baguette": 1}.
+export function rowItems(row: HTMLElement): Record<string, number> {
+  try {
+    const items = JSON.parse(row.dataset.apItems || "{}");
+    if (items && typeof items === "object" && !Array.isArray(items)) {
+      const out: Record<string, number> = {};
+      Object.entries(items).forEach(([name, qty]) => {
+        const n = Number(qty);
+        if (Number.isFinite(n)) out[name] = n;
+      });
+      return out;
+    }
+  } catch {
+    // not JSON: the row counts for nothing
+  }
+  return {};
+}
+
+// How many of each item the rows not yet picked up are waiting for.
+export function tallyOpen(
+  rows: HTMLElement[],
+  picked: Set<string>
+): Map<string, number> {
+  const tally = new Map<string, number>();
+  rows.forEach((row) => {
+    if (picked.has(row.dataset.apKey || "")) return;
+    Object.entries(rowItems(row)).forEach(([name, qty]) => {
+      tally.set(name, (tally.get(name) ?? 0) + qty);
+    });
+  });
+  return tally;
+}
+
+function itemsLabel(n: number): string {
+  return `${n} ${n === 1 ? "item" : "items"}`;
+}
+
 export function initPickupList(
   root: ParentNode,
   storage: StorageLike | null,
@@ -191,6 +229,18 @@ export function initPickupList(
   const count = tools.querySelector<HTMLElement>("#ap-pickup-count");
   const reset = tools.querySelector<HTMLElement>("#ap-pickup-reset");
 
+  // Rows still to come stay in #pickup-rows; ticked ones move to
+  // #pickup-done at the bottom. Both keep the page's (name) order.
+  const openList = root.querySelector<HTMLElement>("#pickup-rows");
+  const doneList = root.querySelector<HTMLElement>("#pickup-done");
+  const doneSection = root.querySelector<HTMLElement>("#pickup-done-section");
+  const doneCount = root.querySelector<HTMLElement>("#ap-picked-count");
+  const allDone = root.querySelector<HTMLElement>("#ap-pickup-all-done");
+  const tallyRows = Array.from(
+    root.querySelectorAll<HTMLElement>("[data-ap-tally-item]")
+  );
+  const tallyTotal = root.querySelector<HTMLElement>("#ap-tally-total");
+
   const picked = new Set(storage ? readPicked(storage, day, now) : []);
 
   const render = () => {
@@ -202,9 +252,26 @@ export function initPickupList(
       row
         .querySelector(".ap-pick")
         ?.setAttribute("aria-pressed", on ? "true" : "false");
+      const home = on ? doneList : openList;
+      if (home) home.appendChild(row); // in page order, so each list stays sorted
     });
     if (count) count.textContent = `${pickedHere} of ${rows.length} picked up`;
     if (reset) reset.hidden = pickedHere === 0;
+    if (doneSection) doneSection.hidden = !doneList || pickedHere === 0;
+    if (doneCount) doneCount.textContent = String(pickedHere);
+    if (openList) openList.hidden = pickedHere === rows.length;
+    if (allDone) allDone.hidden = pickedHere < rows.length;
+
+    const tally = tallyOpen(rows, picked);
+    let left = 0;
+    tallyRows.forEach((tallyRow) => {
+      const n = tally.get(tallyRow.dataset.apTallyItem || "") ?? 0;
+      left += n;
+      const num = tallyRow.querySelector(".ap-tally-count");
+      if (num) num.textContent = String(n);
+      tallyRow.classList.toggle("ap-tally-zero", n === 0);
+    });
+    if (tallyTotal) tallyTotal.textContent = itemsLabel(left);
   };
 
   const applyFilter = () => {
@@ -229,12 +296,19 @@ export function initPickupList(
   };
 
   rows.forEach((row) => {
-    row.querySelector(".ap-pick")?.addEventListener("click", () => {
+    const button = row.querySelector<HTMLElement>(".ap-pick");
+    if (!button) return;
+    button.addEventListener("click", () => {
       const key = row.dataset.apKey || "";
       if (picked.has(key)) picked.delete(key);
       else picked.add(key);
       save();
       render();
+      // Moving the row drops focus; keep it on the button without
+      // scrolling, so the page stays where the next name is.
+      if (document.activeElement !== button) {
+        button.focus({ preventScroll: true });
+      }
     });
   });
   filter?.addEventListener("input", applyFilter);
