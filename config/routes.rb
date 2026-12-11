@@ -95,6 +95,8 @@ Rails.application.routes.draw do
       post :copy_last_week, on: :member
       # the note customers see under the banner on the Pizza tab
       patch :note, on: :member, action: :update_note, as: :note
+      # ordering during service: the switch, grace period, cutoff and note
+      patch :service, on: :member, action: :update_service, as: :service
       # admins only: email the pizza menu in a week with no bread menu
       post :send, on: :member, action: :send_menu, as: :send
       resources :days, only: [ :new, :create, :edit, :update, :destroy ]
@@ -111,6 +113,8 @@ Rails.application.routes.draw do
     get "prep", to: "prep#show", as: :prep
     get "tonight", to: "tonight#show", as: :tonight
     post "orders/:id/picked_up", to: "tonight#picked_up", as: :picked_up
+    # the kitchen has seen an order placed during service (its NEW badge)
+    post "orders/:id/seen", to: "tonight#seen", as: :seen_order
     # the kitchen moves an order to another pickup time, full or not
     patch "orders/:id/pickup_time", to: "tonight#move", as: :move_order
     get "labels", to: "labels#show", as: :labels

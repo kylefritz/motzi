@@ -226,6 +226,9 @@ export type PreorderResponse = {
     orderingClosed: boolean;
     orderingStatus: "opens_with_weekly_menu" | "open" | "closed";
     adminCanOrder: boolean;
+    inService: boolean;
+    serviceNote: null | string;
+    serviceCutoffMinutes: number;
   } | null;
   pickupDays: Array<{
     id: number;
@@ -235,10 +238,13 @@ export type PreorderResponse = {
     slots: Array<{
       at: string;
       remaining: number;
+      bookable: boolean;
+      closesAt: null | string;
     }>;
     slotMinutes: null | number;
     slotCapacity: null | number;
     orderingClosed: boolean;
+    inService: boolean;
   }>;
   modifiers: Array<{
     id: number;
@@ -286,6 +292,7 @@ export type PreorderResponse = {
     }>;
     editable: boolean;
     cancellable: boolean;
+    editableUntil: null | string;
   }>;
   member: {
     firstName: null | string;
@@ -309,6 +316,7 @@ export type PreorderResponse = {
     }>;
     paidWith: "credits" | "card";
     credits: number;
+    editableUntil: null | string;
   } | null;
   cancelledOrderId: null | number;
   contactEmail: string;

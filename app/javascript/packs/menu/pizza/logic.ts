@@ -327,3 +327,35 @@ export function heldOn(order: MyPreorder | null | undefined, dayId?: number) {
   }
   return { items, toppings };
 }
+
+// Ordering during service: a night past its deadline may still take orders
+// for times at least the menu's cutoff away (PickupDay#bookable_slot?). The
+// times a member may pick now: the server's `bookable`, less any whose
+// closesAt has passed since the page loaded. The order being edited keeps
+// its own time; admins see every time.
+export function openSlots(
+  day: PreorderPickupDay,
+  now: number,
+  { admin = false, keep = null }: { admin?: boolean; keep?: string | null } = {}
+) {
+  if (admin) return day.slots;
+  return day.slots.filter(
+    (s) =>
+      sameTime(s.at, keep) ||
+      (s.bookable && (!s.closesAt || parse(s.closesAt).toMillis() > now))
+  );
+}
+
+// "1:43", the time left to change an order placed during service
+export function timeLeft(untilIso: string, now: number) {
+  const secs = Math.max(
+    0,
+    Math.floor((parse(untilIso).toMillis() - now) / 1000)
+  );
+  return `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}`;
+}
+
+// Still inside an order's grace period (null: no grace period, it follows
+// the night's deadline)
+export const inGrace = (untilIso: string | null, now: number) =>
+  !!untilIso && parse(untilIso).toMillis() > now;

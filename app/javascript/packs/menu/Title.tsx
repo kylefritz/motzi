@@ -14,9 +14,12 @@ export type ScheduleDay = Pick<
 function PickupSchedule({
   pickupDays,
   band = false,
+  duringService = false,
 }: {
   pickupDays: ScheduleDay[];
   band?: boolean;
+  // past every deadline but still taking orders (pizza during service)
+  duringService?: boolean;
 }) {
   if (!pickupDays || pickupDays.length === 0) return null;
 
@@ -41,7 +44,9 @@ function PickupSchedule({
             <br />
             {/* white on purple needs more than 0.7 to stay easy to read */}
             <span style={{ fontSize: "0.85em", opacity: band ? 0.85 : 0.7 }}>
-              order by {shortDate(deadline)} at {shortTime(deadline)}
+              {duringService
+                ? "still taking orders"
+                : `order by ${shortDate(deadline)} at ${shortTime(deadline)}`}
             </span>
           </div>
         );
@@ -61,16 +66,21 @@ type TitleProps = {
   // "band": inside the Pizza tab's purple band (pizza/styles Band), which
   // sets the white text; the closed box sits a little tighter
   variant?: "plain" | "band";
+  // still taking orders though every deadline has passed (a pizza night
+  // ordering during service), so it doesn't say closed
+  open?: boolean;
 };
 
 export default function Title({
   menu,
   headingId = "menu-name",
   variant = "plain",
+  open = false,
 }: TitleProps) {
   const band = variant === "band";
   const { name, pickupDays } = menu;
-  const isClosed = useDeadlineContext().allClosed(menu);
+  const allClosed = useDeadlineContext().allClosed(menu);
+  const isClosed = !open && allClosed;
   // "pizza-menu-name" → "pizza-deadline"; the bread menu keeps "deadline"
   const prefix = headingId.replace(/menu-name$/, "");
 
@@ -89,7 +99,11 @@ export default function Title({
       ) : (
         <div id={`${prefix}deadline`}>
           <small>
-            <PickupSchedule pickupDays={pickupDays} band={band} />
+            <PickupSchedule
+              pickupDays={pickupDays}
+              band={band}
+              duringService={open}
+            />
           </small>
         </div>
       )}

@@ -10,7 +10,8 @@
   </nav>
 <% end %>
 
-<div class="pk-card">
+<%# data-live: swapped in place every 45s by lib/kitchenRefresh (each needs an id) %>
+<div class="pk-card" id="tonight-summary" data-live>
   <h1 class="pk-display"><%= @day.pickup_at.strftime("%A, %b %-d") %></h1>
   <div class="pk-stats">
     <div class="pk-stat">
@@ -26,6 +27,17 @@
       <span class="pk-caption-soft">online orders close<%= " #{@day.order_deadline_at.strftime('%a')}" if @day.order_deadline_at.to_date != @day.pickup_at.to_date %></span>
     </div>
   </div>
+  <% if @menu.service_orders? %>
+    <p class="pk-small pk-soft" data-testid="pk-service-on">
+      Ordering during service is on: after <%= PizzaKitchen.short_time(@day.order_deadline_at) %>, customers can book times
+      <%= pluralize(@menu.service_cutoff_minutes, "minute") %> or more away.
+    </p>
+  <% end %>
+  <% if @new_orders.any? %>
+    <a href="#order-<%= @new_orders.first.id %>" class="pk-new-alert" data-testid="pk-new-alert">
+      <span class="pk-new">New</span> <%= pluralize(@new_orders.size, "order") %> placed during service. Tap to see.
+    </a>
+  <% end %>
   <%= link_to "Print labels (#{pluralize(@booked, 'pie')})", pizza_kitchen_labels_path(day: @day.id),
               class: "pk-btn pk-btn-primary pk-btn-block" %>
 </div>
@@ -69,7 +81,7 @@
   <% end %>
 </section>
 
-<section class="pk-card" id="pickups">
+<section class="pk-card" id="pickups" data-live>
   <h2 class="pk-title">Pickups</h2>
   <% if @slots.empty? %>
     <p class="pk-soft">No pickup times set for this night.</p>
@@ -102,9 +114,16 @@
         <% end %>
         <% slot.orders.each do |order| %>
           <% user = order.user %>
-          <div class="pk-order <%= "pk-picked" if order.picked_up_at %>" id="order-<%= order.id %>">
+          <div class="pk-order <%= "pk-picked" if order.picked_up_at %> <%= "pk-order-new" if order.kitchen_new? %>" id="order-<%= order.id %>">
             <div class="pk-stack">
-              <span class="pk-heading"><%= user.name %><% if order.edited? %> <span class="pk-tag" data-testid="pk-edited">Edited</span><% end %></span>
+              <span class="pk-heading"><% if order.kitchen_new? %><span class="pk-new" data-testid="pk-new" data-whats-new="pizza-new-orders">New</span> <% end %><%= user.name %><% if order.edited? %> <span class="pk-tag" data-testid="pk-edited">Edited</span><% end %></span>
+              <% if order.service_order? %>
+                <span class="pk-caption-soft">Placed <%= PizzaKitchen.short_time(order.created_at) %>, during service</span>
+              <% end %>
+              <% if order.kitchen_new? %>
+                <%= button_to "Got it", pizza_kitchen_seen_order_path(order, day_id: @day.id), class: "pk-btn pk-seen",
+                              form_class: "pk-seen-form", aria: { label: "Got it: #{user.name}'s new order" } %>
+              <% end %>
               <% PizzaKitchen.pies_for(order, @day).each do |order_item| %>
                 <span class="pk-small"><%= "#{order_item.quantity}× " if order_item.quantity > 1 %><%= order_item.display_name %></span>
               <% end %>
@@ -118,7 +137,7 @@
                 <%= order.stripe_charge_amount.nil? ? "Paid with #{pluralize(order.credits, 'credit')}" : "Paid by card #{number_to_currency(order.stripe_charge_amount)}" %>
               </span>
               <% if @day.slotted? %>
-                <details class="pk-move" data-whats-new="pizza-move-order">
+                <details class="pk-move" data-whats-new="pizza-move-order" id="move-<%= order.id %>-details">
                   <summary>Move to another time</summary>
                   <%= form_with url: pizza_kitchen_move_order_path(order), method: :patch, class: "pk-move-form" do |f| %>
                     <label class="pk-visually-hidden" for="move-<%= order.id %>">New pickup time for <%= user.name %></label>
@@ -148,3 +167,5 @@
     </div>
   <% end %>
 </section>
+
+<%= vite_typescript_tag "kitchen_refresh" %>

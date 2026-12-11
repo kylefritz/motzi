@@ -36,6 +36,9 @@ function pizzaJson(
       notOpenYet: false,
       orderingClosed: false,
       orderingStatus: "open",
+      inService: false,
+      serviceNote: null,
+      serviceCutoffMinutes: 5,
       adminCanOrder: false,
       ...overrides,
     },
@@ -48,10 +51,26 @@ function pizzaJson(
         slotMinutes: 10,
         slotCapacity: 2,
         orderingClosed: false,
+        inService: false,
         slots: [
-          { at: "2099-12-10T18:00:00-05:00", remaining: 0 },
-          { at: "2099-12-10T18:10:00-05:00", remaining: 1 },
-          { at: "2099-12-10T18:20:00-05:00", remaining: 2 },
+          {
+            at: "2099-12-10T18:00:00-05:00",
+            remaining: 0,
+            bookable: true,
+            closesAt: null,
+          },
+          {
+            at: "2099-12-10T18:10:00-05:00",
+            remaining: 1,
+            bookable: true,
+            closesAt: null,
+          },
+          {
+            at: "2099-12-10T18:20:00-05:00",
+            remaining: 2,
+            bookable: true,
+            closesAt: null,
+          },
         ],
       },
     ],
@@ -150,6 +169,7 @@ const placed = (paidWith: "card" | "credits") => ({
   pickupSlotAt: "2099-12-10T18:20:00-05:00",
   comments: "light on the sauce",
   stripeReceiptUrl: null,
+  editableUntil: null,
   stripeChargeAmount: paidWith === "card" ? 63 : null,
   email: "pizza@example.com",
   paidWith,
@@ -724,6 +744,7 @@ test("a member's booked orders", async () => {
         paidWith: "credits",
         credits: 4,
         editable: true,
+        editableUntil: null,
         cancellable: true,
         items: [
           {
@@ -756,9 +777,20 @@ test("several pickup days: a closed one can't be picked", async () => {
       pickupEndAt: "2099-12-12T17:20:00-05:00",
       orderDeadlineAt: "2099-12-12T15:00:00-05:00",
       orderingClosed: false,
+      inService: false,
       slots: [
-        { at: "2099-12-12T17:00:00-05:00", remaining: 2 },
-        { at: "2099-12-12T17:10:00-05:00", remaining: 2 },
+        {
+          at: "2099-12-12T17:00:00-05:00",
+          remaining: 2,
+          bookable: true,
+          closesAt: null,
+        },
+        {
+          at: "2099-12-12T17:10:00-05:00",
+          remaining: 2,
+          bookable: true,
+          closesAt: null,
+        },
       ],
     },
   ];
@@ -825,6 +857,7 @@ const bookedOrder = (
   paidWith,
   credits: paidWith === "credits" ? 5 : 0,
   editable: true,
+  editableUntil: null,
   cancellable: paidWith === "credits",
   items: [
     {
@@ -1081,4 +1114,132 @@ test("editing: a pizza switched off keeps the order's pies, no more", async () =
   expect(more("Plain Red").disabled).toBe(false);
   await user.click(more("Plain Red"));
   expect(more("Plain Red").disabled).toBe(true);
+});
+
+// Ordering during service: the night is past its deadline but the chef left
+// the switch on, so times at least the cutoff away can still be booked.
+const inService = (): PreorderResponse => {
+  const data = pizzaJson({
+    inService: true,
+    serviceNote:
+      "Orders placed during pickup hours may need an extra 5-10 minutes. Thanks!",
+  });
+  const [day] = data.pickupDays;
+  data.pickupDays = [
+    {
+      ...day,
+      inService: true,
+      slots: [
+        // started: never bookable
+        {
+          ...day.slots[0],
+          remaining: 2,
+          bookable: false,
+          closesAt: "2000-01-01T00:00:00-05:00",
+        },
+        // inside the cutoff
+        {
+          ...day.slots[1],
+          bookable: false,
+          closesAt: "2000-01-01T00:00:00-05:00",
+        },
+        {
+          ...day.slots[2],
+          bookable: true,
+          closesAt: "2099-12-10T18:15:00-05:00",
+        },
+      ],
+    },
+  ];
+  return data;
+};
+
+test("during service: the chef's note, no closed box, and only times still open", async () => {
+  response = inService();
+  await renderTab();
+  expect(screen.getByTestId("pizza-service-note").textContent).toContain(
+    "may need an extra 5-10 minutes"
+  );
+  expect(screen.queryByText("Ordering is closed for this menu")).toBeNull();
+  expect(screen.getByTestId("pizza-band").textContent).toContain(
+    "still taking orders"
+  );
+  expect(screen.getByText(/Pick a time at least 5 minutes away/)).toBeTruthy();
+  expect(screen.queryByTestId("slot-2099-12-10T18:00:00-05:00")).toBeNull();
+  expect(screen.queryByTestId("slot-2099-12-10T18:10:00-05:00")).toBeNull();
+  expect(slot("20")).toBeTruthy();
+});
+
+test("during service: a time whose cutoff passed since the page loaded goes away", async () => {
+  const data = inService();
+  data.pickupDays[0].slots[2].closesAt = "2000-01-01T00:00:00-05:00";
+  response = data;
+  await renderTab();
+  expect(screen.queryByTestId("slot-2099-12-10T18:20:00-05:00")).toBeNull();
+  expect(screen.getByTestId("pizza-service-no-times")).toBeTruthy();
+});
+
+test("before the deadline nothing changes: no note, the usual Order by", async () => {
+  await renderTab();
+  expect(screen.queryByTestId("pizza-service-note")).toBeNull();
+  expect(screen.getByText(/Order by/)).toBeTruthy();
+  expect(slot("00")).toBeTruthy();
+});
+
+test("an order placed during service counts down, then locks", async () => {
+  const until = new Date(Date.now() + 90_000).toISOString();
+  const order = { ...bookedOrder("credits"), editableUntil: until };
+  response = { ...inService(), member, myOrders: [order] };
+  await renderTab();
+  const grace = screen.getByTestId("pizza-grace-5");
+  expect(grace.textContent).toMatch(
+    /You can change this order until .+ \(1:(29|30) left\)/
+  );
+  expect(screen.getByRole("button", { name: "Edit" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Cancel order" })).toBeTruthy();
+
+  cleanup();
+  const past = {
+    ...order,
+    editableUntil: new Date(Date.now() - 1000).toISOString(),
+  };
+  response = { ...inService(), member, myOrders: [past] };
+  await renderTab();
+  expect(screen.getByTestId("pizza-locked-5").textContent).toContain(
+    "Locked in"
+  );
+  expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Cancel order" })).toBeNull();
+});
+
+test("the confirmation of an order placed during service offers a change until its grace ends", async () => {
+  const until = new Date(Date.now() + 120_000).toISOString();
+  response = { ...inService(), member };
+  const order = { ...bookedOrder("credits"), id: 77, editableUntil: until };
+  postResult = () =>
+    Promise.resolve({
+      data: {
+        ...response,
+        myOrders: [order],
+        placedOrder: { ...placed("credits"), editableUntil: until },
+      },
+    });
+  const user = userEvent.setup();
+  const { rerender } = await renderTab();
+  await user.click(slot("20"));
+  await user.click(more("Sweet & Spicy"));
+  await user.click(screen.getByRole("button", { name: "Place order" }));
+  await waitFor(() => expect(onData).toHaveBeenCalled());
+  // the tab gets the server's answer back as its data
+  const { default: PizzaTab } = await import("menu/PizzaTab");
+  rerender(
+    <SettingsContext.Provider value={{ onRefresh }}>
+      <PizzaTab data={onData.mock.calls[0][0]} onData={onData} />
+    </SettingsContext.Provider>
+  );
+  expect(screen.getByTestId("pizza-confirmation-grace").textContent).toMatch(
+    /You can until .+ \((1:59|2:00) left\)/
+  );
+  await user.click(screen.getByRole("button", { name: "Change my order" }));
+  expect(screen.getByTestId("pizza-editing").textContent).toContain("(by ");
 });

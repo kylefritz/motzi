@@ -686,6 +686,54 @@ textarea.pk-input {
 .pk-picked {
   opacity: 0.55;
 }
+// An order placed during service the kitchen hasn't seen yet: a red NEW
+// stamp and a wheat card until someone taps "Got it" (or Picked up)
+.pk-new {
+  display: inline-block;
+  font-family: $accent;
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.05rem;
+  color: #fff;
+  background: $red;
+  border-radius: 2px;
+  padding: 1px 6px;
+  vertical-align: 2px;
+}
+.pk-order-new {
+  background: $wheat;
+  border-left: 4px solid $red;
+  border-radius: 4px;
+  padding: 8px 8px 8px 10px;
+}
+.pk-new-alert {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: $tap;
+  margin-top: 12px;
+  padding: 8px 12px;
+  border: 1.5px solid $red;
+  border-radius: 4px;
+  background: $wheat;
+  color: $ink;
+  font-size: 15px;
+  font-weight: 600;
+  text-decoration: none;
+  .pk & {
+    color: $ink;
+  }
+}
+.pk-seen-form {
+  margin: 4px 0 0;
+}
+.pk-seen {
+  min-height: 36px;
+  font-size: 14px;
+  @media (pointer: coarse) {
+    min-height: $tap;
+  }
+}
 // pies moved past a time's limit by the kitchen
 .pk-over {
   color: $red;

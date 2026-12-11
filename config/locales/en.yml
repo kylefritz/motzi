@@ -31,3 +31,8 @@
 
 en:
   hello: "Hello world"
+  activerecord:
+    attributes:
+      menu:
+        service_grace_minutes: "Grace period"
+        service_cutoff_minutes: "Order cutoff"

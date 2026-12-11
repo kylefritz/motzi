@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_11_160000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_11_170000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pg_stat_statements"
@@ -410,6 +410,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_160000) do
     t.decimal "motzi_cut_percent", precision: 5, scale: 2
     t.string "name"
     t.datetime "opens_at"
+    t.integer "service_cutoff_minutes", default: 5, null: false
+    t.integer "service_grace_minutes", default: 2, null: false
+    t.text "service_note", default: "Orders placed during pickup hours may need an extra 5-10 minutes. Thanks!"
+    t.boolean "service_orders", default: false, null: false
     t.text "subscriber_note"
     t.datetime "updated_at", null: false
     t.string "week_id", null: false
@@ -468,6 +472,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_160000) do
     t.datetime "updated_at", null: false
     t.bigint "user_id"
     t.datetime "picked_up_at"
+    t.datetime "service_edit_until"
+    t.datetime "kitchen_seen_at"
     t.index [ "menu_id", "pickup_slot_at" ], name: "index_orders_on_menu_id_and_pickup_slot_at"
     t.index [ "menu_id" ], name: "index_orders_on_menu_id"
     t.index [ "stripe_payment_intent_id" ], name: "index_orders_on_stripe_payment_intent_id", unique: true, where: "(stripe_payment_intent_id IS NOT NULL)"

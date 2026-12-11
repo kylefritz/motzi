@@ -18,7 +18,7 @@ import {
   Confirmation,
   Showcase,
 } from "./pizza/Parts";
-import { freeUp, numberWord } from "./pizza/logic";
+import { freeUp, numberWord, slotTime } from "./pizza/logic";
 import * as S from "./pizza/styles";
 import { reportException } from "../../lib/errorReporter";
 import { httpErrorContext } from "../../lib/httpErrorContext";
@@ -124,10 +124,22 @@ export default function PizzaTab({ data, uid, onData }: Props) {
           menu={{ name: menu.name, pickupDays: data.pickupDays }}
           headingId="pizza-menu-name"
           variant="band"
+          open={menu.inService}
         />
       </S.Band>
 
       {menu.menuNote && <BakersNote note={menu.menuNote} />}
+
+      {/* ordering during service: the chef's note (menus.service_note) */}
+      {menu.inService && (
+        <S.Callout
+          data-testid="pizza-service-note"
+          data-whats-new="pizza-service-ordering"
+        >
+          <strong>We're cooking now, and still taking orders</strong>
+          {menu.serviceNote && <p>{menu.serviceNote}</p>}
+        </S.Callout>
+      )}
 
       {placed && (
         <Confirmation
@@ -136,6 +148,10 @@ export default function PizzaTab({ data, uid, onData }: Props) {
             setPlaced(null);
             setFormKey((k) => k + 1);
             scrollUp();
+          }}
+          onChange={() => {
+            const order = data.myOrders.find((o) => o.id === placed.id);
+            if (order) startEditing(order);
           }}
         />
       )}
@@ -149,7 +165,11 @@ export default function PizzaTab({ data, uid, onData }: Props) {
       )}
       {editing && (
         <S.Status data-testid="pizza-editing">
-          Changing your order. Save when you're done.
+          Changing your order. Save when you're done
+          {editing.editableUntil
+            ? ` (by ${slotTime(editing.editableUntil)})`
+            : ""}
+          .
         </S.Status>
       )}
 

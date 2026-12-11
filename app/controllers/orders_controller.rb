@@ -45,7 +45,8 @@ class OrdersController < ApplicationController
     @menu = target_menu
 
     if current_admin_user.blank?
-      return render_ordering_closed if @menu.ordering_closed?
+      # a pizza night may take orders during service, after its deadline
+      return render_ordering_closed if @menu.ordering_closed? && !@menu.in_service?
       return render_not_open_yet if @menu.not_open_yet? && !staff_preview
     end
 
@@ -129,7 +130,9 @@ class OrdersController < ApplicationController
         return render json: { message: "not your order" }, status: :unauthorized
       end
 
-      if order.menu.ordering_closed?
+      # an order placed during service is held to its grace period instead
+      # (update_preorder)
+      if order.menu.ordering_closed? && !order.service_order?
         return render_ordering_closed
       end
     end
@@ -188,7 +191,11 @@ class OrdersController < ApplicationController
     card = order.stripe_charge_amount.present?
 
     current_day = order.order_items.first&.pickup_day
-    if !admin && current_day && Time.zone.now > current_day.order_deadline_at
+    if !admin && current_day && Time.zone.now > current_day.order_deadline_at && !order.in_service_grace?
+      if order.service_order?
+        raise OrderError.new("This order could be changed until #{PickupDay.slot_label(order.service_edit_until)}. " \
+                             "Email us at #{Setting.shop.email_reply_to}.")
+      end
       raise OrderError.new("Ordering for #{current_day.long_name} has closed, so this order can't be changed. " \
                            "Email us at #{Setting.shop.email_reply_to}.")
     end
@@ -201,7 +208,7 @@ class OrdersController < ApplicationController
     )
     raise OrderError.new("Add a pie to your order") if cart_items.empty?
 
-    pickup_slot_at = pickup_slot_for_cart(menu, cart_items)
+    pickup_slot_at = pickup_slot_for_cart(menu, cart_items, order: order)
     if card
       reject_adding_to_paid_order!(order, cart_items)
     else
@@ -219,6 +226,8 @@ class OrdersController < ApplicationController
       order.order_items.reset
       cart_items.each { |attrs| order.order_items.build(attrs) }
       order.assign_attributes(comments: params[:comments].presence, pickup_slot_at: pickup_slot_at)
+      # a change to an order placed during service is NEW to the kitchen again
+      order.kitchen_seen_at = nil if order.service_order? && !admin
       order.save!
 
       ConfirmationMailer.with(order: order).order_email.deliver_later
@@ -486,13 +495,20 @@ class OrdersController < ApplicationController
 
   # The pickup time slot a pre-order cart is for (#449), or nil when its
   # pickup day has no slots. Every line must be for the same pickup day.
-  def pickup_slot_for_cart(menu, cart_items)
+  # A member may only book a time still open to them (PickupDay#bookable_slot?):
+  # never one that has started, and during service only one at least the
+  # menu's cutoff away. `order` is the order being edited, which may keep its
+  # own time.
+  def pickup_slot_for_cart(menu, cart_items, order: nil)
     pickup_day_ids = cart_items.map { |attrs| attrs[:pickup_day_id] }.uniq
     raise OrderError.new("Pick one pickup day for your order") if pickup_day_ids.size > 1
 
+    now = Time.zone.now
+    member = current_admin_user.blank?
     pickup_day = menu.pickup_days.find_by(id: pickup_day_ids.first)
-    # each pickup day of a multi-day menu closes at its own deadline (#489)
-    if pickup_day && current_admin_user.blank? && Time.zone.now > pickup_day.order_deadline_at
+    # each pickup day of a multi-day menu closes at its own deadline (#489),
+    # unless it's taking orders during service
+    if pickup_day && member && now > pickup_day.order_deadline_at && !pickup_day.in_service?(now)
       raise OrderError.new("Ordering for #{pickup_day.long_name} is closed")
     end
     return unless pickup_day&.slotted?
@@ -500,6 +516,14 @@ class OrdersController < ApplicationController
     requested = Time.zone.parse(params[:pickup_slot_at].to_s) if params[:pickup_slot_at].present?
     slot = requested && pickup_day.slot_times.find { |t| t.to_i == requested.to_i }
     raise OrderError.new("Pick a pickup time") unless slot
+    if member && !pickup_day.bookable_slot?(slot, now, keep: order&.pickup_slot_at)
+      label = PickupDay.slot_label(slot)
+      if slot <= now
+        raise OrderError.new("#{label} has already started. Please pick a later time")
+      end
+      raise OrderError.new("#{label} is too soon: during pickup, orders close " \
+                           "#{menu.service_cutoff_minutes} minutes before each time. Please pick a later time")
+    end
     slot
   rescue ArgumentError
     raise OrderError.new("Pick a pickup time")

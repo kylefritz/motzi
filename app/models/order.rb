@@ -29,6 +29,24 @@ class Order < ApplicationRecord
   # crc32 yields 0..2^32-1, which fits the single-bigint lock form without
   # sign conversion. A collision only makes two unrelated order requests wait
   # on each other briefly; it never affects correctness.
+  # A pizza order placed during service (PickupDay#in_service?) may be
+  # changed or cancelled for the menu's grace period: service_edit_until is
+  # set once, when it's placed, so changing the setting later doesn't move
+  # it. The kitchen sees it as NEW until someone taps it (kitchen_seen_at).
+  before_create :start_service_grace
+
+  def service_order?
+    service_edit_until.present?
+  end
+
+  def in_service_grace?(now = Time.zone.now)
+    service_order? && now <= service_edit_until
+  end
+
+  def kitchen_new?
+    service_order? && kitchen_seen_at.nil?
+  end
+
   def self.creation_lock_key(user_id:, menu_id:, database: connection.current_database)
     Zlib.crc32("#{database}:order:#{user_id}:#{menu_id}")
   end
@@ -266,5 +284,17 @@ class Order < ApplicationRecord
     # tags through, and sanitize also strips dangerous schemes (e.g. javascript:)
     # from any links the parser generates.
     ActionController::Base.helpers.sanitize(Menu::MARKDOWN.render(comments))
+  end
+
+  private
+
+  def start_service_grace
+    return if service_edit_until.present? || !menu&.preorder?
+
+    now = Time.zone.now
+    day = order_items.first&.pickup_day
+    return unless day&.in_service?(now)
+
+    self.service_edit_until = now + menu.service_grace_minutes.minutes
   end
 end

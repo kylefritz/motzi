@@ -27,7 +27,10 @@
         "notOpenYet",
         "orderingClosed",
         "orderingStatus",
-        "adminCanOrder"
+        "adminCanOrder",
+        "inService",
+        "serviceNote",
+        "serviceCutoffMinutes"
       ],
       "properties": {
         "id": {
@@ -60,6 +63,15 @@
         },
         "adminCanOrder": {
           "type": "boolean"
+        },
+        "inService": {
+          "type": "boolean"
+        },
+        "serviceNote": {
+          "type": ["null", "string"]
+        },
+        "serviceCutoffMinutes": {
+          "type": "integer"
         }
       }
     },
@@ -75,7 +87,8 @@
           "slots",
           "slotMinutes",
           "slotCapacity",
-          "orderingClosed"
+          "orderingClosed",
+          "inService"
         ],
         "properties": {
           "id": {
@@ -94,13 +107,19 @@
             "type": "array",
             "items": {
               "type": "object",
-              "required": ["at", "remaining"],
+              "required": ["at", "remaining", "bookable", "closesAt"],
               "properties": {
                 "at": {
                   "type": "string"
                 },
                 "remaining": {
                   "type": "integer"
+                },
+                "bookable": {
+                  "type": "boolean"
+                },
+                "closesAt": {
+                  "type": ["null", "string"]
                 }
               }
             }
@@ -112,6 +131,9 @@
             "type": ["null", "integer"]
           },
           "orderingClosed": {
+            "type": "boolean"
+          },
+          "inService": {
             "type": "boolean"
           }
         }
@@ -255,7 +277,8 @@
           "credits",
           "items",
           "editable",
-          "cancellable"
+          "cancellable",
+          "editableUntil"
         ],
         "properties": {
           "id": {
@@ -318,6 +341,9 @@
           },
           "cancellable": {
             "type": "boolean"
+          },
+          "editableUntil": {
+            "type": ["null", "string"]
           }
         }
       }
@@ -360,7 +386,8 @@
         "email",
         "items",
         "paidWith",
-        "credits"
+        "credits",
+        "editableUntil"
       ],
       "properties": {
         "id": {
@@ -408,6 +435,9 @@
         },
         "credits": {
           "type": "integer"
+        },
+        "editableUntil": {
+          "type": ["null", "string"]
         }
       }
     },

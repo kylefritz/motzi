@@ -166,6 +166,41 @@
   <%= link_to "+ Add a topping", new_pizza_kitchen_week_topping_path(@menu), class: "pk-btn pk-btn-link" %>
 </section>
 
+<section class="pk-card" id="service" data-whats-new="pizza-service-orders">
+  <h2 class="pk-title">Ordering during service</h2>
+  <p class="pk-small pk-soft">
+    After a night's online deadline, let customers keep booking open pickup times while you're cooking.
+    New orders show as <strong>NEW</strong> on Orders.
+  </p>
+  <%= form_with url: service_pizza_kitchen_week_path(@menu), method: :patch, scope: :service, class: "pk-form", id: "pizza-service-form" do |f| %>
+    <label class="pk-check">
+      <%= f.check_box :service_orders, { checked: @menu.service_orders?, id: "service_orders" } %>
+      <span><strong>Allow orders during service</strong></span>
+    </label>
+    <div class="pk-field-row">
+      <label class="pk-field" for="service_cutoff_minutes">
+        Order cutoff (minutes)
+        <%= f.number_field :service_cutoff_minutes, value: @menu.service_cutoff_minutes, min: 0, max: Menu::SERVICE_CUTOFF_MAX,
+                           required: true, inputmode: "numeric", class: "pk-input", id: "service_cutoff_minutes" %>
+      </label>
+      <label class="pk-field" for="service_grace_minutes">
+        Grace period (minutes)
+        <%= f.number_field :service_grace_minutes, value: @menu.service_grace_minutes, min: 0, max: Menu::SERVICE_GRACE_MAX,
+                           required: true, inputmode: "numeric", class: "pk-input", id: "service_grace_minutes" %>
+      </label>
+    </div>
+    <p class="pk-small pk-soft">
+      <strong>Cutoff:</strong> a pickup time takes orders until this many minutes before it. Times that have started never do.<br>
+      <strong>Grace period:</strong> how long a customer can change or cancel an order they placed during service (0 to <%= Menu::SERVICE_GRACE_MAX %>).
+    </p>
+    <label class="pk-field" for="service_note">
+      Note customers see while ordering during service
+      <%= f.text_area :service_note, value: @menu.service_note, rows: 2, class: "pk-input", id: "service_note" %>
+    </label>
+    <%= f.submit "Save", class: "pk-btn pk-btn-primary" %>
+  <% end %>
+</section>
+
 <p class="pk-center">
   <%= link_to "Preview what customers see", "/pizza", class: "pk-link" %>
 </p>
