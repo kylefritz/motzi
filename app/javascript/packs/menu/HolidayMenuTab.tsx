@@ -66,16 +66,17 @@ export default function HolidayMenuTab({
 
   // passes the response on so a card needing 3D Secure can finish paying
   // A member who came in by their email link (?uid=) isn't signed in, so
-  // spending their credits, or changing their order, names them by uid the
-  // way the weekly menu does. A guest checkout (email in the form) doesn't.
+  // every save names them by uid the way the weekly menu does: spending their
+  // credits, changing their order, or checking out with their own email at
+  // $0 (pay what you can), which the server otherwise refuses for a member's
+  // email (error_events #4157). A guest has no user, so no uid.
   const handleSave = (o: OrderRequest, options?: SaveOrderOptions) =>
-    handleCreateOrder(
-      user && ("applyCredits" in o || order) ? { ...o, uid: user.hashid } : o,
-      options
-    ).then((result) => {
-      setIsEditingOrder(false);
-      return result;
-    });
+    handleCreateOrder(user ? { ...o, uid: user.hashid } : o, options).then(
+      (result) => {
+        setIsEditingOrder(false);
+        return result;
+      }
+    );
 
   // Holiday orders are priced in dollars for everyone (Marketplace); a
   // signed-in member may apply their credits to the subscriber items, and

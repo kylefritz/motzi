@@ -17,6 +17,21 @@
 #   screenshots: optional; webp files in config/whats_new/screenshots/<title-key>/, each with alt
 
 entries:
+  - date: 2026-12-12
+    title: Pay $0 from your menu email link
+    body: >-
+      If you open the holiday menu from your menu email and choose to pay $0, checkout now goes
+      through with your own email instead of asking you to sign in. When the amount is $0, the page
+      says so above Submit Order, so you can change it if you meant to pay by card.
+    audience: members
+    href: /menu#holiday
+    highlight: paying-nothing
+    prs: [ PRNUM ]
+    landed_by: [ kylefritz ]
+    screenshots:
+      - file: zero-checkout.webp
+        alt: "Holiday checkout on a phone: You pay $0, the note \"You're paying $0 for this order. To pay by card, change the amount above.\" and a Submit Order button"
+
   - date: 2026-12-11
     title: "Pizza: take orders during service"
     body: >-

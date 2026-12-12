@@ -12,12 +12,21 @@ class OrdersController < ApplicationController
     end
 
     if (existing_user = User.find_by(email: params.fetch(:email).strip.downcase)).present?
-      # Guest checkout may only attach to an existing account for a genuinely
-      # paid marketplace order. Without this, an unauthenticated request could
-      # place a credit-spending order in any member's name just by knowing their
-      # email — draining their credits. A returning member must sign in.
+      # The member this request already names (their menu-email link, ?uid=,
+      # or signed in) typing their own email: it's them, whatever they pay,
+      # including $0 with pay what you can (error_events #4157, #4158, #4165,
+      # #4169).
+      return existing_user if existing_user == current_user
+
+      # Otherwise guest checkout may only attach to an existing account for a
+      # genuinely paid marketplace order. Without this, an unauthenticated
+      # request could place a credit-spending or free order in any member's
+      # name just by knowing their email. A returning member must sign in.
       unless paid_marketplace_order?
-        raise OrderError.new("Email passed as param — Please use a link from a menu email or sign in to place your order")
+        raise OrderError.new(
+          "That email belongs to a Motzi member. To order without paying by card, " \
+          "open the menu from your menu email or sign in first"
+        )
       end
       return existing_user
     end
