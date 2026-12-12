@@ -65,8 +65,10 @@ export default function Layout({
   const orderingClosed = deadlineContext.allClosed(menu);
 
   if (order && !isEditingOrder) {
+    // only the order's owner can change it (see HolidayMenuTab)
+    const changeable = menu.isCurrent && !orderingClosed;
     const handleEditOrder =
-      menu.isCurrent && !orderingClosed ? () => setIsEditingOrder(true) : null;
+      changeable && user ? () => setIsEditingOrder(true) : null;
     return (
       <Order
         {...{
@@ -74,6 +76,7 @@ export default function Layout({
           order,
           menu,
           onEditOrder: handleEditOrder,
+          signInToEdit: changeable && !user,
           showSubscription: !inTabs,
         }}
       />

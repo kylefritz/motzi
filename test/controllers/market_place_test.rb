@@ -255,6 +255,23 @@ class MarketPlaceTest < ActionDispatch::IntegrationTest
     assert_equal member.id, Order.last.user_id
   end
 
+  # error_events #4145, #4146, #4147, #4148: the guest who paid with a member's
+  # email was offered "Edit Order", and every save was a 401. The order is the
+  # member's, so the server is right to refuse; the menu now asks the guest to
+  # sign in instead of offering the edit (HolidayMenuTab/Layout, bun tests).
+  test "a guest who paid with a member's email can't change the order" do
+    member = users(:ljf)
+    assert_ordered_emailed(build_order_attrs.merge(email: member.email))
+    order = Order.last
+    assert_nil response.parsed_body["user"], "no user means the menu offers no Edit Order"
+
+    put "/orders/#{order.id}.json", params: { cart: [], comments: "changed" }, as: :json
+
+    assert_response :unauthorized
+    assert_equal "not your order", response.parsed_body["message"]
+    refute_equal "changed", order.reload.comments
+  end
+
   test "a new guest gets their own account back" do
     assert_ordered_emailed(build_order_attrs)
     assert_equal "jeff@jeff.com", response.parsed_body.dig("user", "email")

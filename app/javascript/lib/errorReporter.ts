@@ -88,12 +88,23 @@ export function reportException(
 
 let installed = false;
 
+// A script from another origin (Turnstile, Stripe, a browser extension)
+// that throws reaches window.onerror as a bare "Script error." with no file,
+// line or error: the browser hides the rest. Nothing in it can be acted on,
+// and dozens came in from /users/sign_up, so they aren't reported.
+export function isOpaqueCrossOriginError(
+  event: Pick<ErrorEvent, "message" | "filename" | "error">
+): boolean {
+  return event.message === "Script error." && !event.filename && !event.error;
+}
+
 export function installGlobalErrorReporter(): void {
   if (installed || typeof window === "undefined") return;
   installed = true;
 
   window.addEventListener("error", (event: ErrorEvent) => {
     const err = event.error as Error | undefined;
+    if (isOpaqueCrossOriginError(event)) return;
     reportError({
       error_class: (err && err.name) || "Error",
       message: (err && err.message) || event.message || "Unknown error",

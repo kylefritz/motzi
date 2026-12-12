@@ -8,9 +8,12 @@ FROM docker.io/library/ruby:$RUBY_VERSION-slim AS base
 WORKDIR /rails
 
 # Runtime packages: libpq for pg, libvips for Active Storage variants,
-# jemalloc to keep Ruby's memory flat in a small container.
+# poppler-utils (pdftoppm) so a PDF item image gets a picture of its first
+# page (Heroku's activestorage-preview buildpack did this; without it the
+# preview URL 500'd, error_events #4142), jemalloc to keep Ruby's memory flat
+# in a small container.
 RUN apt-get update -qq && \
-    apt-get install --no-install-recommends -y curl libjemalloc2 libvips libpq5 && \
+    apt-get install --no-install-recommends -y curl libjemalloc2 libvips libpq5 poppler-utils && \
     ln -s /usr/lib/$(uname -m)-linux-gnu/libjemalloc.so.2 /usr/local/lib/libjemalloc.so && \
     rm -rf /var/lib/apt/lists /var/cache/apt/archives
 

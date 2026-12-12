@@ -47,8 +47,12 @@ export default function HolidayMenuTab({
   );
 
   if (order && !isEditingOrder) {
+    // Only the order's owner can change it: a guest who paid with a
+    // member's email gets the order back without the member (error_events
+    // #4145-#4148: every save was a 401 "not your order")
+    const changeable = menu.isCurrent && !orderingClosed;
     const handleEditOrder =
-      menu.isCurrent && !orderingClosed ? () => setIsEditingOrder(true) : null;
+      changeable && user ? () => setIsEditingOrder(true) : null;
     return (
       <SettingsContext.Provider value={holidaySettings}>
         <Order
@@ -57,6 +61,7 @@ export default function HolidayMenuTab({
             order,
             menu,
             onEditOrder: handleEditOrder,
+            signInToEdit: changeable && !user,
             showSubscription: false, // MenuTabs shows it above the tabs
           }}
         />
