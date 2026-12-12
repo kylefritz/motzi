@@ -137,6 +137,8 @@ test("at $0 with credits that could pay, the note points to Apply credits", asyn
   await user.click(screen.getByTestId("pickup-day-3-1"));
   await user.click(screen.getByTestId("add-to-cart-3"));
   expect(screen.getByTestId("apply-credits")).toBeTruthy();
+  // credits are on by default; the hint is for a member who turned them off
+  await user.click(screen.getByLabelText(/Apply credits/));
 
   const priceInput = screen.getByLabelText<HTMLInputElement>("Price");
   fireEvent.change(priceInput, { target: { value: "0" } });

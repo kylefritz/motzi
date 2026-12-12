@@ -74,7 +74,10 @@ export default function Marketplace({
   // "Apply credits": credits pay for the subscriber items, the card the rest.
   // The card part's price starts at its suggested total (cardPrice null) and
   // goes back to it whenever the cart or the checkbox changes.
-  const [applyCreditsChecked, setApplyCreditsChecked] = useState(false);
+  // Checked by default whenever it's offered, so credits are used without
+  // asking; once the member unchecks it, it stays off for this visit.
+  const [creditsOptedOut, setCreditsOptedOut] = useState(false);
+  const applyCreditsChecked = !creditsOptedOut;
   const [cardPrice, setCardPrice] = useState<number | null>(null);
   const creditsOffered =
     !editingOrder &&
@@ -184,7 +187,7 @@ export default function Marketplace({
   };
 
   const handleApplyCredits = (checked: boolean) => {
-    setApplyCreditsChecked(checked);
+    setCreditsOptedOut(!checked);
     setCardPrice(null);
   };
 

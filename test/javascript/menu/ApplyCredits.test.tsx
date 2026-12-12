@@ -116,7 +116,7 @@ test("the checkbox is hidden for a member with no credits", async () => {
   expect(screen.queryByTestId("apply-credits")).toBeNull();
 });
 
-test("the checkbox shows only once the cart has something credits can pay for", async () => {
+test("the checkbox shows, checked, once the cart has something credits can pay for", async () => {
   const user = userEvent.setup();
   renderHoliday({ credits: 9 });
 
@@ -126,9 +126,39 @@ test("the checkbox shows only once the cart has something credits can pay for", 
   await add(user, 3);
   expect(screen.getByTestId("apply-credits")).toBeTruthy();
   expect(screen.getByText("(you have 9 credits)")).toBeTruthy();
-  // unchecked: a card checkout as before
+  // on by default: credits are used without asking
+  expect(screen.getByLabelText<HTMLInputElement>(/Apply credits/).checked).toBe(
+    true
+  );
+  expect(screen.getByTestId("credit-split").textContent).toContain(
+    "1 credit applied"
+  );
+  expect(screen.queryByLabelText("Email")).toBeNull();
+});
+
+test("unchecking sticks as more items are added", async () => {
+  const user = userEvent.setup();
+  renderHoliday({ credits: 9 });
+
+  await add(user, 3);
+  await user.click(screen.getByLabelText(/Apply credits/));
+  // a card checkout as before
   expect(screen.queryByTestId("credit-split")).toBeNull();
   expect(screen.getByLabelText("Email")).toBeTruthy();
+
+  // another bread credits could pay for: still the member's choice
+  await add(user, 1);
+  expect(screen.getByLabelText<HTMLInputElement>(/Apply credits/).checked).toBe(
+    false
+  );
+  expect(screen.queryByTestId("credit-split")).toBeNull();
+  expect((screen.getByLabelText("Price") as HTMLInputElement).value).toBe("7");
+
+  // and checking it again applies them
+  await user.click(screen.getByLabelText(/Apply credits/));
+  expect(screen.getByTestId("credit-split").textContent).toContain(
+    "3 credits applied"
+  );
 });
 
 test("mixed: shows the split, and sends it with the card payment", async () => {
@@ -137,7 +167,7 @@ test("mixed: shows the split, and sends it with the card payment", async () => {
 
   await add(user, 3);
   await add(user, 4);
-  await user.click(screen.getByLabelText(/Apply credits/));
+  // Apply credits is on by default
 
   const split = screen.getByTestId("credit-split");
   expect(split.textContent).toContain("1 credit applied");
@@ -173,7 +203,7 @@ test("all credits: nothing on the card, and no card form", async () => {
 
   await add(user, 3);
   await add(user, 1);
-  await user.click(screen.getByLabelText(/Apply credits/));
+  // Apply credits is on by default
 
   const split = screen.getByTestId("credit-split");
   expect(split.textContent).toContain("3 credits applied");
@@ -200,7 +230,7 @@ test("a short balance: credits cover what they can, the rest goes on the card", 
   // Classic needs 2 credits, Baguette 1
   await add(user, 1);
   await add(user, 3);
-  await user.click(screen.getByLabelText(/Apply credits/));
+  // Apply credits is on by default
 
   const split = screen.getByTestId("credit-split");
   expect(split.textContent).toContain("1 credit applied");
