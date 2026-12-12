@@ -159,3 +159,20 @@ test("at $0 with nothing credits can pay for, no Apply credits hint", async () =
     "Apply credits"
   );
 });
+
+// error_events #4145, #4146, #4147, #4148: a guest paid with a member's email,
+// got the order back without the member, and every "Edit Order" save was a
+// 401 "not your order". Only the owner can change it, so the guest is asked
+// to sign in instead.
+test("a guest's order has no Edit Order button, only a way to sign in", () => {
+  renderHolidayMenuTab({ user: false });
+  expect(screen.getByText("We've got your order!")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Edit Order" })).toBeNull();
+  const signIn = screen.getByRole("link", { name: "Sign in" });
+  expect(signIn.getAttribute("href")).toBe("/users/sign_in");
+});
+
+test("a member's order has no sign-in line", () => {
+  renderHolidayMenuTab();
+  expect(screen.queryByRole("link", { name: "Sign in" })).toBeNull();
+});

@@ -77,6 +77,8 @@ class MarketingCopyTest < ActiveSupport::TestCase
 
   # 2026-12-10: a `rails runner` in the production container (no UTF-8
   # locale) saved the banner as a binary string and every marketing page 500'd
+  # with "incompatible character encodings: UTF-8 and ASCII-8BIT" in the
+  # marketing layout (error_events #4111, #4112, #4113, #4114, #4115, #4116, #4117)
   test "a binary string saved or stored outside the form still renders" do
     binary = "We\u2019ll be back".b
     MarketingCopy.update!("banner_hours" => binary)

@@ -11,6 +11,9 @@ type OrderProps = {
   user: MenuUser | null;
   order: MenuOrder;
   onEditOrder?: (() => void) | null;
+  // The order could still be changed, but only by its owner: someone who
+  // checked out as a guest with a member's email isn't signed in as them.
+  signInToEdit?: boolean;
   // false inside MenuTabs, which shows the subscriber header above every tab
   showSubscription?: boolean;
 };
@@ -20,6 +23,7 @@ export default function Order({
   user,
   order,
   onEditOrder,
+  signInToEdit = false,
   showSubscription = true,
 }: OrderProps) {
   const { name } = menu;
@@ -62,6 +66,13 @@ export default function Order({
             Edit Order
           </button>
         </div>
+      )}
+
+      {signInToEdit && (
+        <p className="ml-2">
+          Need to change it? <a href="/users/sign_in">Sign in</a> and you can
+          edit your order here.
+        </p>
       )}
 
       {isSubscriptionOrder && user && showSubscription && (

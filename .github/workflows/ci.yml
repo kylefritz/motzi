@@ -85,8 +85,8 @@ jobs:
         # libvips: Active Storage loads its vips transformer under eager_load
         # (CI=true) and image_processing 2.x raises if the library is missing.
         # Heroku's stack ships it, so this makes CI match production.
-        # poppler-utils: PDF item images are previewed (the activestorage-preview
-        # buildpack provides a PDF previewer in production).
+        # poppler-utils: PDF item images are previewed (the Dockerfile installs
+        # it in production too).
         run: sudo apt-get -qq -o Acquire::Retries=3 update && sudo apt-get -yqq -o Acquire::Retries=3 install libpq-dev libvips-dev poppler-utils
 
       # The duckdb gem (EmailArchive) compiles against libduckdb.
