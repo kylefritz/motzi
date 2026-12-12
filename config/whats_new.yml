@@ -18,6 +18,22 @@
 
 entries:
   - date: 2026-12-12
+    title: Your credits apply on their own
+    body: >-
+      On the holiday menu, your credits now pay for the breads you'd get with your subscription
+      without you doing anything: "Apply credits" starts checked as soon as one is in your cart, and
+      the card pays for the rest. To pay for everything by card, uncheck it; it stays unchecked while
+      you shop.
+    audience: members
+    href: /menu#holiday
+    highlight: holiday-apply-credits
+    prs: [ 571 ]
+    landed_by: [ kylefritz ]
+    screenshots:
+      - file: credits-on.webp
+        alt: "Holiday checkout on a phone: a Double Classic and a Persimmon Whiskey Bread in the cart, Apply credits already checked, 2 credits applied and $16.00 on card"
+
+  - date: 2026-12-12
     title: Pay $0 from your menu email link
     body: >-
       If you open the holiday menu from your menu email and choose to pay $0, checkout now goes
