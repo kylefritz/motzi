@@ -292,6 +292,12 @@ export default function Marketplace({
   // paying: who you are, pay what you can, the card (not when editing)
   function checkout() {
     const allCredits = split !== null && split.cardCart.length === 0;
+    // pay what you can, set to $0 for a cart with things in it
+    const payingNothing =
+      enablePayWhatYouCan &&
+      !allCredits &&
+      !_.isEmpty(cart) &&
+      totalPrice === 0;
     return (
       <>
         {creditsOffered && (
@@ -322,6 +328,23 @@ export default function Marketplace({
           />
         ) : (
           <br />
+        )}
+        {payingNothing && (
+          // a $0 order skips the card; say so, in case the 0 was a slip
+          <p
+            className="text-muted small"
+            data-testid="paying-nothing"
+            data-whats-new="paying-nothing"
+          >
+            You&apos;re paying $0 for this order. To pay by card, change the
+            amount above.
+            {creditsOffered && !applyCreditsChecked && (
+              <>
+                {" "}
+                To use your credits, check &ldquo;Apply credits&rdquo; above.
+              </>
+            )}
+          </p>
         )}
         <Payment
           price={_.isEmpty(cart) ? null : totalPrice}

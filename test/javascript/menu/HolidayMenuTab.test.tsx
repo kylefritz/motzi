@@ -1,6 +1,6 @@
 import React from "react";
 import { expect, mock, test } from "bun:test";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import HolidayMenuTab from "menu/HolidayMenuTab";
@@ -68,6 +68,96 @@ test("Edit Order opens the order form", async () => {
   expect(screen.queryByText("We've got your order!")).toBeNull();
   expect(screen.getByRole("button", { name: "Save changes" })).toBeTruthy();
   expect(screen.queryByTestId("payment-element")).toBeNull();
+});
+
+// Members from their menu-email link chose $0 (pay what you can) and typed
+// their own email; with no uid in the request the server refused them as if
+// they were strangers (error_events #4157, #4158, #4165, #4169).
+async function checkOutAtZero(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(screen.getByTestId("pickup-day-4-1"));
+  await user.click(screen.getByTestId("add-to-cart-4"));
+  const priceInput = screen.getByLabelText<HTMLInputElement>("Price");
+  expect(priceInput.value).toBe("2");
+  // the cart's price is the default; nothing says $0 yet
+  expect(screen.queryByTestId("paying-nothing")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Submit Order" })).toBeNull();
+
+  fireEvent.change(priceInput, { target: { value: "0" } });
+  fireEvent.blur(priceInput, { target: { value: "0" } });
+  expect(screen.getByTestId("paying-nothing").textContent).toContain(
+    "You're paying $0"
+  );
+
+  await user.type(screen.getByLabelText("First Name"), "Holly");
+  await user.type(screen.getByLabelText("Last Name"), "Member");
+  await user.type(screen.getByLabelText("Email"), "kyle@example.com");
+  await user.type(screen.getByLabelText("Phone"), "5550100");
+  await user.click(screen.getByRole("button", { name: "Submit Order" }));
+}
+
+test("error_events #4157: a member's $0 checkout carries their uid", async () => {
+  const user = userEvent.setup();
+  const handleCreateOrder = mock(() => Promise.resolve());
+  renderHolidayMenuTab({ order: false, handleCreateOrder });
+
+  await checkOutAtZero(user);
+
+  expect(handleCreateOrder).toHaveBeenCalledTimes(1);
+  const [sent] = handleCreateOrder.mock.calls[0] as unknown as [
+    Record<string, unknown>,
+  ];
+  expect(sent).toMatchObject({
+    uid: "fake_hashid",
+    email: "kyle@example.com",
+    price: 0,
+    cart: [{ itemId: 4, quantity: 1, pickupDayId: 1 }],
+  });
+});
+
+test("a guest's $0 checkout has no uid", async () => {
+  const user = userEvent.setup();
+  const handleCreateOrder = mock(() => Promise.resolve());
+  renderHolidayMenuTab({ order: false, user: false, handleCreateOrder });
+
+  await checkOutAtZero(user);
+
+  expect(handleCreateOrder).toHaveBeenCalledTimes(1);
+  const [sent] = handleCreateOrder.mock.calls[0] as unknown as [
+    Record<string, unknown>,
+  ];
+  expect(sent.price).toBe(0);
+  expect("uid" in sent).toBe(false);
+});
+
+test("at $0 with credits that could pay, the note points to Apply credits", async () => {
+  const user = userEvent.setup();
+  renderHolidayMenuTab({ order: false });
+
+  // a subscriber bread: the member's credits can pay for it
+  await user.click(screen.getByTestId("pickup-day-3-1"));
+  await user.click(screen.getByTestId("add-to-cart-3"));
+  expect(screen.getByTestId("apply-credits")).toBeTruthy();
+
+  const priceInput = screen.getByLabelText<HTMLInputElement>("Price");
+  fireEvent.change(priceInput, { target: { value: "0" } });
+  fireEvent.blur(priceInput, { target: { value: "0" } });
+  expect(screen.getByTestId("paying-nothing").textContent).toContain(
+    "check “Apply credits” above"
+  );
+});
+
+test("at $0 with nothing credits can pay for, no Apply credits hint", async () => {
+  const user = userEvent.setup();
+  renderHolidayMenuTab({ order: false });
+
+  await user.click(screen.getByTestId("pickup-day-4-1"));
+  await user.click(screen.getByTestId("add-to-cart-4"));
+  const priceInput = screen.getByLabelText<HTMLInputElement>("Price");
+  fireEvent.change(priceInput, { target: { value: "0" } });
+  fireEvent.blur(priceInput, { target: { value: "0" } });
+  expect(screen.getByTestId("paying-nothing").textContent).not.toContain(
+    "Apply credits"
+  );
 });
 
 // error_events #4145, #4146, #4147, #4148: a guest paid with a member's email,
