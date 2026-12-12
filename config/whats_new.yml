@@ -27,7 +27,7 @@ entries:
     audience: members
     href: /menu#holiday
     highlight: holiday-apply-credits
-    prs: [ PRNUM ]
+    prs: [ 571 ]
     landed_by: [ kylefritz ]
     screenshots:
       - file: credits-on.webp
