@@ -196,6 +196,10 @@ export default function Marketplace({
     return (
       <>
         <Title menu={menu} />
+        {/* a week left blank on purpose says where to order instead */}
+        <div data-whats-new="empty-menu-note">
+          <BakersNote note={menu.menuNote} />
+        </div>
         <p className="text-center my-5" data-testid="nothing-on-sale">
           Nothing's on sale right now. Check back soon!
         </p>

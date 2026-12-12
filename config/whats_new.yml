@@ -18,6 +18,21 @@
 
 entries:
   - date: 2026-12-12
+    title: A blank weekly menu still shows its note
+    body: >-
+      When a week's menu is left empty on purpose (say the holiday menu covers it), its menu note
+      now shows to people who aren't signed in, on phones too, above "Nothing's on sale right now."
+      Use it to point them to the right tab.
+    audience: admins
+    href: /menu
+    highlight: empty-menu-note
+    prs: [ 573 ]
+    landed_by: [ kylefritz ]
+    screenshots:
+      - file: note-on-phone.webp
+        alt: "The Weekly tab on a phone with no items: under Ordering is closed, the note says to click the Holiday order tab to order for this week"
+
+  - date: 2026-12-12
     title: Your credits apply on their own
     body: >-
       On the holiday menu, your credits now pay for the breads you'd get with your subscription

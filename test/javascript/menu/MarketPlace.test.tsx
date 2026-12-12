@@ -38,6 +38,14 @@ test("noItems: guests get a short line instead of a blank page", () => {
   expect(screen.queryByLabelText("Email")).toBeNull();
 });
 
+// A weekly menu left blank on purpose (the holiday menu covers that week)
+// still shows its note, which says where to order (Maya, Dec 2026).
+test("noItems: the menu note still shows", () => {
+  const { container } = renderMenu({ order: false, user: false, items: [] });
+  const note = container.querySelector(".bakers-note");
+  expect(note?.textContent).toContain("menu note copy");
+});
+
 test("payWhatYouCan false", () => {
   const { unmount } = renderMenu({ enablePayWhatYouCan: true });
   expect(screen.getByLabelText("Price")).toBeTruthy();
