@@ -338,6 +338,12 @@ export default function Marketplace({
           >
             You&apos;re paying $0 for this order. To pay by card, change the
             amount above.
+            {creditsOffered && !applyCreditsChecked && (
+              <>
+                {" "}
+                To use your credits, check &ldquo;Apply credits&rdquo; above.
+              </>
+            )}
           </p>
         )}
         <Payment

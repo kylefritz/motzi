@@ -128,3 +128,34 @@ test("a guest's $0 checkout has no uid", async () => {
   expect(sent.price).toBe(0);
   expect("uid" in sent).toBe(false);
 });
+
+test("at $0 with credits that could pay, the note points to Apply credits", async () => {
+  const user = userEvent.setup();
+  renderHolidayMenuTab({ order: false });
+
+  // a subscriber bread: the member's credits can pay for it
+  await user.click(screen.getByTestId("pickup-day-3-1"));
+  await user.click(screen.getByTestId("add-to-cart-3"));
+  expect(screen.getByTestId("apply-credits")).toBeTruthy();
+
+  const priceInput = screen.getByLabelText<HTMLInputElement>("Price");
+  fireEvent.change(priceInput, { target: { value: "0" } });
+  fireEvent.blur(priceInput, { target: { value: "0" } });
+  expect(screen.getByTestId("paying-nothing").textContent).toContain(
+    "check “Apply credits” above"
+  );
+});
+
+test("at $0 with nothing credits can pay for, no Apply credits hint", async () => {
+  const user = userEvent.setup();
+  renderHolidayMenuTab({ order: false });
+
+  await user.click(screen.getByTestId("pickup-day-4-1"));
+  await user.click(screen.getByTestId("add-to-cart-4"));
+  const priceInput = screen.getByLabelText<HTMLInputElement>("Price");
+  fireEvent.change(priceInput, { target: { value: "0" } });
+  fireEvent.blur(priceInput, { target: { value: "0" } });
+  expect(screen.getByTestId("paying-nothing").textContent).not.toContain(
+    "Apply credits"
+  );
+});
