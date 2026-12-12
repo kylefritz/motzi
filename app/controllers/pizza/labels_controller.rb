@@ -5,6 +5,7 @@ class Pizza::LabelsController < Pizza::BaseController
 
   def show
     @day = params[:day].present? ? preorder_days.find(params[:day]) : PizzaKitchen.default_day
+    return redirect_to_start_a_week if !@day && PizzaKitchen.menus.none?
     return redirect_to(pizza_kitchen_path, alert: "No pizza nights yet.") unless @day
 
     @menu = @day.menu

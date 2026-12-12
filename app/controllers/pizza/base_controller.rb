@@ -55,6 +55,14 @@ class Pizza::BaseController < ApplicationController
   end
   helper_method :kitchen_tab_path
 
+  # Before the first pizza week there's nothing for Orders, Labels or
+  # Accounting to show: send the chef to start one, with a nudge rather than
+  # a red error (it isn't one).
+  def redirect_to_start_a_week
+    redirect_to new_pizza_kitchen_week_path,
+                notice: "No pizza weeks yet. Start one here, then add a night, pizzas and toppings."
+  end
+
   # The header shows the week's name (Pizza Mazone)
   def kitchen_title
     @menu&.name.presence || PizzaKitchen.default_menu&.name.presence || "Pizza night"

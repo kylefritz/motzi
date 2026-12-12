@@ -17,6 +17,6 @@
     </label>
     <%= f.submit "Create week", class: "pk-btn pk-btn-primary pk-btn-block" %>
   <% end %>
-  <p class="pk-small pk-soft">Next, copy last week or add nights, pizzas and toppings.</p>
+  <p class="pk-small pk-soft">Next, <%= PizzaKitchen.menus.exists? ? "copy last week or add nights, pizzas and toppings." : "add a night with its pickup times, then your pizzas and toppings." %></p>
 </div>
 <%= vite_typescript_tag "week_picker" %>

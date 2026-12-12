@@ -12,6 +12,7 @@ class Pizza::TonightController < Pizza::BaseController
     else PizzaKitchen.default_day
     end
     unless @day
+      return redirect_to_start_a_week if PizzaKitchen.menus.none?
       return redirect_to(picked ? pizza_kitchen_week_path(picked) : pizza_kitchen_path,
                          alert: "No pizza nights #{picked ? 'that week' : 'yet'}. Add one under Days & times.")
     end
