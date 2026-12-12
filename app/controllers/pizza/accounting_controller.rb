@@ -7,7 +7,7 @@ class Pizza::AccountingController < Pizza::BaseController
 
   def show
     @menu = params[:week].present? ? PizzaKitchen.menus.find(params[:week]) : PizzaKitchen.default_accounting_menu
-    return redirect_to(pizza_kitchen_path, alert: "No pizza weeks yet.") unless @menu
+    return redirect_to_start_a_week unless @menu
 
     @accounting = PizzaKitchen.accounting(@menu)
     @earlier, @later = PizzaKitchen.neighbors(@menu)
