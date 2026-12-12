@@ -93,13 +93,16 @@ type DaysProps = {
 function Days({ menu, cart, rmCartItem }: DaysProps) {
   const { isClosed } = useDeadlineContext();
 
-  const cartPickupDays = new Set(cart.map(({ pickupDayId }) => pickupDayId));
-  const pickupDays = menu.pickupDays.filter(({ id: pickupDayId }) =>
-    cartPickupDays.has(pickupDayId)
-  );
   const [items, payItForward] = _.partition(
     cart,
     ({ itemId }) => itemId !== PAY_IT_FORWARD_ID
+  );
+  // A placed order files Pay It Forward under a pickup day too; that day
+  // gets no heading of its own unless something is picked up on it (a lone
+  // "Thursday 12/17" over nothing read like a pickup).
+  const cartPickupDays = new Set(items.map(({ pickupDayId }) => pickupDayId));
+  const pickupDays = menu.pickupDays.filter(({ id: pickupDayId }) =>
+    cartPickupDays.has(pickupDayId)
   );
 
   // "Wednesday", or "Wednesday 12/23" when the menu spans weeks (holiday)

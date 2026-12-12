@@ -267,4 +267,39 @@ describe("installGlobalErrorReporter", () => {
       context: { kind: "unhandledrejection" },
     });
   });
+
+  test("skips the opaque 'Script error.' a cross-origin script raises", async () => {
+    const { installGlobalErrorReporter, isOpaqueCrossOriginError } =
+      await loadReporter();
+    installGlobalErrorReporter();
+
+    // what the browser hands over for a Turnstile/Stripe iframe script
+    window.dispatchEvent(
+      new window.ErrorEvent("error", {
+        message: "Script error.",
+        filename: "",
+        lineno: 0,
+        colno: 0,
+      })
+    );
+    expect(requests().map((r) => r.body.message)).not.toContain(
+      "Script error."
+    );
+
+    // the same words with a file or an error are still ours to look at
+    expect(
+      isOpaqueCrossOriginError({
+        message: "Script error.",
+        filename: "https://motzibread.com/vite/assets/menu.js",
+        error: null,
+      })
+    ).toBe(false);
+    expect(
+      isOpaqueCrossOriginError({
+        message: "Script error.",
+        filename: "",
+        error: new Error("Script error."),
+      })
+    ).toBe(false);
+  });
 });
