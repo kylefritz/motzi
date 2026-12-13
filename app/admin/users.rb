@@ -179,7 +179,7 @@ ActiveAdmin.register User do
     # top. The form is the React island in packs/credits; it reloads the page,
     # which brings the new balance up in "At a glance".
     panel "Add credits", id: "add-credits", class: "ap-add-credit" do
-      render partial: "admin/credit_items/form"
+      render partial: "admin/credit_items/form", locals: { member_name: user.first_name.presence || user.name }
     end
 
     panel "Orders", id: "orders" do

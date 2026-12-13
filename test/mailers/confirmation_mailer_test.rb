@@ -108,6 +108,32 @@ class ConfirmationMailerTest < ActionMailer::TestCase
     assert_in_both email, "youre great", "Setting.pickup_instructions"
   end
 
+  test "credits_added_email says what was added, the memo and the new balance" do
+    user = users(:kyle)
+    credit_item = user.credit_items.create!(quantity: 3, memo: "Sorry about the burnt loaf")
+
+    email = ConfirmationMailer.with(credit_item: credit_item).credits_added_email
+    assert_emails(1) { email.deliver_now }
+
+    assert_equal [ user.email ], email.to
+    assert_equal "We added 3 credits to your account - #{Setting.shop.name}", email.subject
+    assert_in_both email, "We added 3 credits to your account!"
+    assert_in_both email, "Sorry about the burnt loaf"
+    balance = user.credits
+    assert_in_both email, "#{balance} #{'credit'.pluralize(balance)}"
+  end
+
+  test "credits_added_email words a negative adjustment as taking credits off" do
+    credit_item = users(:kyle).credit_items.create!(quantity: -1)
+
+    email = ConfirmationMailer.with(credit_item: credit_item).credits_added_email
+    email.deliver_now
+
+    assert_equal "We adjusted your credits - #{Setting.shop.name}", email.subject
+    assert_in_both email, "We took 1 credit off your account."
+    refute_includes email.text_part.body.to_s, "Note from us"
+  end
+
   private
 
   # test env uses :null_store, which never reports a key as existing, so the

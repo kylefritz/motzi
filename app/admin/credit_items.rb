@@ -16,6 +16,17 @@ ActiveAdmin.register CreditItem do
       f.input :user_id, as: :user_picker, label: "Member"
       f.input :memo
       f.input :quantity
+      # Not a column: create reads params[:notify_member] (the user page's
+      # React form posts the same top-level key).
+      if f.object.new_record?
+        li class: "boolean input optional", id: "notify_member_input", "data-whats-new": "credit-notice" do
+          # Plain tags: `label` and `input` here would be the form builder's
+          text_node(label_tag("notify_member") do
+            safe_join([ check_box_tag("notify_member", "1", false), " Email the member about it" ])
+          end)
+          para "They get the quantity, the memo and their new balance.", class: "inline-hints"
+        end
+      end
     end
     f.actions
   end
@@ -39,7 +50,8 @@ ActiveAdmin.register CreditItem do
 
   controller do
     def create
-      super do |success, failure|
+      super do |success, _failure|
+        notify_member if resource.persisted?
         success.html do
           if resource.persisted?
             ActivityEvent.log(
@@ -53,6 +65,17 @@ ActiveAdmin.register CreditItem do
           redirect_to resource_path
         end
       end
+    end
+
+    private
+
+    # "Email the member about it" was ticked: tell them what changed and
+    # their new balance. A zero adjustment has nothing to say.
+    def notify_member
+      return unless ActiveModel::Type::Boolean.new.cast(params[:notify_member])
+      return if resource.quantity.to_i.zero?
+
+      ConfirmationMailer.with(credit_item: resource).credits_added_email.deliver_later
     end
   end
 end

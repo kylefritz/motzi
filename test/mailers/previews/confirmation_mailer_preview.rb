@@ -18,4 +18,11 @@ class ConfirmationMailerPreview < ApplicationMailerPreview
 
     ConfirmationMailer.with(credit_item: credit_item).credit_email
   end
+
+  def credits_added_email
+    credit_item = CreditItem.where("quantity > 0").last
+    return missing("No CreditItems found.") unless credit_item
+
+    ConfirmationMailer.with(credit_item: credit_item).credits_added_email
+  end
 end

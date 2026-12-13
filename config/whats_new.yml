@@ -18,6 +18,23 @@
 
 entries:
   - date: 2026-12-12
+    title: Email a member when you add credits
+    body: >-
+      Adding credits on a member's page (or under Credits → Items) now has a box to email the member
+      about it. Tick it and they get a short email with how many credits you added, your memo, and their
+      new balance. It's off unless you tick it.
+    audience: admins
+    href: /admin/credit_items/new
+    highlight: credit-notice
+    prs: [ 574 ]
+    landed_by: [ kylefritz ]
+    screenshots:
+      - file: checkbox.webp
+        alt: "The Add credits panel on a member's page: Memo and Quantity boxes, then an unticked box, Email Demo about it"
+      - file: email.webp
+        alt: "The email: Credits added. We added 3 credits to your account! A note from us, Your balance 3 credits, and a See this week's menu button"
+
+  - date: 2026-12-12
     title: A blank weekly menu still shows its note
     body: >-
       When a week's menu is left empty on purpose (say the holiday menu covers it), its menu note
