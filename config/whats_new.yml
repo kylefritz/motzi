@@ -18,6 +18,17 @@
 
 entries:
   - date: 2026-12-12
+    title: Email a member a credit reminder
+    body: >-
+      A member's page has a new button in the Credits panel, "Email <name> a credit reminder". It
+      sends them their balance with a link to their menu, and if they're low or out, where to buy
+      more. It shows up under their Emails and as a comment on their page.
+    audience: admins
+    href: /admin/users
+    example: own_member_page
+    highlight: credit-reminder
+
+  - date: 2026-12-12
     title: Email a member when you add credits
     body: >-
       Adding credits on a member's page (or under Credits → Items) now has a box to email the member

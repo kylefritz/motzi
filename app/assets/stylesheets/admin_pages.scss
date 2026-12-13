@@ -320,6 +320,14 @@ body.active_admin .status_tag.ap-tag {
   white-space: nowrap;
 }
 
+// ── Credits panel: "Email … a credit reminder" under the balance ──
+.ap-credit-reminder {
+  margin: 0 0 16px;
+  form {
+    display: inline;
+  }
+}
+
 // ── Add credits: the React form (packs/credits) laid out as one row ──
 body.active_admin .ap-add-credit {
   summary {
