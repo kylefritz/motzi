@@ -297,15 +297,19 @@ module PizzaKitchen
   # collected that money when the credits were bought); `by_card` and
   # `by_credits` split the sales so both are visible. Motzi keeps cut_percent
   # of the sales and the chef gets the rest. Stripe's fees aren't taken out.
+  # Comped orders (on the house) aren't sales: they're counted on their own,
+  # at menu prices, and the payout leaves them out.
   Accounting = Struct.new(:menu, :orders, :pies, :pizzas, :toppings, :pizza_total, :topping_total,
                           :sales, :by_card, :by_credits, :credits_spent, :charged,
-                          :cut_percent, :cut, :payout, keyword_init: true)
+                          :cut_percent, :cut, :payout, :comp_orders, :comp_pies, :comp_value,
+                          keyword_init: true)
   # name, count (pies or toppings), each (the price, or nil when it varied), total
   AccountingLine = Struct.new(:name, :count, :each_price, :total, keyword_init: true)
 
   def accounting(menu)
-    lines = OrderItem.joins(:order).where(orders: { menu_id: menu.id })
-                     .includes(:item, :order, order_item_modifiers: :modifier).to_a
+    all_lines = OrderItem.joins(:order).where(orders: { menu_id: menu.id })
+                         .includes(:item, :order, order_item_modifiers: :modifier).to_a
+    comps, lines = all_lines.partition { |line| line.order.comped? }
 
     pies = Hash.new { |h, k| h[k] = [] }
     toppings = Hash.new { |h, k| h[k] = [] }
@@ -338,7 +342,9 @@ module PizzaKitchen
       topping_total: topping_lines.sum(BigDecimal("0"), &:total),
       sales: sales, by_card: by_card, by_credits: by_credits, credits_spent: credits_spent,
       charged: menu.orders.sum(:stripe_charge_amount),
-      cut_percent: cut_percent, cut: cut, payout: sales - cut
+      cut_percent: cut_percent, cut: cut, payout: sales - cut,
+      comp_orders: comps.map(&:order_id).uniq.size, comp_pies: comps.sum(&:quantity),
+      comp_value: comps.sum(BigDecimal("0")) { |line| line.price * line.quantity }
     )
   end
 

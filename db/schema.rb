@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_11_170000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_13_010000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pg_stat_statements"
@@ -474,6 +474,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_170000) do
     t.datetime "picked_up_at"
     t.datetime "service_edit_until"
     t.datetime "kitchen_seen_at"
+    t.boolean "comped", default: false, null: false
+    t.bigint "comped_by_id"
+    t.index [ "comped_by_id" ], name: "index_orders_on_comped_by_id"
     t.index [ "menu_id", "pickup_slot_at" ], name: "index_orders_on_menu_id_and_pickup_slot_at"
     t.index [ "menu_id" ], name: "index_orders_on_menu_id"
     t.index [ "stripe_payment_intent_id" ], name: "index_orders_on_stripe_payment_intent_id", unique: true, where: "(stripe_payment_intent_id IS NOT NULL)"
@@ -709,6 +712,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_170000) do
     t.integer "sign_in_count", default: 0, null: false
     t.datetime "updated_at", null: false
     t.boolean "pizza_chef", default: false, null: false
+    t.boolean "free_pizza", default: false, null: false
     t.datetime "whats_new_seen_at"
     t.index "lower((first_name)::text), lower((last_name)::text)", name: "index_users_on_LOWER_first_name_LOWER_last_name"
     t.index [ "email" ], name: "index_users_on_email", unique: true
@@ -739,6 +743,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_170000) do
   add_foreign_key "modifiers", "menus"
   add_foreign_key "order_item_modifiers", "modifiers"
   add_foreign_key "order_item_modifiers", "order_items"
+  add_foreign_key "orders", "users", column: "comped_by_id"
   add_foreign_key "solid_queue_batch_executions", "solid_queue_batches", column: "batch_id", on_delete: :cascade
   add_foreign_key "solid_queue_batch_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade
   add_foreign_key "solid_queue_blocked_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade

@@ -82,7 +82,11 @@
 </section>
 
 <section class="pk-card" id="pickups" data-live>
-  <h2 class="pk-title">Pickups</h2>
+  <div class="pk-row pk-row-baseline">
+    <h2 class="pk-title">Pickups</h2>
+    <%= link_to "Comp an order", new_pizza_kitchen_week_comp_path(@menu, day_id: @day.id), class: "pk-btn",
+                id: "comp-order-link", data: { "whats-new": "pizza-comp-order" } %>
+  </div>
   <% if @slots.empty? %>
     <p class="pk-soft">No pickup times set for this night.</p>
   <% end %>
@@ -134,8 +138,23 @@
                 <a href="tel:<%= user.phone.gsub(/[^\d+]/, "") %>" class="pk-small pk-link"><%= number_to_phone(user.phone) %></a>
               <% end %>
               <span class="pk-caption-soft">
-                <%= order.stripe_charge_amount.nil? ? "Paid with #{pluralize(order.credits, 'credit')}" : "Paid by card #{number_to_currency(order.stripe_charge_amount)}" %>
+                <% if order.comped? %>
+                  On the house<%= " (comped by #{PizzaKitchen.short_name(order.comped_by)})" if order.comped_by && order.comped_by != user %>
+                <% else %>
+                  <%= order.stripe_charge_amount.nil? ? "Paid with #{pluralize(order.credits, 'credit')}" : "Paid by card #{number_to_currency(order.stripe_charge_amount)}" %>
+                <% end %>
               </span>
+              <% if user.no_email? %>
+                <details class="pk-move" id="email-<%= order.id %>-details">
+                  <summary>Add their email</summary>
+                  <%= form_with url: pizza_kitchen_order_email_path(order, day_id: @day.id), method: :patch, class: "pk-move-form" do %>
+                    <label class="pk-visually-hidden" for="email-<%= order.id %>">Email for <%= user.name %></label>
+                    <input type="email" name="email" id="email-<%= order.id %>" class="pk-input" required placeholder="name@example.com">
+                    <button type="submit" class="pk-btn pk-btn-primary">Save</button>
+                    <span class="pk-caption-soft">Their orders go with it. If they already have a Motzi account, the orders move to it.</span>
+                  <% end %>
+                </details>
+              <% end %>
               <% if @day.slotted? %>
                 <details class="pk-move" data-whats-new="pizza-move-order" id="move-<%= order.id %>-details">
                   <summary>Move to another time</summary>

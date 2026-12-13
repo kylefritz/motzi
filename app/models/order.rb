@@ -3,6 +3,8 @@ class Order < ApplicationRecord
   belongs_to :menu
   has_many :order_items, dependent: :destroy
   has_many :items, through: :order_items
+  # On the house (pizza comps): nobody paid, and the chef's payout leaves it out
+  belongs_to :comped_by, class_name: "User", optional: true
   has_paper_trail ignore: VersionPolicy::ORDER_IGNORE
   visitable :ahoy_visit
   scope :with_comments, -> { where("COALESCE(TRIM(comments), '') <> ''",) }
@@ -12,6 +14,8 @@ class Order < ApplicationRecord
   # (app/sql_queries/_user_credits.sql.erb, User#credit_ledger).
   scope :marketplace, -> { where("stripe_charge_amount is not NULL") }
   scope :subscriber, -> { where("stripe_charge_amount is NULL") }
+  scope :comped, -> { where(comped: true) }
+  scope :not_comped, -> { where(comped: false) }
   # Orders that took credits from a balance: credit orders, and card orders
   # that applied credits to some lines (Order#credits_used).
   scope :spent_credits, -> {
@@ -94,8 +98,18 @@ class Order < ApplicationRecord
     stripe_charge_amount.present? && applied_credits?
   end
 
-  # "3 credits", "3 credits + $12.00 on card" or "$12.00 on card"
+  # How a pizza order was paid for, as the Pizza tab names it: "comp" (on the
+  # house), "credits", or "card"
+  def paid_with
+    return "comp" if comped?
+
+    stripe_charge_amount.nil? ? "credits" : "card"
+  end
+
+  # "3 credits", "3 credits + $12.00 on card", "$12.00 on card" or "On the house"
   def payment_summary
+    return "On the house" if comped?
+
     card = "#{ActiveSupport::NumberHelper.number_to_currency(stripe_charge_amount)} on card" if stripe_charge_amount
     credits = "#{credits_used} #{'credit'.pluralize(credits_used)}" if stripe_charge_amount.nil? || mixed_payment?
     [ credits, card ].compact.join(" + ")

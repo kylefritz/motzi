@@ -10,8 +10,9 @@
 #   current_menu     the menu builder for this week's menu (Setting.menu_id)
 #   mixed_order      the newest holiday order paid partly with credits, partly by card
 #   whats_new_page   the reader's own What's New page (the pizza kitchen's tab for a chef)
+#   own_user_edit    the reader's own account form in admin (where Free pizza is)
 class WhatsNewExamples
-  KINDS = %w[stocked_item movable_order current_menu pickup_list mixed_order whats_new_page].freeze
+  KINDS = %w[stocked_item movable_order current_menu pickup_list mixed_order whats_new_page own_user_edit].freeze
 
   def initialize(user)
     @user = user
@@ -27,6 +28,7 @@ class WhatsNewExamples
     when "pickup_list" then (day = pickup_list) && "/admin/pickup_days/#{day.id}"
     when "mixed_order" then (order = mixed_order) && "/admin/orders/#{order.id}"
     when "whats_new_page" then @user&.is_admin? ? "/admin/whats_new" : "/admin/pizza/whats_new"
+    when "own_user_edit" then @user && "/admin/users/#{@user.id}/edit"
     else raise ArgumentError, "unknown What's New example #{entry.example.inspect}"
     end
   end

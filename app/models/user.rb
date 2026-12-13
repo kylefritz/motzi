@@ -5,6 +5,9 @@ class User < ApplicationRecord
   has_many :credit_items, dependent: :destroy
   has_many :messages, class_name: "Ahoy::Message", as: :user
   has_many :orders, dependent: :destroy
+  # pizza orders this user put on the house (kitchen comps)
+  has_many :comped_orders, class_name: "Order", foreign_key: :comped_by_id, inverse_of: :comped_by,
+                           dependent: :nullify
   has_many :order_items, through: :orders
   has_many :visits, class_name: "Ahoy::Visit"
   # Toggling marketing preview is UI state, not a content change worth a version.
@@ -133,6 +136,70 @@ class User < ApplicationRecord
           _, message = MailerliteSubscriber.subscribe(user)
           ActiveAdmin::Comment.create!(body: message, namespace: "admin", resource: user, author: User.system)
         end
+      end
+    end
+  end
+
+  # --- Customers without an email (pizza comps) ---
+  #
+  # The kitchen can comp pizza for someone who never gave an email. They still
+  # need an account so their orders are theirs: it gets a placeholder address
+  # on NO_EMAIL_DOMAIN (.invalid is reserved and never delivers), and
+  # NoEmailInterceptor drops any mail to it. Comping them again with the same
+  # phone finds the same account; once they give an email, #claim_email!
+  # moves their orders to it.
+  NO_EMAIL_DOMAIN = "no-email.invalid"
+
+  def no_email?
+    email.to_s.end_with?("@#{NO_EMAIL_DOMAIN}")
+  end
+
+  def self.no_email_address?(address)
+    address.to_s.strip.downcase.end_with?("@#{NO_EMAIL_DOMAIN}")
+  end
+
+  # Digits only, without a leading US 1, so "(410) 555-1234" matches "4105551234"
+  def self.phone_digits(phone)
+    digits = phone.to_s.gsub(/\D/, "")
+    digits.length == 11 && digits.start_with?("1") ? digits[1..] : digits
+  end
+
+  # An earlier no-email customer with this phone number, if any
+  def self.find_no_email_by_phone(phone)
+    digits = phone_digits(phone)
+    return if digits.length < 7
+
+    where("email LIKE ?", "%@#{NO_EMAIL_DOMAIN}")
+      .where("regexp_replace(regexp_replace(COALESCE(phone, ''), '\\D', '', 'g'), '^1(\\d{10})$', '\\1') = ?", digits)
+      .first
+  end
+
+  def self.create_no_email!(first_name:, last_name:, phone:)
+    create!(first_name: first_name, last_name: last_name, phone: phone.presence,
+            email: "pizza-#{SecureRandom.hex(6)}@#{NO_EMAIL_DOMAIN}",
+            receive_weekly_menu: false, receive_havent_ordered_reminder: false,
+            receive_day_of_reminder: false, mailing_list: false)
+  end
+
+  # A no-email customer gives their email. If a member already has it, their
+  # orders move to that member and this placeholder account goes; otherwise
+  # this account takes the email. Returns the account that has the orders now.
+  def claim_email!(address)
+    raise ArgumentError, "only a customer without an email can claim one" unless no_email?
+
+    address = address.to_s.strip.downcase
+    raise ActiveRecord::RecordInvalid.new(self) if address.blank? || User.no_email_address?(address)
+
+    transaction do
+      if (member = User.find_by(email: address))
+        orders.update_all(user_id: member.id)
+        member.update!(phone: phone) if member.phone.blank? && phone.present?
+        orders.reset
+        destroy!
+        member
+      else
+        update!(email: address, receive_day_of_reminder: true)
+        self
       end
     end
   end

@@ -162,9 +162,10 @@ const member = {
   hasPhone: true,
   credits: 10,
   canPayWithCredits: true,
+  freePizza: false,
 };
 
-const placed = (paidWith: "card" | "credits") => ({
+const placed = (paidWith: "card" | "credits" | "comp") => ({
   id: 77,
   pickupSlotAt: "2099-12-10T18:20:00-05:00",
   comments: "light on the sauce",
@@ -635,6 +636,34 @@ test("a member can pay with credits", async () => {
   const confirmation = await screen.findByTestId("pizza-confirmation");
   expect(confirmation.textContent).toContain("Paid with 9 credits.");
   expect(onRefresh).toHaveBeenCalledTimes(1);
+});
+
+test("a member with free pizza orders on the house", async () => {
+  response = { ...pizzaJson(), member: { ...member, freePizza: true } };
+  postResult = () =>
+    Promise.resolve({ data: { ...response, placedOrder: placed("comp") } });
+  const user = userEvent.setup();
+  await renderTab();
+
+  const payWith = screen.getByRole("radiogroup", { name: "Pay with" });
+  const comp = screen.getByTestId("pizza-pay-comp");
+  expect(comp.getAttribute("aria-checked")).toBe("true");
+  expect(within(payWith).getAllByRole("radio")).toHaveLength(3);
+
+  await user.click(slot("20"));
+  await user.click(more("Plain Red"));
+  expect(screen.getByTestId("pizza-bar").textContent).toContain("On the house");
+
+  await act(async () => {
+    await user.click(screen.getByRole("button", { name: "Place order" }));
+  });
+  await waitFor(() => expect(postMock).toHaveBeenCalledTimes(1));
+  const [, body] = postMock.mock.calls[0];
+  expect(body).toMatchObject({ payWith: "comp", menuId: 9 });
+  expect(body).not.toHaveProperty("price");
+
+  const confirmation = await screen.findByTestId("pizza-confirmation");
+  expect(confirmation.textContent).toContain("On the house. Nothing to pay.");
 });
 
 test("a member short on credits is told so", async () => {

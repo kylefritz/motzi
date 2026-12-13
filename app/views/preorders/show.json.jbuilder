@@ -90,11 +90,12 @@ if menu
     editable = day.present? && (current_admin_user.present? || now <= day.order_deadline_at || in_grace)
     json.extract! order, :id, :pickup_slot_at, :comments, :stripe_charge_amount
     json.pickup_day_id day&.id
-    json.paid_with order.stripe_charge_amount.nil? ? "credits" : "card"
+    json.paid_with order.paid_with
     json.credits order.stripe_charge_amount.nil? ? order.credits : 0
     json.editable editable
     json.editable_until(in_grace ? order.service_edit_until : nil)
-    json.cancellable editable && (order.stripe_charge_amount.nil? || current_admin_user.present?)
+    # a card order needs a refund; credits come back, and a comp costs nothing
+    json.cancellable editable && (order.stripe_charge_amount.nil? || order.comped? || current_admin_user.present?)
     json.items order_items do |order_item|
       json.name order_item.display_name
       json.extract! order_item, :item_id, :quantity, :price
@@ -119,6 +120,8 @@ json.member do
     json.has_phone member.phone.present?
     json.credits member.credits
     json.can_pay_with_credits Setting.pizza_credits?
+    # pizza on the house (users.free_pizza): "On the house" instead of paying
+    json.free_pizza member.free_pizza?
   else
     json.null!
   end
@@ -130,7 +133,7 @@ json.placed_order do
     # placed during service: it may be changed until then
     json.editable_until(placed_order.in_service_grace?(now) ? placed_order.service_edit_until : nil)
     json.email placed_order.user.email
-    json.paid_with placed_order.stripe_charge_amount.nil? ? "credits" : "card"
+    json.paid_with placed_order.paid_with
     json.credits placed_order.stripe_charge_amount.nil? ? placed_order.credits : 0
     json.items placed_order.order_items.includes(:item, :modifiers).order(:id) do |order_item|
       json.name order_item.display_name
