@@ -28,6 +28,8 @@ entries:
     audience: chefs
     href: /admin/pizza/tonight
     highlight: pizza-comp-order
+    prs: [ 575 ]
+    landed_by: [ kylefritz ]
 
   - date: 2026-12-12
     title: Free pizza for a member
@@ -39,6 +41,8 @@ entries:
     href: /admin/users
     example: own_user_edit
     highlight: free-pizza
+    prs: [ 575 ]
+    landed_by: [ kylefritz ]
 
   - date: 2026-12-12
     title: A blank weekly menu still shows its note
