@@ -73,7 +73,8 @@ class Pizza::CompsController < Pizza::BaseController
 
   # pies[0][item_id], pies[0][modifier_ids][] ...
   def pies_params
-    params.fetch(:pies, {}).permit!.to_h.values.map do |pie|
+    # numbered keys ("0", "1", ...) are permitted like fields_for rows
+    params.permit(pies: [ :item_id, { modifier_ids: [] } ]).to_h.fetch("pies", {}).values.map do |pie|
       { item_id: pie["item_id"], modifier_ids: Array(pie["modifier_ids"]) }
     end
   end
