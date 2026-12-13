@@ -27,6 +27,13 @@ entries:
     href: /admin/users
     example: own_member_page
     highlight: credit-reminder
+    prs: [ 576 ]
+    landed_by: [ kylefritz ]
+    screenshots:
+      - file: button.webp
+        alt: "The Credits panel on a member's page: Available credits 3, and a button, Email Demo a credit reminder"
+      - file: email.webp
+        alt: "The email for a member with no credits: You're out of credits, how to buy more, and a Buy credits button"
 
   - date: 2026-12-12
     title: Email a member when you add credits
