@@ -30,13 +30,18 @@
           Credits applied: <strong style="color: #2E2927; font-weight: 700;"><%= pluralize(@order.credits_used, "credit") %></strong>
         </mj-text>
         <% end %>
+        <% if @order.comp_link? %>
+        <mj-text padding="0 0 <%= @order.stripe_charge_amount.to_d.positive? ? 6 : 28 %>px 0" font-size="15px" color="#666666" line-height="1.5">
+          Comp applied: <strong style="color: #2E2927; font-weight: 700;"><%= number_to_currency(@order.comp_amount) %></strong>
+        </mj-text>
+        <% end %>
         <% if @order.comped? %>
         <mj-text padding="0 0 28px 0" font-size="15px" color="#666666" line-height="1.5">
           <strong style="color: #2E2927; font-weight: 700;">On the house</strong>: nothing to pay
         </mj-text>
-        <% elsif @order.stripe_charge_amount.present? %>
+        <% elsif @order.stripe_charge_amount.present? && !@order.comp_link_only? %>
         <mj-text padding="0 0 28px 0" font-size="15px" color="#666666" line-height="1.5">
-          <%= @order.applied_credits? ? "On your card" : "Charged" %>: <strong style="color: #2E2927; font-weight: 700;"><%= number_to_currency(@order.stripe_charge_amount) %></strong>
+          <%= @order.applied_credits? || @order.comp_link? ? "On your card" : "Charged" %>: <strong style="color: #2E2927; font-weight: 700;"><%= number_to_currency(@order.stripe_charge_amount) %></strong>
         </mj-text>
         <% end %>
 

@@ -136,6 +136,7 @@ export type MenuResponse = {
     receiveWeeklyMenu: boolean;
     receiveHaventOrderedReminder: boolean;
     receiveDayOfReminder: boolean;
+    compBalance: number;
   } | null;
   order: {
     items: Array<{
@@ -151,6 +152,7 @@ export type MenuResponse = {
     stripeReceiptUrl?: string | null;
     stripeChargeAmount?: number | null;
     creditsUsed: number;
+    compAmount: number;
   } | null;
   bundles: Array<{
     name: string;
@@ -207,6 +209,7 @@ export type MenuResponse = {
     stripeReceiptUrl?: string | null;
     stripeChargeAmount?: number | null;
     creditsUsed: number;
+    compAmount: number;
   } | null;
 };
 
@@ -280,6 +283,7 @@ export type PreorderResponse = {
     pickupSlotAt: null | string;
     comments: null | string;
     stripeChargeAmount: null | number;
+    compAmount: number;
     pickupDayId: null | number;
     paidWith: "credits" | "card" | "comp";
     credits: number;
@@ -301,6 +305,7 @@ export type PreorderResponse = {
     credits: number;
     canPayWithCredits: boolean;
     freePizza: boolean;
+    compBalance: number;
   } | null;
   placedOrder: {
     id: number;
@@ -308,6 +313,7 @@ export type PreorderResponse = {
     comments: null | string;
     stripeReceiptUrl: null | string;
     stripeChargeAmount: null | number;
+    compAmount: number;
     email: string;
     items: Array<{
       name: string;

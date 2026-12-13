@@ -84,8 +84,12 @@
 <section class="pk-card" id="pickups" data-live>
   <div class="pk-row pk-row-baseline">
     <h2 class="pk-title">Pickups</h2>
-    <%= link_to "Comp an order", new_pizza_kitchen_week_comp_path(@menu, day_id: @day.id), class: "pk-btn",
-                id: "comp-order-link", data: { "whats-new": "pizza-comp-order" } %>
+    <span class="pk-row">
+      <%= link_to "Comp an order", new_pizza_kitchen_week_comp_path(@menu, day_id: @day.id), class: "pk-btn",
+                  id: "comp-order-link", data: { "whats-new": "pizza-comp-order" } %>
+      <%= link_to "Comp links", pizza_kitchen_comp_links_path, class: "pk-btn",
+                  id: "comp-links-link", data: { "whats-new": "pizza-comp-links" } %>
+    </span>
   </div>
   <% if @slots.empty? %>
     <p class="pk-soft">No pickup times set for this night.</p>
@@ -140,6 +144,8 @@
               <span class="pk-caption-soft">
                 <% if order.comped? %>
                   On the house<%= " (comped by #{PizzaKitchen.short_name(order.comped_by)})" if order.comped_by && order.comped_by != user %>
+                <% elsif order.comp_link? %>
+                  Comp link: <%= order.payment_summary %>
                 <% else %>
                   <%= order.stripe_charge_amount.nil? ? "Paid with #{pluralize(order.credits, 'credit')}" : "Paid by card #{number_to_currency(order.stripe_charge_amount)}" %>
                 <% end %>

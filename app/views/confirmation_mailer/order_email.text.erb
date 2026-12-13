@@ -4,10 +4,13 @@ Your order: <%= @order.item_list(long_days: true) %>
 <% if @order.applied_credits? %>
 Credits applied: <%= pluralize(@order.credits_used, "credit") %>
 <% end %>
+<% if @order.comp_link? %>
+Comp applied: <%= number_to_currency(@order.comp_amount) %>
+<% end %>
 <% if @order.comped? %>
 On the house: nothing to pay
-<% elsif @order.stripe_charge_amount.present? %>
-<%= @order.applied_credits? ? "On your card" : "You were charged" %>: <%= number_to_currency(@order.stripe_charge_amount) %>
+<% elsif @order.stripe_charge_amount.present? && !@order.comp_link_only? %>
+<%= @order.applied_credits? || @order.comp_link? ? "On your card" : "You were charged" %>: <%= number_to_currency(@order.stripe_charge_amount) %>
 <% end %>
 
 <% @order.pickup_days_with_items.each do |pickup_day| %>

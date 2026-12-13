@@ -1,0 +1,9 @@
+<% content_for :title, "Check your email" %>
+<% content_for :head do %><meta name="robots" content="noindex"><% end %>
+<div class="comp-link-card" id="comp-link-check-email">
+  <%= render "heading" %>
+  <p><strong>It's yours!</strong> That email already has a <%= Setting.shop.name %> account, so we added
+    <%= number_to_currency(@link.amount) %> to it.</p>
+  <p>We just emailed <strong><%= @masked_email %></strong> your link to order. Open it from there and the
+    <%= @link.what %> comes off at checkout.</p>
+</div>

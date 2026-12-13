@@ -155,6 +155,15 @@ ActiveAdmin.register User do
           strong order_count, class: "ap-fact-num"
           span(last_order_at ? "last #{time_ago_in_words(last_order_at)} ago" : "none yet", class: "ap-fact-detail")
         end
+        # comp links given to them (CompLink): what's left to spend
+        if user.comp_links.exists?
+          div class: "ap-fact", id: "comp-balance", "data-whats-new": "comp-balance" do
+            span "Comp left", class: "ap-fact-label"
+            strong number_to_currency(user.comp_balance("bakery") + user.comp_balance("pizza")), class: "ap-fact-num"
+            span(%w[bakery pizza].map { |kind| "#{number_to_currency(user.comp_balance(kind))} #{kind}" }.join(" · "),
+                 class: "ap-fact-detail")
+          end
+        end
         div class: "ap-fact" do
           span "Member since", class: "ap-fact-label"
           strong user.created_at.strftime("%b %Y"), class: "ap-fact-num"
@@ -209,6 +218,7 @@ ActiveAdmin.register User do
               a "Receipt", href: order.stripe_receipt_url, target: "_blank", title: "Stripe Receipt"
             end
             div "+ #{helpers.pluralize(order.credits_used, 'credit')}", title: "Credits applied" if order.mixed_payment?
+            div "+ #{number_to_currency(order.comp_amount)} comp", title: "Comp link" if order.comp_link?
           else
             span pluralize(order.credits, "credit")
           end

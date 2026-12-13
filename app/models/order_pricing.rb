@@ -16,7 +16,8 @@ class OrderPricing
   MAX_ABOVE_MINIMUM = 250
 
   # modifiers are a line's toppings (#449); each adds its price per item.
-  Line = Data.define(:item, :quantity, :pay_what_you_can, :modifiers) do
+  # comp_eligible: a comp link may pay for the line (#comp_eligible_subtotal).
+  Line = Data.define(:item, :quantity, :pay_what_you_can, :modifiers, :comp_eligible) do
     def unit_price
       item.price + modifiers.sum(BigDecimal("0"), &:price)
     end
@@ -55,7 +56,12 @@ class OrderPricing
 
       pay_what_you_can = shop_pay_what_you_can && !menu.preorder? && !fixed_item_ids.include?(item.id)
       line_modifiers = Array(attrs[:modifier_ids]).filter_map { |id| modifiers[id.to_i] }
-      Line.new(item:, quantity: attrs[:quantity].to_i, pay_what_you_can:, modifiers: line_modifiers)
+      # Comp links pay for anything on a pizza menu. On the bakery's menus
+      # only for what Motzi makes: its pay-what-you-can items (whatever the
+      # shop's setting), never a fixed-price item (a vendor's or guest chef's)
+      # or pay it forward.
+      comp_eligible = menu.preorder? || (item.id != Item::PAY_IT_FORWARD_ID && !fixed_item_ids.include?(item.id))
+      Line.new(item:, quantity: attrs[:quantity].to_i, pay_what_you_can:, modifiers: line_modifiers, comp_eligible:)
     end
   end
 
@@ -75,15 +81,43 @@ class OrderPricing
     minimum + MAX_ABOVE_MINIMUM
   end
 
-  def below_minimum?(price)
-    to_cents(price) < to_cents(minimum)
+  def below_minimum?(price, comp: 0)
+    to_cents(price) < to_cents(minimum_after_comp(comp))
   end
 
   # e.g. "The minimum for this order is $60.00 (pizza is a fixed price)"
-  def minimum_message
+  def minimum_message(comp: 0)
     names = fixed_lines.map { |line| line.item.name }.uniq
     reason = names.size == 1 ? "#{names.first} is a fixed price" : "#{names.to_sentence} are fixed prices"
-    "The minimum for this order is #{format_money(minimum)} (#{reason})"
+    after = " after your #{format_money(comp_applied(comp))} comp" if comp_applied(comp).positive?
+    "The minimum for this order is #{format_money(minimum_after_comp(comp))}#{after} (#{reason})"
+  end
+
+  # --- Comp links (CompLink) ---
+
+  # What a comp link may pay for: the whole order on a pizza menu, only
+  # Motzi's own items on the bakery's
+  def comp_eligible_subtotal
+    lines.select(&:comp_eligible).sum(BigDecimal("0"), &:subtotal)
+  end
+
+  # How much of a comp balance this order spends: all it can, up to what the
+  # comp may pay for
+  def comp_applied(balance)
+    [ balance.to_d, comp_eligible_subtotal ].min.clamp(0, nil).round(2)
+  end
+
+  # The card's minimum once the comp is spent. A comp pays fixed-price lines
+  # it may cover first (a pizza; a Motzi item when the shop's pay what you
+  # can is off), since only those set a minimum; a vendor's item is never
+  # covered, so the card always pays at least those.
+  def minimum_after_comp(balance)
+    fixed_eligible = fixed_lines.select(&:comp_eligible).sum(BigDecimal("0"), &:subtotal)
+    minimum - [ comp_applied(balance), fixed_eligible ].min
+  end
+
+  def maximum_after_comp(balance)
+    minimum_after_comp(balance) + MAX_ABOVE_MINIMUM
   end
 
   private

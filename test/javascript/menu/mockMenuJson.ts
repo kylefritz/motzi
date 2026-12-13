@@ -147,6 +147,7 @@ export default function mockMenuJson({
     receiveWeeklyMenu: true,
     receiveHaventOrderedReminder: true,
     receiveDayOfReminder: true,
+    compBalance: 0,
   };
 
   const orderItems: MenuOrderItem[] = [
@@ -175,6 +176,7 @@ export default function mockMenuJson({
     stripeReceiptUrl: null,
     stripeChargeAmount: null,
     creditsUsed: 3,
+    compAmount: 0,
   };
 
   const bundles: CreditBundle[] = [

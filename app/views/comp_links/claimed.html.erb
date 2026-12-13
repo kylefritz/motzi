@@ -1,0 +1,14 @@
+<% content_for :title, "Already claimed" %>
+<% content_for :head do %><meta name="robots" content="noindex"><% end %>
+<div class="comp-link-card" id="comp-link-claimed">
+  <%= render "heading" %>
+  <% if @link.claimed_by %>
+    <p>This link has been claimed by <strong><%= @masked_email %></strong>.
+      If that's you, open the menu from the email we sent you.</p>
+    <%= button_to "Email me my link again", resend_comp_link_path(@link.token), class: "btn btn-outline-primary btn-block",
+                                                                              form: { id: "comp-resend" } %>
+  <% else %>
+    <p>This link has already been claimed.</p>
+  <% end %>
+  <p class="comp-link-hint mt-3">Questions? Email us at <%= mail_to Setting.shop.email_reply_to %>.</p>
+</div>

@@ -18,6 +18,32 @@
 
 entries:
   - date: 2026-12-12
+    title: Comp links
+    body: >-
+      Trade pizza with someone: on Orders, tap Comp links, then New link, and pick a dollar amount. Copy
+      the link or text it to them. They open it, give their name and email, and the dollars come off
+      their pizza orders until they're used up. Comp link dollars stay out of sales and the payout in
+      Accounting, and you can cancel a link any time.
+    audience: chefs
+    href: /admin/pizza/comp_links
+    highlight: pizza-comp-links
+    prs: [ 577 ]
+    landed_by: [ kylefritz ]
+
+  - date: 2026-12-12
+    title: Comp links for trades
+    body: >-
+      Credits → Comp links makes a link worth a dollar amount to send someone you're trading with. They
+      claim it with their email and it comes off their orders at checkout, over as many orders as it
+      takes. A bakery link only pays for what we bake: items from other makers (fixed price) still go on
+      their card. A member's page shows the comp they have left.
+    audience: admins
+    href: /admin/comp_links/new
+    highlight: comp-links
+    prs: [ 577 ]
+    landed_by: [ kylefritz ]
+
+  - date: 2026-12-12
     title: Comp a pizza order
     body: >-
       Put an order on the house from Orders: tap Comp an order, pick someone who's ordered before or

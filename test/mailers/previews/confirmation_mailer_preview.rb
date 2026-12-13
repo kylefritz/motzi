@@ -25,4 +25,11 @@ class ConfirmationMailerPreview < ApplicationMailerPreview
 
     ConfirmationMailer.with(credit_item: credit_item).credits_added_email
   end
+
+  def comp_link_email
+    comp_link = CompLink.claimed.where.not(claimed_by_id: nil).last
+    return missing("No claimed CompLinks found.") unless comp_link
+
+    ConfirmationMailer.with(comp_link: comp_link).comp_link_email
+  end
 end

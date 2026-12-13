@@ -55,6 +55,13 @@ Rails.application.routes.draw do
   # create/update order for a menu
   resources :orders, only: [ :create, :update ]
 
+  # Comp links: someone given dollars to trade opens the link, gives their
+  # name and email, and orders with it (CompLink)
+  get "/comp/:token", to: "comp_links#show", as: :comp_link
+  post "/comp/:token", to: "comp_links#claim", as: :claim_comp_link
+  # "Email me my link again" for a claimed link (goes to the claimer only)
+  post "/comp/:token/resend", to: "comp_links#resend", as: :resend_comp_link
+
   # email preference settings
   resource :email_preferences, only: [ :update ]
 
@@ -108,6 +115,10 @@ Rails.application.routes.draw do
       end
       # Comp an order: pizza on the house for a customer, kept out of the payout
       resources :comps, only: [ :new, :create ]
+    end
+    # Comp links: dollars of pizza to give someone as a link (CompLink)
+    resources :comp_links, only: [ :index, :new, :create, :show ] do
+      post :cancel, on: :member
     end
     # the chef's logo, in the site header on the Pizza tab (every week)
     resource :logo, only: [ :update, :destroy ]

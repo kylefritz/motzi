@@ -1,0 +1,14 @@
+<%# The link to send someone a comp (CompLink): copy it, or text it from the
+    phone. Used by the pizza kitchen and /admin. local: link %>
+<div class="comp-share" id="comp-share" data-whats-new="comp-link-share">
+  <label class="comp-share-label" for="comp-share-url">Send them this link</label>
+  <input type="text" id="comp-share-url" class="comp-share-url" value="<%= link.url %>" readonly
+         onfocus="this.select()">
+  <div class="comp-share-actions">
+    <button type="button" class="comp-share-btn" id="comp-share-copy"
+            onclick="var b=this,i=document.getElementById('comp-share-url');(navigator.clipboard?navigator.clipboard.writeText(i.value):Promise.reject()).then(function(){b.textContent='Copied!'},function(){i.select();document.execCommand('copy');b.textContent='Copied!'});setTimeout(function(){b.textContent='Copy link'},2500)">Copy link</button>
+    <a class="comp-share-btn" id="comp-share-sms" href="sms:?&body=<%= ERB::Util.url_encode(link.message) %>">Text it</a>
+    <a class="comp-share-btn" id="comp-share-email" href="mailto:?subject=<%= ERB::Util.url_encode("#{number_to_currency(link.amount)} of #{link.what} from #{Setting.shop.name}") %>&body=<%= ERB::Util.url_encode(link.message) %>">Email it</a>
+  </div>
+  <p class="comp-share-hint">Anyone with the link can claim it, once. They give their name and email, then order with it.</p>
+</div>

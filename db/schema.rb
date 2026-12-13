@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_13_010000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_13_020000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pg_stat_statements"
@@ -246,6 +246,33 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_13_010000) do
     t.index [ "user_id" ], name: "index_change_requests_on_user_id"
   end
 
+  create_table "comp_links", force: :cascade do |t|
+    t.string "token", null: false
+    t.string "kind", null: false
+    t.decimal "amount", precision: 8, scale: 2, null: false
+    t.string "note"
+    t.string "recipient_name"
+    t.bigint "created_by_id"
+    t.bigint "claimed_by_id"
+    t.datetime "claimed_at"
+    t.datetime "cancelled_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index [ "claimed_by_id" ], name: "index_comp_links_on_claimed_by_id"
+    t.index [ "created_by_id" ], name: "index_comp_links_on_created_by_id"
+    t.index [ "token" ], name: "index_comp_links_on_token", unique: true
+  end
+
+  create_table "comp_redemptions", force: :cascade do |t|
+    t.bigint "comp_link_id", null: false
+    t.bigint "order_id", null: false
+    t.decimal "amount", precision: 8, scale: 2, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index [ "comp_link_id" ], name: "index_comp_redemptions_on_comp_link_id"
+    t.index [ "order_id" ], name: "index_comp_redemptions_on_order_id"
+  end
+
   create_table "contact_messages", force: :cascade do |t|
     t.string "name", null: false
     t.string "email", null: false
@@ -476,6 +503,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_13_010000) do
     t.datetime "kitchen_seen_at"
     t.boolean "comped", default: false, null: false
     t.bigint "comped_by_id"
+    t.decimal "comp_amount", precision: 8, scale: 2, default: "0.0", null: false
     t.index [ "comped_by_id" ], name: "index_orders_on_comped_by_id"
     t.index [ "menu_id", "pickup_slot_at" ], name: "index_orders_on_menu_id_and_pickup_slot_at"
     t.index [ "menu_id" ], name: "index_orders_on_menu_id"
@@ -737,6 +765,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_13_010000) do
   add_foreign_key "analysis_replies", "users"
   add_foreign_key "anomaly_analyses", "users"
   add_foreign_key "change_requests", "users"
+  add_foreign_key "comp_links", "users", column: "claimed_by_id", on_delete: :nullify
+  add_foreign_key "comp_links", "users", column: "created_by_id", on_delete: :nullify
+  add_foreign_key "comp_redemptions", "comp_links"
+  add_foreign_key "comp_redemptions", "orders", on_delete: :cascade
   add_foreign_key "error_events", "users"
   add_foreign_key "menu_item_modifiers", "menu_items"
   add_foreign_key "menu_item_modifiers", "modifiers"

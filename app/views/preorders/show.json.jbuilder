@@ -88,14 +88,16 @@ if menu
     # an order placed during service may change until service_edit_until
     in_grace = order.in_service_grace?(now)
     editable = day.present? && (current_admin_user.present? || now <= day.order_deadline_at || in_grace)
-    json.extract! order, :id, :pickup_slot_at, :comments, :stripe_charge_amount
+    json.extract! order, :id, :pickup_slot_at, :comments, :stripe_charge_amount, :comp_amount
     json.pickup_day_id day&.id
     json.paid_with order.paid_with
     json.credits order.stripe_charge_amount.nil? ? order.credits : 0
     json.editable editable
     json.editable_until(in_grace ? order.service_edit_until : nil)
-    # a card order needs a refund; credits come back, and a comp costs nothing
-    json.cancellable editable && (order.stripe_charge_amount.nil? || order.comped? || current_admin_user.present?)
+    # a card order needs a refund; credits come back, a comp costs nothing,
+    # and a comp link's dollars go back to the link
+    json.cancellable editable && (order.stripe_charge_amount.nil? || order.comped? || order.comp_link_only? ||
+                                  current_admin_user.present?)
     json.items order_items do |order_item|
       json.name order_item.display_name
       json.extract! order_item, :item_id, :quantity, :price
@@ -122,6 +124,8 @@ json.member do
     json.can_pay_with_credits Setting.pizza_credits?
     # pizza on the house (users.free_pizza): "On the house" instead of paying
     json.free_pizza member.free_pizza?
+    # comp link dollars left for pizza (CompLink), taken off at checkout
+    json.comp_balance member.comp_balance("pizza")
   else
     json.null!
   end
@@ -129,7 +133,7 @@ end
 
 json.placed_order do
   if placed_order
-    json.extract! placed_order, :id, :pickup_slot_at, :comments, :stripe_receipt_url, :stripe_charge_amount
+    json.extract! placed_order, :id, :pickup_slot_at, :comments, :stripe_receipt_url, :stripe_charge_amount, :comp_amount
     # placed during service: it may be changed until then
     json.editable_until(placed_order.in_service_grace?(now) ? placed_order.service_edit_until : nil)
     json.email placed_order.user.email

@@ -36,6 +36,12 @@ class Rack::Attack
   throttle("feedback per ip", limit: 5, period: 1.hour) do |req|
     req.ip if req.post? && path_matches?(req, "/api/feedbacks")
   end
+
+  # Claiming a comp link (and "Email me my link again") creates accounts and
+  # sends mail from a public page.
+  throttle("comp link posts per ip", limit: 10, period: 1.hour) do |req|
+    req.ip if req.post? && req.path.start_with?("/comp/")
+  end
 end
 
 Rack::Attack.blocklisted_responder = ->(_req) { [ 404, { "Content-Type" => "text/plain" }, [ "Not Found" ] ] }

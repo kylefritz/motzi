@@ -108,7 +108,8 @@
         "breadsPerWeek",
         "receiveWeeklyMenu",
         "receiveHaventOrderedReminder",
-        "receiveDayOfReminder"
+        "receiveDayOfReminder",
+        "compBalance"
       ],
       "properties": {
         "id": { "type": "integer" },
@@ -125,13 +126,14 @@
         },
         "receiveWeeklyMenu": { "type": "boolean" },
         "receiveHaventOrderedReminder": { "type": "boolean" },
-        "receiveDayOfReminder": { "type": "boolean" }
+        "receiveDayOfReminder": { "type": "boolean" },
+        "compBalance": { "type": "number" }
       }
     },
     "order": {
       "type": ["object", "null"],
       "title": "order",
-      "required": ["items", "id", "comments", "creditsUsed"],
+      "required": ["items", "id", "comments", "creditsUsed", "compAmount"],
       "properties": {
         "items": {
           "type": "array",
@@ -161,7 +163,8 @@
         "comments": { "type": ["string", "null"] },
         "stripeReceiptUrl": { "type": ["string", "null"] },
         "stripeChargeAmount": { "type": ["number", "null"] },
-        "creditsUsed": { "type": "integer" }
+        "creditsUsed": { "type": "integer" },
+        "compAmount": { "type": "number" }
       }
     },
     "bundles": {
@@ -278,7 +281,7 @@
     "holidayOrder": {
       "type": ["object", "null"],
       "title": "holidayOrder",
-      "required": ["items", "id", "comments", "creditsUsed"],
+      "required": ["items", "id", "comments", "creditsUsed", "compAmount"],
       "properties": {
         "items": {
           "type": "array",
@@ -308,7 +311,8 @@
         "comments": { "type": ["string", "null"] },
         "stripeReceiptUrl": { "type": ["string", "null"] },
         "stripeChargeAmount": { "type": ["number", "null"] },
-        "creditsUsed": { "type": "integer" }
+        "creditsUsed": { "type": "integer" },
+        "compAmount": { "type": "number" }
       }
     }
   }

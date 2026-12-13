@@ -178,3 +178,38 @@ a {
   letter-spacing: 0.08rem;
   text-transform: uppercase;
 }
+
+// /comp/<token>: claiming a comp link (CompLinksController)
+.comp-link-card {
+  max-width: 520px;
+  margin: 0 auto;
+  padding: 28px 24px;
+  background: white;
+  border-radius: 6px;
+  color: #2e2927;
+
+  p {
+    font-weight: 400;
+  }
+}
+
+.comp-link-kicker {
+  margin: 0 0 6px;
+  font-family: $accent-font-family;
+  font-size: 0.85rem;
+  letter-spacing: 0.08rem;
+  text-transform: uppercase;
+  color: $secondary;
+}
+
+.comp-link-title {
+  margin: 0 0 16px;
+  font-size: 1.6rem;
+  line-height: 1.3;
+  color: $primary;
+}
+
+.comp-link-hint {
+  color: #6b615b;
+  font-size: 0.85rem;
+}
