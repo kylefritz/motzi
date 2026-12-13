@@ -26,6 +26,13 @@ entries:
     audience: admins
     href: /admin/credit_items/new
     highlight: credit-notice
+    prs: [ 574 ]
+    landed_by: [ kylefritz ]
+    screenshots:
+      - file: checkbox.webp
+        alt: "The Add credits panel on a member's page: Memo and Quantity boxes, then an unticked box, Email Demo about it"
+      - file: email.webp
+        alt: "The email: Credits added. We added 3 credits to your account! A note from us, Your balance 3 credits, and a See this week's menu button"
 
   - date: 2026-12-12
     title: A blank weekly menu still shows its note
