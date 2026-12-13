@@ -27,6 +27,8 @@ entries:
     audience: chefs
     href: /admin/pizza/comp_links
     highlight: pizza-comp-links
+    prs: [ 577 ]
+    landed_by: [ kylefritz ]
 
   - date: 2026-12-12
     title: Comp links for trades
@@ -38,6 +40,8 @@ entries:
     audience: admins
     href: /admin/comp_links/new
     highlight: comp-links
+    prs: [ 577 ]
+    landed_by: [ kylefritz ]
 
   - date: 2026-12-12
     title: Comp a pizza order
