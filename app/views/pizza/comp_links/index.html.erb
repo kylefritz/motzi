@@ -1,0 +1,38 @@
+<% content_for :tab, "tonight" %>
+<% content_for :title, "Comp links" %>
+
+<section class="pk-card" id="comp-links" data-whats-new="pizza-comp-links">
+  <%= link_to "← Orders", pizza_kitchen_tonight_path, class: "pk-link pk-small" %>
+  <div class="pk-row pk-row-baseline">
+    <h1 class="pk-display">Comp links</h1>
+    <%= link_to "+ New link", new_pizza_kitchen_comp_link_path, class: "pk-btn pk-btn-primary", id: "new-comp-link" %>
+  </div>
+  <p class="pk-small pk-soft">Dollars of pizza to trade with someone. Send the link however you like; they claim it with
+    their email and it comes off their pizza orders until it's used up. Comp link dollars stay out of sales and the
+    payout in Accounting.</p>
+
+  <% if @links.empty? %>
+    <p class="pk-soft" id="comp-links-empty">No comp links yet.</p>
+  <% end %>
+  <% @links.each do |link| %>
+    <% left = [ link.amount - @remaining.fetch(link.id, 0), 0 ].max %>
+    <div class="pk-item" id="comp-link-<%= link.id %>">
+      <div class="pk-row pk-row-baseline">
+        <%= link_to pizza_kitchen_comp_link_path(link), class: "pk-link pk-heading" do %>
+          <%= number_to_currency(link.amount) %><%= " for #{link.recipient_name}" if link.recipient_name.present? %>
+        <% end %>
+        <span class="pk-stamp pk-stamp-<%= link.status == :active ? "live" : "draft" %>"><%= link.status_label %></span>
+      </div>
+      <span class="pk-small">
+        <% if link.claimed? %>
+          <%= link.claimed_by ? PizzaKitchen.short_name(link.claimed_by) : "Someone" %> ·
+          <%= number_to_currency(left) %> left
+        <% else %>
+          Sent <%= link.created_at.strftime("%b %-d") %>
+        <% end %>
+        <%= " · by #{PizzaKitchen.short_name(link.created_by)}" if current_user.is_admin? && link.created_by && link.created_by != current_user %>
+      </span>
+      <% if link.note.present? %><span class="pk-caption-soft"><%= link.note %></span><% end %>
+    </div>
+  <% end %>
+</section>

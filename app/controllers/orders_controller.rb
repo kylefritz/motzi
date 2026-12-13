@@ -77,8 +77,11 @@ class OrdersController < ApplicationController
       require_member_for_credits!
     else
       pricing = OrderPricing.new(menu: @menu, cart_items: cart_items)
-      enforce_minimum_price!(pricing)
+      # with a comp link the minimum is lower; checked once the balance is
+      # read under the lock (comp_for_order!)
+      enforce_minimum_price!(pricing) unless use_comp?
     end
+    require_member_for_comp! if use_comp?
 
     @user, @order = Order.transaction do
       # Advisory lock prevents race condition where two simultaneous requests
@@ -106,6 +109,7 @@ class OrdersController < ApplicationController
 
       # figure out if we need to charge this person or if we're using credits
       comped_by = nil
+      comp = BigDecimal("0")
       if comp_order?
         # only a member with free pizza, ordering for themselves
         unless user == current_user && user&.free_pizza?
@@ -114,17 +118,19 @@ class OrdersController < ApplicationController
         payment = StripeCheckout::Payment.free
         comped_by = user
       elsif apply_credits?
-        cart_items, payment = apply_holiday_credits!(user, cart_items)
+        cart_items, payment, comp = apply_holiday_credits!(user, cart_items)
       elsif !pay_with_credits? && params[:price].present?
         # pay what you can: the customer sets the price, which
         # enforce_minimum_price! has already checked covers fixed-price items
-        price_cents = StripeCheckout.to_cents(price_param.clamp(0, pricing.maximum))
-        payment = price_cents.positive? ? charge_for_order!(user, cart_items, price_cents, pickup_slot_at) : StripeCheckout::Payment.free
+        # (or, with a comp link, comp_for_order! checks against what's left)
+        comp = comp_for_order!(user, pricing) if use_comp?
+        price_cents = StripeCheckout.to_cents(price_param.clamp(0, pricing.maximum_after_comp(comp)))
+        payment = price_cents.positive? ? charge_for_order!(user, cart_items, price_cents, pickup_slot_at, comp: comp) : StripeCheckout::Payment.free
       end
 
       order = StripeCheckout::Fulfillment.create_order!(
         menu: @menu, user: user, comments: params[:comments], cart_items: cart_items, payment: payment,
-        pickup_slot_at: pickup_slot_at, comped_by: comped_by
+        pickup_slot_at: pickup_slot_at, comped_by: comped_by, comp: comp
       )
       ahoy.track "order_created"
       [ user, order ]
@@ -262,7 +268,9 @@ class OrdersController < ApplicationController
   # Credits orders only (for a member); the reply is the menu's data with the
   # order gone, and cancelledOrderId set.
   def cancel_preorder(order, card:)
-    if card && !order.comped? && current_admin_user.blank?
+    # a comp link order nothing went on a card for: its comp goes back to the
+    # link (the order's comp_redemptions go with it)
+    if card && !order.comped? && !order.comp_link_only? && current_admin_user.blank?
       raise OrderError.new("To cancel a card order, email us at #{Setting.shop.email_reply_to}.")
     end
 
@@ -283,7 +291,8 @@ class OrdersController < ApplicationController
   # ordering has closed is already being baked. Admins may cancel anything.
   def cancel_order(order)
     if current_admin_user.blank?
-      if order.stripe_charge_amount.present?
+      # a comp link order with nothing on a card gives its comp back instead
+      if order.stripe_charge_amount.present? && !order.comp_link_only?
         raise OrderError.new("To cancel a card order, email us at #{Setting.shop.email_reply_to}.")
       end
 
@@ -344,7 +353,8 @@ class OrdersController < ApplicationController
     return if current_admin_user.present?
 
     if order.menu.preorder?
-      return if new_total <= order.stripe_charge_amount
+      # a comp link's dollars count as paid
+      return if new_total <= order.paid_amount
       raise OrderError.new(
         "This would cost more than you paid. Email us at #{Setting.shop.email_reply_to} to add to a card order."
       )
@@ -382,7 +392,7 @@ class OrdersController < ApplicationController
   # payment the browser just authenticated). Everything the
   # payment_intent.succeeded webhook needs to place the order goes in the
   # metadata, in case the browser never comes back.
-  def charge_for_order!(user, cart_items, price_cents, pickup_slot_at = nil)
+  def charge_for_order!(user, cart_items, price_cents, pickup_slot_at = nil, comp: 0)
     item_list = Order.new(menu: @menu).tap { |o| cart_items.each { |attrs| o.order_items.build(attrs) } }.item_list
     checkout = StripeCheckout.new(
       kind: "order",
@@ -399,6 +409,10 @@ class OrdersController < ApplicationController
         last_name: user.last_name,
         phone: user.phone,
         mailing_list: user.mailing_list?,
+        # comp link dollars that pay the rest (spent when the order is
+        # recorded, so exactly once whichever of the browser and the webhook
+        # records it)
+        comp_amount: (comp.to_d.to_s("F") if comp.to_d.positive?),
         # capped so the metadata stays within Stripe's key limit; the order
         # itself keeps the full comment
         comments: params[:comments].to_s.truncate(COMMENTS_METADATA_LIMIT).presence
@@ -610,6 +624,52 @@ class OrdersController < ApplicationController
     end
   end
 
+  # --- Comp links (CompLink) ---
+
+  # The member is spending a comp link at checkout. The browser says how much
+  # it showed them (comp_applied); comp_for_order! checks that.
+  def use_comp?
+    ActiveModel::Type::Boolean.new.cast(params[:use_comp]) == true && !comp_order? && !pay_with_credits?
+  end
+
+  # Only the member the link was given to: signed in, or by their menu-email
+  # link, never an email typed at checkout (that could be anyone's).
+  def require_member_for_comp!
+    typed = params[:email].to_s.strip.downcase
+    if current_user.blank? || (typed.present? && typed != current_user.email)
+      raise OrderError.new("Open the menu from your comp link's email to use it")
+    end
+    # the comp is priced against the card's part, so there must be one (even
+    # $0): without a price this would skip the minimum check
+    raise OrderError.new("Something went wrong with your comp. Please try again.") if params[:price].blank? && !apply_credits?
+  end
+
+  # The comp this order spends, read with the member's links locked (inside
+  # the order transaction), so two orders can't both spend it. Also checks
+  # the card covers the minimum once the comp is spent.
+  def comp_for_order!(user, pricing)
+    raise OrderError.new("Open the menu from your comp link's email to use it") unless user == current_user
+
+    balance = CompLink.locked_balance(user, CompLink.kind_for(@menu))
+    comp = pricing.comp_applied(balance)
+    verify_comp_applied!(comp)
+    raise OrderError.new(pricing.minimum_message(comp: comp)) if pricing.below_minimum?(price_param, comp: comp)
+
+    comp
+  end
+
+  # The page showed the member a comp amount; if their balance (or the cart)
+  # changed since, nothing is charged and they're asked to look again.
+  def verify_comp_applied!(comp)
+    shown = StripeCheckout.to_cents(params[:comp_applied])
+    return if shown == StripeCheckout.to_cents(comp)
+
+    raise OrderError.new(
+      "Your comp changed since you opened this page: #{ActiveSupport::NumberHelper.number_to_currency(comp)} " \
+      "would be applied now. Nothing was charged. Please check your order and try again."
+    )
+  end
+
   # Pizza on the house: a member with users.free_pizza comps their own order
   def comp_order?
     @menu&.preorder? && params[:pay_with] == "comp"
@@ -645,6 +705,7 @@ class OrdersController < ApplicationController
   # cover everything, which makes it a plain credit order.
   def apply_holiday_credits!(user, cart_items)
     allocation = CreditAllocation.new(menu: @menu, cart_items: cart_items, balance: user.credits)
+    comp = BigDecimal("0")
     if allocation.credits.zero?
       raise OrderError.new("You don't have credits to use on this order. Uncheck \"Apply credits\" to pay by card")
     end
@@ -654,16 +715,21 @@ class OrdersController < ApplicationController
         "not #{params[:credits_applied].to_i}. Nothing was charged. Please check your order and try again."
       )
     end
-    return [ allocation.cart_items, nil ] if allocation.card_items.empty?
+    if allocation.card_items.empty?
+      verify_comp_applied!(comp) if use_comp?
+      return [ allocation.cart_items, nil, comp ]
+    end
 
     # the card pays for the rest at the price the member chose (pay what you
-    # can), at least the rest's fixed-price items
+    # can), at least the rest's fixed-price items. A comp link comes after
+    # the credits: it pays toward what's left (Motzi's items only).
     pricing = OrderPricing.new(menu: @menu, cart_items: allocation.card_items)
-    raise OrderError.new(pricing.minimum_message) if pricing.below_minimum?(price_param)
+    comp = comp_for_order!(user, pricing) if use_comp?
+    raise OrderError.new(pricing.minimum_message(comp: comp)) if pricing.below_minimum?(price_param, comp: comp)
 
-    price_cents = StripeCheckout.to_cents(price_param.clamp(0, pricing.maximum))
-    payment = price_cents.positive? ? charge_for_order!(user, allocation.cart_items, price_cents) : StripeCheckout::Payment.free
-    [ allocation.cart_items, payment ]
+    price_cents = StripeCheckout.to_cents(price_param.clamp(0, pricing.maximum_after_comp(comp)))
+    payment = price_cents.positive? ? charge_for_order!(user, allocation.cart_items, price_cents, comp: comp) : StripeCheckout::Payment.free
+    [ allocation.cart_items, payment, comp ]
   end
 
   # Editing a holiday order placed with "Apply credits": the new cart is split

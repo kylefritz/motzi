@@ -134,6 +134,21 @@ class ConfirmationMailerTest < ActionMailer::TestCase
     refute_includes email.text_part.body.to_s, "Note from us"
   end
 
+  test "comp_link_email says who sent it, what's left, and has the member's own menu link" do
+    link = comp_links(:laura_bread) # $25 of bread from Russell, claimed by Laura
+    laura = users(:ljf)
+
+    email = ConfirmationMailer.with(comp_link: link).comp_link_email
+    assert_emails(1) { email.deliver_now }
+
+    assert_equal [ laura.email ], email.to
+    assert_equal "Russell sent you $25.00 of bread - #{Setting.shop.name}", email.subject
+    assert_in_both email, "Russell sent you $25.00 of bread"
+    assert_in_both email, "$25.00"
+    assert_includes email.text_part.body.to_s, "uid=#{laura.hashid}"
+    assert_in_both email, "not things we sell from other makers"
+  end
+
   private
 
   # test env uses :null_store, which never reports a key as existing, so the

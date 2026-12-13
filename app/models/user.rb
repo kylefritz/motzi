@@ -9,6 +9,10 @@ class User < ApplicationRecord
   has_many :comped_orders, class_name: "Order", foreign_key: :comped_by_id, inverse_of: :comped_by,
                            dependent: :nullify
   has_many :order_items, through: :orders
+  # comp links given to this member (CompLink), and ones they made
+  has_many :comp_links, foreign_key: :claimed_by_id, inverse_of: :claimed_by, dependent: :nullify
+  has_many :created_comp_links, class_name: "CompLink", foreign_key: :created_by_id, inverse_of: :created_by,
+                                dependent: :nullify
   has_many :visits, class_name: "Ahoy::Visit"
   # Toggling marketing preview is UI state, not a content change worth a version.
   has_paper_trail ignore: VersionPolicy::USER_IGNORE, skip: VersionPolicy::USER_SKIP
@@ -73,6 +77,12 @@ class User < ApplicationRecord
       balance += e[:change]
       CreditLedgerEntry.new(**e, balance: balance, by: creators[[ e[:source].class.name, e[:source].id ]])
     end
+  end
+
+  # Comp link dollars left to spend: on pizza ("pizza") or the bakery's
+  # menus ("bakery")
+  def comp_balance(kind)
+    CompLink.balance(self, kind)
   end
 
   def name

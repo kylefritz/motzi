@@ -1,0 +1,19 @@
+# Comp links (CompLink). Claimed by Laura (ljf), whom no other test orders as
+# with a comp, so it changes nothing elsewhere.
+laura_bread:
+  token: fixture-laura-bread-token
+  kind: bakery
+  amount: 25
+  note: Trade for the honey
+  recipient_name: Laura
+  created_by: russell
+  claimed_by: ljf
+  claimed_at: <%= 3.days.ago.to_fs(:db) %>
+
+open_pizza:
+  token: fixture-open-pizza-token
+  kind: pizza
+  amount: 40
+  note: Coffee beans
+  recipient_name: Sam
+  created_by: russell

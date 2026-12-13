@@ -66,6 +66,22 @@ class ConfirmationMailer < ApplicationMailer
     end
   end
 
+  # A comp link was claimed (CompLinksController#claim), or its claimer asked
+  # for the email again: their menu link and what's left to spend.
+  def comp_link_email
+    @comp_link = params[:comp_link]
+    @user = @comp_link.claimed_by
+    @balance = @user.comp_balance(@comp_link.kind)
+    @menu_url = @comp_link.menu_url_for(@user)
+
+    mail(to: %("#{@user.name}" <#{@user.email}>),
+         subject: "#{@comp_link.giver_name} sent you #{ActiveSupport::NumberHelper.number_to_currency(@comp_link.amount)} " \
+                  "of #{@comp_link.what} - #{Setting.shop.name}") do |format|
+      format.text
+      format.mjml
+    end
+  end
+
   # Keyed on the order's contents, not just its id, so a legitimate edit-and-
   # resend within the window still goes out while a double-invocation for the
   # same state is dropped. The pickup time counts too, so a pizza order the
@@ -120,7 +136,7 @@ class ConfirmationMailer < ApplicationMailer
   end
 
   def log_ids
-    ids = { order_id: @order&.id, credit_item_id: @credit_item&.id, user_id: @user&.id }.compact
+    ids = { order_id: @order&.id, credit_item_id: @credit_item&.id, comp_link_id: @comp_link&.id, user_id: @user&.id }.compact
     ids.map { |k, v| "#{k}=#{v}" }.join(" ")
   end
 

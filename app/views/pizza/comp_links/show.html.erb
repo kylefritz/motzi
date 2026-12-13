@@ -1,0 +1,42 @@
+<% content_for :tab, "tonight" %>
+<% content_for :title, "Comp link" %>
+
+<section class="pk-card" id="comp-link">
+  <%= link_to "← Comp links", pizza_kitchen_comp_links_path, class: "pk-link pk-small" %>
+  <div class="pk-row pk-row-baseline">
+    <h1 class="pk-display"><%= number_to_currency(@link.amount) %> of pizza</h1>
+    <span class="pk-stamp pk-stamp-<%= @link.status == :active ? "live" : "draft" %>"><%= @link.status_label %></span>
+  </div>
+  <% if @link.recipient_name.present? || @link.note.present? %>
+    <p class="pk-small pk-soft">
+      <%= "For #{@link.recipient_name}" if @link.recipient_name.present? %><%= " · " if @link.recipient_name.present? && @link.note.present? %><%= @link.note %>
+    </p>
+  <% end %>
+
+  <% if @link.cancelled? %>
+    <p class="pk-soft">Cancelled <%= @link.cancelled_at.strftime("%b %-d") %>. The link doesn't work anymore.</p>
+  <% elsif @link.claimed? %>
+    <p class="pk-small" id="comp-link-claimed">
+      Claimed by <strong><%= @link.claimed_by&.name || "someone" %></strong> on <%= @link.claimed_at.strftime("%b %-d") %>.
+      <%= number_to_currency(@link.remaining) %> left of <%= number_to_currency(@link.amount) %>.
+    </p>
+  <% else %>
+    <%= render "shared/comp_link_share", link: @link %>
+  <% end %>
+
+  <% if @link.orders.any? %>
+    <h2 class="pk-title">Spent on</h2>
+    <ul class="pk-stack">
+      <% @link.comp_redemptions.includes(:order).order(:created_at).each do |r| %>
+        <li class="pk-small"><%= number_to_currency(r.amount) %> · order #<%= r.order_id %>, <%= r.created_at.strftime("%b %-d") %></li>
+      <% end %>
+    </ul>
+  <% end %>
+
+  <% unless @link.cancelled? %>
+    <%= button_to "Cancel this link", cancel_pizza_kitchen_comp_link_path(@link), method: :post,
+                  class: "pk-btn pk-btn-outline-danger",
+                  form: { id: "cancel-comp-link",
+                          onsubmit: "return confirm('Cancel this link? #{@link.claimed? ? "What is left of it can no longer be spent." : "It will stop working."}')" } %>
+  <% end %>
+</section>

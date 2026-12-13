@@ -42,15 +42,17 @@ class StripeCheckout
     end
 
     # Creates the order and its items, then emails the confirmation. payment
-    # is nil for a member spending credits.
+    # is nil for a member spending credits. comp is comp link dollars the
+    # member spends on it (CompLink.redeem!), inside this transaction.
     def create_order!(menu:, user:, comments:, cart_items:, payment:, pickup_slot_at: nil, source: "order_create",
-                      comped_by: nil)
+                      comped_by: nil, comp: 0)
       order = Order.new(menu:, user:, comments:, pickup_slot_at:)
       # on the house (pizza comps): a $0 order the chef's payout leaves out
       order.assign_attributes(comped: true, comped_by: comped_by) if comped_by
       cart_items.each { |attrs| order.order_items.build(attrs) }
       order.assign_attributes(payment.record_attrs) if payment
       order.save!
+      redeem_comp!(order, comp, source) if comp.to_d.positive?
       deliver_after_commit(ConfirmationMailer.with(order:).order_email,
                            "order_email source=#{source} order_id=#{order.id} user_id=#{order.user_id}")
       link_payment_after_commit(order)
@@ -103,9 +105,27 @@ class StripeCheckout
       pickup_slot_at = metadata["purchase_pickup_slot_at"].presence&.then { |t| Time.zone.parse(t) }
       Order.transaction do
         user = User.find_by(id: metadata["user_id"].presence) || find_or_create_guest!(metadata)
+        # comp link dollars only ever go with a member's own account
+        comp = (metadata["user_id"].present? && BigDecimal(metadata["comp_amount"].to_s, exception: false)) || 0
         create_order!(menu:, user:, comments: StripeCheckout.read_metadata(metadata, "comments").presence,
-                      cart_items:, payment:, pickup_slot_at:, source:)
+                      cart_items:, payment:, pickup_slot_at:, source:, comp:)
       end
+    end
+
+    # Spends the member's comp link dollars on the order. The checkout read
+    # the balance under a lock, so this spends all of it; after 3D Secure
+    # (record_order!) the balance may have gone down meanwhile, and the
+    # payment has already been taken, so the order is recorded with what's
+    # left and the shortfall is reported.
+    def redeem_comp!(order, comp, source)
+      spent = CompLink.redeem!(user: order.user, kind: CompLink.kind_for(order.menu), order:, amount: comp)
+      return if spent == comp.to_d.round(2)
+
+      Rails.error.report(
+        StandardError.new("comp link balance short: wanted #{comp}, spent #{spent}"),
+        handled: true, severity: :warning,
+        context: { order_id: order.id, user_id: order.user_id, source: source }
+      )
     end
 
     def record_credits!(payment, metadata, source)

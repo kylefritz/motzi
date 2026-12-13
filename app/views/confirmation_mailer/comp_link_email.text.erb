@@ -1,0 +1,13 @@
+<%= @comp_link.giver_name %> sent you <%= number_to_currency(@comp_link.amount) %> of <%= @comp_link.what %><%= " from #{Setting.shop.name}" unless @comp_link.giver_name == Setting.shop.name %>!
+
+<% if @comp_link.pizza? -%>
+Order pizza from the Pizza tab and it comes off your total. Whatever's left stays with you for next time.
+<% else -%>
+It comes off our bread and baked goods at checkout (not things we sell from other makers). Whatever's left stays with you for next time.
+<% end -%>
+
+Left to spend: <%= number_to_currency(@balance) %>
+
+Order here (this link is yours, so keep it to yourself): <%= @menu_url %>
+
+<%= Setting.shop.name %>

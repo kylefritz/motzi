@@ -1,0 +1,6 @@
+<%# "Ezra sent you $40.00 of pizza from Motzi" %>
+<p class="comp-link-kicker"><%= @link.pizza? ? "Pizza" : "Bread" %> on us</p>
+<h1 class="comp-link-title">
+  <%= @link.giver_name %> sent you <%= number_to_currency(@link.amount) %> of <%= @link.what %>
+  <%= "from #{Setting.shop.name}" unless @link.giver_name == Setting.shop.name %>
+</h1>

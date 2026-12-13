@@ -1,0 +1,36 @@
+<% content_for :title, "#{number_to_currency(@link.amount)} of #{@link.what}" %>
+<% content_for :head do %><meta name="robots" content="noindex"><% end %>
+<div class="comp-link-card" id="comp-link">
+  <%= render "heading" %>
+  <p>
+    <% if @link.pizza? %>
+      Spend it on pizza night: pick a time, pick your pies, and it comes off your total. Whatever's left
+      stays with you for next time.
+    <% else %>
+      Spend it on our bread and anything we bake. It comes off at checkout, and whatever's left stays
+      with you for next time. (It doesn't cover things we sell from other makers.)
+    <% end %>
+  </p>
+
+  <%= form_with url: claim_comp_link_path(@link.token), method: :post, local: true, id: "comp-claim-form" do %>
+    <% if @error %>
+      <p class="text-danger" role="alert" id="comp-claim-error"><%= @error %></p>
+    <% end %>
+    <div class="form-row">
+      <div class="form-group col">
+        <%= label_tag :first_name, "First name" %>
+        <%= text_field_tag :first_name, @first_name, class: "form-control", autocomplete: "given-name", required: true %>
+      </div>
+      <div class="form-group col">
+        <%= label_tag :last_name, "Last name" %>
+        <%= text_field_tag :last_name, @last_name, class: "form-control", autocomplete: "family-name", required: true %>
+      </div>
+    </div>
+    <div class="form-group">
+      <%= label_tag :email, "Email" %>
+      <%= email_field_tag :email, @email, class: "form-control", autocomplete: "email", required: true %>
+      <small class="form-text comp-link-hint">We'll email you your link to order, so you can come back any time.</small>
+    </div>
+    <%= submit_tag "Claim my #{number_to_currency(@link.amount)}", class: "btn btn-primary btn-block btn-lg" %>
+  <% end %>
+</div>

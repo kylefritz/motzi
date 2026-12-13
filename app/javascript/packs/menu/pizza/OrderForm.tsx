@@ -145,8 +145,19 @@ export default function OrderForm({
   const payingComp = editing
     ? editing.paidWith === "comp"
     : freePizza && payWith === "comp";
-  // a card order can't go above what was paid
-  const paid = editing?.stripeChargeAmount ?? null;
+  // A comp link (CompLink) comes off a card order first: all of it it can,
+  // and the card pays the rest (nothing, when it covers the pies)
+  const compBalance = member?.compBalance ?? 0;
+  const compApplied =
+    !editing && !payingComp && !payingCredits && compBalance > 0
+      ? Math.round(Math.min(compBalance, total) * 100) / 100
+      : 0;
+  const cardTotal = Math.round((total - compApplied) * 100) / 100;
+  // a card order can't go above what was paid (a comp link's dollars count)
+  const paid =
+    editing?.stripeChargeAmount != null
+      ? editing.stripeChargeAmount + (editing.compAmount ?? 0)
+      : null;
   const overPaid =
     !!editing && editing.paidWith === "card" && paid !== null && total > paid;
   const timeLabel =
@@ -220,7 +231,11 @@ export default function OrderForm({
         ? { payWith: "comp" }
         : payingCredits
           ? { payWith: "credits" }
-          : { ...payment, price: total }),
+          : {
+              ...payment,
+              price: cardTotal,
+              ...(compApplied > 0 ? { useComp: true, compApplied } : {}),
+            }),
       ...(uid ? { uid } : {}),
       menuId: menu.id,
       pickupSlotAt: chosen.at,
@@ -577,10 +592,27 @@ export default function OrderForm({
               $on={!payingCredits && !payingComp}
               onClick={() => setPayWith("card")}
             >
-              <span className="amount">{formatMoney(total)}</span>
-              <span className="sub">Card, Apple Pay or Google Pay</span>
+              <span className="amount">{formatMoney(cardTotal)}</span>
+              <span className="sub">
+                {compApplied > 0
+                  ? `After your ${formatMoney(compApplied)} comp`
+                  : "Card, Apple Pay or Google Pay"}
+              </span>
             </S.PayOption>
           </S.PayOptions>
+        )}
+        {compApplied > 0 && !(canUseCredits || freePizza) && (
+          <S.Small
+            data-testid="pizza-comp-applied"
+            data-whats-new="comp-link-checkout"
+          >
+            {formatMoney(compApplied)} from your comp
+            {cardTotal > 0
+              ? `, ${formatMoney(cardTotal)} on your card.`
+              : ". Nothing on your card."}
+            {compBalance > compApplied &&
+              ` ${formatMoney(compBalance - compApplied)} left for next time.`}
+          </S.Small>
         )}
         <S.Field>
           Note for us
@@ -620,7 +652,7 @@ export default function OrderForm({
                 ? "On the house"
                 : payingCredits
                   ? `${credits} credits`
-                  : formatMoney(total)}
+                  : formatMoney(editing ? total : cardTotal)}
             </span>
           )}
         </div>
@@ -661,7 +693,10 @@ export default function OrderForm({
               Keep my order as is
             </S.SecondaryButton>
           </>
-        ) : blockedText || payingCredits || payingComp ? (
+        ) : blockedText ||
+          payingCredits ||
+          payingComp ||
+          (compApplied > 0 && cardTotal === 0) ? (
           <S.ActionButton
             type="button"
             disabled={!!blockedText || shortOfCredits || submitting}
@@ -676,12 +711,12 @@ export default function OrderForm({
           </S.ActionButton>
         ) : (
           <Payment
-            price={total}
+            price={cardTotal}
             stripeApiKey={window.gon?.stripeApiKey}
             onPay={send}
             canPay={canPay}
-            minPrice={total}
-            maxPrice={total}
+            minPrice={cardTotal}
+            maxPrice={cardTotal}
             submitting={submitting}
           />
         )}

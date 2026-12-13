@@ -86,12 +86,22 @@ export default function Layout({
   // a card order is changed in the card menu, and never charged again
   const editingCardOrder =
     order && isEditingOrder && order.stripeChargeAmount != null;
-  if (!user || editingCardOrder) {
+  // A member with a comp link (CompLink) and no credits orders in dollars,
+  // with the comp taken off; one with credits keeps the credits menu
+  const compCheckout =
+    !!user && !order && user.compBalance > 0 && user.credits < 1;
+  if (!user || editingCardOrder || compCheckout) {
+    // a member here by their menu link (?uid=) is named by it
+    const save: SaveOrder =
+      compCheckout && user
+        ? (o, options) => handleCreateOrder({ ...o, uid: user.hashid }, options)
+        : handleCreateOrder;
     return (
       <Marketplace
-        {...{ menu, onCreateOrder: handleCreateOrder }}
+        {...{ menu, onCreateOrder: save }}
         editingOrder={editingCardOrder ? order : null}
         onStopEditing={() => setIsEditingOrder(false)}
+        compBalance={compCheckout && user ? user.compBalance : null}
       />
     );
   }

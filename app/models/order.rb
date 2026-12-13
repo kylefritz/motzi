@@ -5,6 +5,8 @@ class Order < ApplicationRecord
   has_many :items, through: :order_items
   # On the house (pizza comps): nobody paid, and the chef's payout leaves it out
   belongs_to :comped_by, class_name: "User", optional: true
+  # Comp link dollars this order spent (CompLink); comp_amount is their sum
+  has_many :comp_redemptions, dependent: :delete_all
   has_paper_trail ignore: VersionPolicy::ORDER_IGNORE
   visitable :ahoy_visit
   scope :with_comments, -> { where("COALESCE(TRIM(comments), '') <> ''",) }
@@ -106,13 +108,34 @@ class Order < ApplicationRecord
     stripe_charge_amount.nil? ? "credits" : "card"
   end
 
-  # "3 credits", "3 credits + $12.00 on card", "$12.00 on card" or "On the house"
+  # "3 credits", "3 credits + $12.00 on card", "$12.00 on card", "On the
+  # house", or with a comp link "$12.00 comp + $8.00 on card" ("$12.00 comp"
+  # when it covered everything)
   def payment_summary
     return "On the house" if comped?
 
     card = "#{ActiveSupport::NumberHelper.number_to_currency(stripe_charge_amount)} on card" if stripe_charge_amount
+    card = nil if comp_link? && stripe_charge_amount.to_d.zero?
     credits = "#{credits_used} #{'credit'.pluralize(credits_used)}" if stripe_charge_amount.nil? || mixed_payment?
-    [ credits, card ].compact.join(" + ")
+    comp = "#{ActiveSupport::NumberHelper.number_to_currency(comp_amount)} comp" if comp_link?
+    [ credits, comp, card ].compact.join(" + ")
+  end
+
+  # Paid for partly or wholly with a comp link (CompLink)
+  def comp_link?
+    comp_amount.to_d.positive?
+  end
+
+  # A comp link paid for all of it: nothing went on a card, so cancelling it
+  # needs no refund (the comp goes back to the link)
+  def comp_link_only?
+    comp_link? && stripe_charge_amount.present? && stripe_charge_amount.zero?
+  end
+
+  # What was paid for the order: the card plus any comp link dollars. An edit
+  # may not cost more than this (OrdersController#reject_adding_to_paid_order!).
+  def paid_amount
+    stripe_charge_amount.to_d + comp_amount.to_d
   end
 
   # What the card paid for, at the prices the lines were ordered at.

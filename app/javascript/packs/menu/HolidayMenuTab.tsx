@@ -94,6 +94,7 @@ export default function HolidayMenuTab({
         editingOrder={order && isEditingOrder ? order : null}
         onStopEditing={() => setIsEditingOrder(false)}
         creditBalance={user?.credits ?? null}
+        compBalance={user?.compBalance ?? null}
       />
     </SettingsContext.Provider>
   );

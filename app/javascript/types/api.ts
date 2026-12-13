@@ -102,6 +102,20 @@ export type ApplyCreditsOrderRequest = MenuOrderRequest &
     price: number;
     applyCredits: true;
     creditsApplied: number;
+  } & Partial<CompFields>;
+
+// Spending a comp link (CompLink) at checkout: the comp pays first (on the
+// bakery's menus only for Motzi's own items), the card (price) the rest. No
+// email: only the member the link was given to may spend it. The server
+// refuses the order if the comp it works out isn't compApplied.
+export type CompFields = {
+  useComp: true;
+  compApplied: number;
+};
+export type CompOrderRequest = MenuOrderRequest &
+  PaymentSubmission &
+  CompFields & {
+    price: number;
   };
 
 // Changing a pizza order (#489): the whole new cart, or an empty one to
@@ -117,7 +131,10 @@ export type PreorderEditRequest = {
 // server's message instead of an alert, for a form that shows it inline.
 export type SaveOrderOptions = { throwErrors?: boolean };
 export type OrderRequest =
-  MenuOrderRequest | MarketplaceOrderRequest | ApplyCreditsOrderRequest;
+  | MenuOrderRequest
+  | MarketplaceOrderRequest
+  | ApplyCreditsOrderRequest
+  | CompOrderRequest;
 export type SaveOrder = (
   order: OrderRequest,
   options?: SaveOrderOptions

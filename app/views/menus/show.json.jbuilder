@@ -5,6 +5,9 @@ end
 json.user do
   if @user
     json.extract! @user, :id, :name, :email, :hashid, :credits, :breads_per_week, :receive_weekly_menu, :receive_havent_ordered_reminder, :receive_day_of_reminder
+    # comp link dollars left for the bakery's menus (CompLink), taken off at
+    # checkout
+    json.comp_balance @user.comp_balance("bakery")
   else
     json.null!
   end

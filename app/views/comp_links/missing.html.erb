@@ -1,0 +1,6 @@
+<% content_for :title, "Link not found" %>
+<% content_for :head do %><meta name="robots" content="noindex"><% end %>
+<div class="comp-link-card" id="comp-link-missing">
+  <h1 class="comp-link-title">We can't find that link</h1>
+  <p>Check that you copied all of it. Still stuck? Email us at <%= mail_to Setting.shop.email_reply_to %>.</p>
+</div>

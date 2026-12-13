@@ -70,6 +70,12 @@
 
   <table class="pk-ledger pk-ledger-totals" id="payout">
     <tbody>
+      <% if a.comp_link_value.positive? %>
+        <tr id="comp-link-deduction">
+          <th scope="row">Comp links (on the house)</th>
+          <td class="pk-num">−<%= number_to_currency(a.comp_link_value) %></td>
+        </tr>
+      <% end %>
       <tr>
         <th scope="row">Sales</th>
         <td class="pk-num"><%= number_to_currency(a.sales) %></td>
@@ -97,6 +103,12 @@
       <span id="comps" data-whats-new="pizza-comp-accounting">
         On the house: <%= pluralize(a.comp_pies, "pie") %> in <%= pluralize(a.comp_orders, "comped order") %>
         (<%= number_to_currency(a.comp_value) %> at menu prices), not in sales or the payout.
+      </span>
+    <% end %>
+    <% if a.comp_link_value.positive? %>
+      <span id="comp-link-accounting">
+        Comp links paid <%= number_to_currency(a.comp_link_value) %> of <%= pluralize(a.comp_link_orders, "order") %>,
+        also on the house: not in sales or the payout.
       </span>
     <% end %>
     Pies paid with credits count at their menu price. Card fees aren't taken out.

@@ -163,6 +163,7 @@ const member = {
   credits: 10,
   canPayWithCredits: true,
   freePizza: false,
+  compBalance: 0,
 };
 
 const placed = (paidWith: "card" | "credits" | "comp") => ({
@@ -172,6 +173,7 @@ const placed = (paidWith: "card" | "credits" | "comp") => ({
   stripeReceiptUrl: null,
   editableUntil: null,
   stripeChargeAmount: paidWith === "card" ? 63 : null,
+  compAmount: 0,
   email: "pizza@example.com",
   paidWith,
   credits: paidWith === "credits" ? 9 : 0,
@@ -638,6 +640,59 @@ test("a member can pay with credits", async () => {
   expect(onRefresh).toHaveBeenCalledTimes(1);
 });
 
+test("a comp link that covers the order: no card", async () => {
+  const compMember = { ...member, canPayWithCredits: false, compBalance: 40 };
+  response = { ...pizzaJson(), member: compMember };
+  const user = userEvent.setup();
+  await renderTab();
+
+  await user.click(slot("20"));
+  await user.click(more("Plain Red"));
+  await user.click(
+    within(screen.getByTestId("pizza-100")).getByRole("button", {
+      name: /Pepperoni/,
+    })
+  );
+  const comp = screen.getByTestId("pizza-comp-applied");
+  expect(comp.textContent).toContain("$33.00 from your comp");
+  expect(comp.textContent).toContain("$7.00 left for next time");
+  expect(screen.queryByTestId("payment-element")).toBeNull();
+
+  await act(async () => {
+    await user.click(screen.getByRole("button", { name: "Place order" }));
+  });
+  await waitFor(() => expect(postMock).toHaveBeenCalledTimes(1));
+  const [, body] = postMock.mock.calls[0];
+  expect(body).toMatchObject({ useComp: true, compApplied: 33, price: 0 });
+  expect(body).not.toHaveProperty("email");
+});
+
+test("a comp link that covers part: the card pays the rest", async () => {
+  const compMember = { ...member, canPayWithCredits: false, compBalance: 20 };
+  response = { ...pizzaJson(), member: compMember };
+  const user = userEvent.setup();
+  await renderTab();
+
+  await user.click(slot("20"));
+  await user.click(more("Plain Red"));
+  await user.click(more("Sweet & Spicy"));
+  expect(screen.getByTestId("pizza-comp-applied").textContent).toContain(
+    "$20.00 from your comp"
+  );
+
+  await user.type(screen.getByTestId("payment-element"), "4242");
+  const pay = screen.getByRole<HTMLButtonElement>("button", {
+    name: "Charge credit card $40.00",
+  });
+  await waitFor(() => expect(pay.disabled).toBe(false));
+  await act(async () => {
+    await user.click(pay);
+  });
+  await waitFor(() => expect(postMock).toHaveBeenCalledTimes(1));
+  const [, body] = postMock.mock.calls[0];
+  expect(body).toMatchObject({ useComp: true, compApplied: 20, price: 40 });
+});
+
 test("a member with free pizza orders on the house", async () => {
   response = { ...pizzaJson(), member: { ...member, freePizza: true } };
   postResult = () =>
@@ -769,6 +824,7 @@ test("a member's booked orders", async () => {
         pickupSlotAt: "2099-12-10T18:10:00-05:00",
         comments: null,
         stripeChargeAmount: null,
+        compAmount: 0,
         pickupDayId: 40,
         paidWith: "credits",
         credits: 4,
@@ -882,6 +938,7 @@ const bookedOrder = (
   pickupSlotAt: "2099-12-10T18:10:00.000-05:00",
   comments: "extra crispy",
   stripeChargeAmount: paidWith === "card" ? 33 : null,
+  compAmount: 0,
   pickupDayId: 40,
   paidWith,
   credits: paidWith === "credits" ? 5 : 0,

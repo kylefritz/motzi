@@ -272,6 +272,7 @@
           "pickupSlotAt",
           "comments",
           "stripeChargeAmount",
+          "compAmount",
           "pickupDayId",
           "paidWith",
           "credits",
@@ -292,6 +293,9 @@
           },
           "stripeChargeAmount": {
             "type": ["null", "number"]
+          },
+          "compAmount": {
+            "type": "number"
           },
           "pickupDayId": {
             "type": ["null", "integer"]
@@ -356,7 +360,8 @@
         "hasPhone",
         "credits",
         "canPayWithCredits",
-        "freePizza"
+        "freePizza",
+        "compBalance"
       ],
       "properties": {
         "firstName": {
@@ -376,6 +381,9 @@
         },
         "freePizza": {
           "type": "boolean"
+        },
+        "compBalance": {
+          "type": "number"
         }
       }
     },
@@ -387,6 +395,7 @@
         "comments",
         "stripeReceiptUrl",
         "stripeChargeAmount",
+        "compAmount",
         "email",
         "items",
         "paidWith",
@@ -408,6 +417,9 @@
         },
         "stripeChargeAmount": {
           "type": ["null", "number"]
+        },
+        "compAmount": {
+          "type": "number"
         },
         "email": {
           "type": "string"

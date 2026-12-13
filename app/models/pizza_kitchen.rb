@@ -298,10 +298,13 @@ module PizzaKitchen
   # `by_credits` split the sales so both are visible. Motzi keeps cut_percent
   # of the sales and the chef gets the rest. Stripe's fees aren't taken out.
   # Comped orders (on the house) aren't sales: they're counted on their own,
-  # at menu prices, and the payout leaves them out.
+  # at menu prices, and the payout leaves them out. Comp link dollars
+  # (CompLink) spent on an order aren't sales either: they come off sales and
+  # the card's share (`comp_link_value`), and join the "On the house" line.
   Accounting = Struct.new(:menu, :orders, :pies, :pizzas, :toppings, :pizza_total, :topping_total,
                           :sales, :by_card, :by_credits, :credits_spent, :charged,
                           :cut_percent, :cut, :payout, :comp_orders, :comp_pies, :comp_value,
+                          :comp_link_orders, :comp_link_value,
                           keyword_init: true)
   # name, count (pies or toppings), each (the price, or nil when it varied), total
   AccountingLine = Struct.new(:name, :count, :each_price, :total, keyword_init: true)
@@ -331,7 +334,11 @@ module PizzaKitchen
 
     pizza_lines = accounting_lines(pies)
     topping_lines = accounting_lines(toppings)
-    sales = (pizza_lines + topping_lines).sum(BigDecimal("0"), &:total)
+    comp_link_orders = lines.map(&:order).uniq.select(&:comp_link?)
+    comp_link_value = comp_link_orders.sum(BigDecimal("0"), &:comp_amount)
+    sales = (pizza_lines + topping_lines).sum(BigDecimal("0"), &:total) - comp_link_value
+    # comp link orders are card orders: the card paid only the rest
+    by_card -= comp_link_value
     cut_percent = (menu.motzi_cut_percent || Setting.pizza_motzi_cut_percent).to_d
     cut = (sales * cut_percent / 100).round(2)
 
@@ -344,7 +351,8 @@ module PizzaKitchen
       charged: menu.orders.sum(:stripe_charge_amount),
       cut_percent: cut_percent, cut: cut, payout: sales - cut,
       comp_orders: comps.map(&:order_id).uniq.size, comp_pies: comps.sum(&:quantity),
-      comp_value: comps.sum(BigDecimal("0")) { |line| line.price * line.quantity }
+      comp_value: comps.sum(BigDecimal("0")) { |line| line.price * line.quantity },
+      comp_link_orders: comp_link_orders.size, comp_link_value: comp_link_value
     )
   end
 

@@ -10,10 +10,16 @@ import Items from "./Items";
 import PayItForward from "./PayItForward";
 import Payment from "../buy/Payment";
 import { applyTip } from "../buy/Tip";
-import { cartPricing, isBelowMinimum, MAX_ABOVE_MINIMUM } from "../buy/pricing";
+import {
+  applyComp,
+  cartPricing,
+  isBelowMinimum,
+  MAX_ABOVE_MINIMUM,
+} from "../buy/pricing";
 import PayWhatYouCan from "../buy/PayWhatYouCan";
 import FeedbackForm from "./FeedbackForm";
 import ApplyCredits from "./ApplyCredits";
+import CompApplied from "./CompApplied";
 import { canApplyCredits, splitCart } from "./creditSplit";
 import { useDeadlineContext } from "./Contexts";
 import type {
@@ -41,6 +47,9 @@ type MarketplaceProps = {
   // for its subscriber items (the holiday menu's "Apply credits"); null
   // otherwise
   creditBalance?: number | null;
+  // the member's comp link dollars for the bakery (CompLink), taken off at
+  // checkout; null for a guest
+  compBalance?: number | null;
 };
 
 export default function Marketplace({
@@ -49,6 +58,7 @@ export default function Marketplace({
   editingOrder = null,
   onStopEditing,
   creditBalance = null,
+  compBalance = null,
 }: MarketplaceProps) {
   const { cart, addToCart, rmCartItem, total, marketplaceItems, payItForward } =
     useCart({
@@ -87,23 +97,46 @@ export default function Marketplace({
     ? splitCart({ cart, items: menu.items, balance: creditBalance ?? 0 })
     : null;
   const payCart = split ? split.cardCart : cart;
-  const pricing = cartPricing({
+  const cartPriced = cartPricing({
     cart: payCart,
     items: menu.items,
     enablePayWhatYouCan: menu.enablePayWhatYouCan,
   });
-  const payPrice = split
-    ? split.cardCart.length
-      ? (cardPrice ?? pricing.suggestedTotal)
-      : 0
-    : price;
-  const setPayPrice = split ? setCardPrice : setPrice;
+  // A comp link comes off first (after any credits), on Motzi's own items;
+  // the card pays the rest, starting at the suggested price less the comp
+  const compPriced =
+    !editingOrder && (compBalance ?? 0) > 0
+      ? applyComp(cartPriced, compBalance ?? 0)
+      : null;
+  const usingComp = compPriced !== null && compPriced.comp > 0;
+  const pricing =
+    usingComp && compPriced
+      ? {
+          ...cartPriced,
+          minimum: compPriced.minimum,
+          suggestedTotal: compPriced.suggestedTotal,
+        }
+      : cartPriced;
+  // the card's part starts at its suggested price, and goes back to it when
+  // the cart changes
+  const priceStartsOver = !!split || usingComp;
+  const payPrice =
+    split && !split.cardCart.length
+      ? 0
+      : priceStartsOver
+        ? (cardPrice ?? pricing.suggestedTotal)
+        : price;
+  const setPayPrice = priceStartsOver ? setCardPrice : setPrice;
+  const compFields =
+    usingComp && compPriced
+      ? { useComp: true as const, compApplied: compPriced.comp }
+      : null;
 
   const totalPrice =
     split && !split.cardCart.length ? 0 : applyTip(payPrice, tip);
   const canPay = () => {
-    // a member applying credits is signed in: no email to check
-    if (split) {
+    // a member applying credits or a comp is signed in: no email to check
+    if (split || usingComp) {
       return true;
     }
     if (_.isEmpty(account.email)) {
@@ -134,6 +167,17 @@ export default function Marketplace({
         price: finalPrice,
         applyCredits: true,
         creditsApplied: split.creditsApplied,
+        ...compFields,
+        ...payment,
+      }).finally(() => setSubmitting(false));
+    }
+    if (compFields) {
+      // only the member the comp was given to may spend it: no email
+      return onCreateOrder({
+        comments,
+        cart,
+        price: finalPrice,
+        ...compFields,
         ...payment,
       }).finally(() => setSubmitting(false));
     }
@@ -303,6 +347,7 @@ export default function Marketplace({
     const payingNothing =
       enablePayWhatYouCan &&
       !allCredits &&
+      !usingComp &&
       !_.isEmpty(cart) &&
       totalPrice === 0;
     return (
@@ -317,7 +362,14 @@ export default function Marketplace({
             disabled={disabled}
           />
         )}
-        {!split && (
+        {usingComp && compPriced && (
+          <CompApplied
+            balance={compBalance ?? 0}
+            comp={compPriced.comp}
+            cardTotal={typeof totalPrice === "number" ? totalPrice : 0}
+          />
+        )}
+        {!split && !usingComp && (
           <div className="mt-3">
             <Account onChange={setAccount} disabled={disabled} />
           </div>
@@ -325,7 +377,7 @@ export default function Marketplace({
         {enablePayWhatYouCan && !allCredits ? (
           <PayWhatYouCan
             // a fresh input when the price starts over (cart or checkbox)
-            key={split ? "card-part" : "whole-cart"}
+            key={split ? "card-part" : usingComp ? "after-comp" : "whole-cart"}
             price={payPrice}
             onPricedChanged={setPayPrice}
             disabled={disabled}
