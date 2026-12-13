@@ -17,7 +17,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   createRoot(container).render(
     <ErrorBoundary>
-      <App />
+      <App memberName={container.dataset.memberName} />
     </ErrorBoundary>
   );
 });

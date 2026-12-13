@@ -147,4 +147,6 @@ export type AdminCreditItemRequest = {
   memo: string;
   quantity: number;
   userId: number;
+  // email the member what was added and their new balance
+  notifyMember: boolean;
 };

@@ -48,6 +48,31 @@ test("submits credit payload for current user", async () => {
     memo: "promo",
     quantity: 5,
     userId: 123,
+    notifyMember: false,
+  });
+});
+
+test("ticking the email box asks to notify the member", async () => {
+  const user = userEvent.setup();
+  postMock.mockClear();
+  const { default: App } = await import("credits/App");
+  window.history.pushState({}, "", "/admin/users/123");
+
+  render(<App memberName="Jess" />);
+
+  const quantityInput = screen
+    .getByText("Quantity")
+    .parentElement?.querySelector("input");
+  if (!quantityInput) throw new Error("Expected a quantity input.");
+  await user.type(quantityInput, "2");
+  await user.click(screen.getByLabelText("Email Jess about it"));
+  await user.click(screen.getByRole("button", { name: "Add credit" }));
+
+  expect(postMock).toHaveBeenCalledWith("/admin/credit_items.json", {
+    memo: "",
+    quantity: 2,
+    userId: 123,
+    notifyMember: true,
   });
 });
 
