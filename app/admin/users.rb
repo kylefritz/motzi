@@ -185,7 +185,7 @@ ActiveAdmin.register User do
     # top. The form is the React island in packs/credits; it reloads the page,
     # which brings the new balance up in "At a glance".
     panel "Add credits", id: "add-credits", class: "ap-add-credit" do
-      render partial: "admin/credit_items/form"
+      render partial: "admin/credit_items/form", locals: { member_name: user.first_name.presence || user.name }
     end
 
     panel "Orders", id: "orders" do
@@ -219,6 +219,14 @@ ActiveAdmin.register User do
 
     panel "Credits", id: "credit-history" do
       h4 "Available credits: #{balance}"
+      # ReminderMailer#credit_balance_email: their balance, a link to their
+      # menu, and how to buy more when they're low or out.
+      div class: "ap-credit-reminder", "data-whats-new": "credit-reminder" do
+        reminder_name = user.first_name.presence || user.name
+        text_node button_to("Email #{reminder_name} a credit reminder", credit_reminder_admin_user_path(user),
+                            class: "ap-btn",
+                            data: { confirm: "Email #{reminder_name} their credit balance (#{balance})?" })
+      end
       ledger = user.credit_ledger.reverse
       shown = params[:ledger] == "all" ? ledger : ledger.first(20)
       show_all.("ledger", shown.size, ledger.size, "entries")
@@ -340,6 +348,19 @@ ActiveAdmin.register User do
                                 author: current_admin_user)
 
     redirect_to collection_path, notice: notice
+  end
+
+  # The "Email … a credit reminder" button in the Credits panel. The email
+  # shows up under the member's Emails (ahoy_messages); the comment says who
+  # sent it.
+  member_action :credit_reminder, method: :post do
+    user = resource
+    ReminderMailer.with(user: user).credit_balance_email.deliver_later
+
+    notice = "Emailed #{user.name} a credit reminder (balance: #{user.credits})"
+    ActiveAdmin::Comment.create(body: notice, namespace: "admin", resource: user, author: current_admin_user)
+
+    redirect_to admin_user_path(user), notice: notice
   end
 
 

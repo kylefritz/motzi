@@ -43,6 +43,29 @@ class ConfirmationMailer < ApplicationMailer
     end
   end
 
+  # Staff added (or took away) credits in admin and ticked "Email … about it".
+  # The balance is read when the mail renders, so it includes this item.
+  def credits_added_email
+    @credit_item = params[:credit_item]
+    @user = @credit_item.user
+    @added = @credit_item.quantity.to_i
+    @balance = @user.credits
+    @memo = @credit_item.memo.presence
+
+    subject = if @added.negative?
+      "We adjusted your credits - #{Setting.shop.name}"
+    else
+      "We added #{@added} #{'credit'.pluralize(@added)} to your account - #{Setting.shop.name}"
+    end
+
+    mail(to: %("#{@user.name}" <#{@user.email}>),
+         cc: @user.additional_email,
+         subject: subject) do |format|
+      format.text
+      format.mjml
+    end
+  end
+
   # Keyed on the order's contents, not just its id, so a legitimate edit-and-
   # resend within the window still goes out while a double-invocation for the
   # same state is dropped. The pickup time counts too, so a pizza order the

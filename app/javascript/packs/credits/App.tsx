@@ -3,9 +3,15 @@ import axios from "axios";
 import { reportException } from "../../lib/errorReporter";
 import type { AdminCreditItemRequest } from "../../types/api";
 
-export default function App() {
+type Props = {
+  // first name of the member whose page this is, for the email checkbox
+  memberName?: string;
+};
+
+export default function App({ memberName }: Props) {
   const memoRef = React.createRef<HTMLInputElement>();
   const quantityRef = React.createRef<HTMLInputElement>();
+  const notifyRef = React.createRef<HTMLInputElement>();
   const userId = parseInt(
     window.location?.pathname.match(/users\/(.*)/)?.[1] ?? "",
     10
@@ -17,6 +23,7 @@ export default function App() {
       memo: memoRef.current?.value || "",
       quantity: Number(quantityRef.current?.value || 0),
       userId,
+      notifyMember: notifyRef.current?.checked ?? false,
     };
     console.info(credit);
     axios
@@ -58,6 +65,24 @@ export default function App() {
                 type="number"
                 ref={quantityRef}
               />
+            </li>
+
+            <li
+              className="boolean input optional"
+              id="credit_entry_notify_input"
+              data-whats-new="credit-notice"
+            >
+              <label htmlFor="credit_entry_notify">
+                <input
+                  id="credit_entry_notify"
+                  type="checkbox"
+                  ref={notifyRef}
+                />{" "}
+                Email {memberName || "the member"} about it
+              </label>
+              <p className="inline-hints">
+                They get the quantity, the memo and their new balance.
+              </p>
             </li>
           </ol>
         </fieldset>

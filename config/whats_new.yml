@@ -45,6 +45,41 @@ entries:
     landed_by: [ kylefritz ]
 
   - date: 2026-12-12
+    title: Email a member a credit reminder
+    body: >-
+      A member's page has a new button in the Credits panel, "Email <name> a credit reminder". It
+      sends them their balance with a link to their menu, and if they're low or out, where to buy
+      more. It shows up under their Emails and as a comment on their page.
+    audience: admins
+    href: /admin/users
+    example: own_member_page
+    highlight: credit-reminder
+    prs: [ 576 ]
+    landed_by: [ kylefritz ]
+    screenshots:
+      - file: button.webp
+        alt: "The Credits panel on a member's page: Available credits 3, and a button, Email Demo a credit reminder"
+      - file: email.webp
+        alt: "The email for a member with no credits: You're out of credits, how to buy more, and a Buy credits button"
+
+  - date: 2026-12-12
+    title: Email a member when you add credits
+    body: >-
+      Adding credits on a member's page (or under Credits → Items) now has a box to email the member
+      about it. Tick it and they get a short email with how many credits you added, your memo, and their
+      new balance. It's off unless you tick it.
+    audience: admins
+    href: /admin/credit_items/new
+    highlight: credit-notice
+    prs: [ 574 ]
+    landed_by: [ kylefritz ]
+    screenshots:
+      - file: checkbox.webp
+        alt: "The Add credits panel on a member's page: Memo and Quantity boxes, then an unticked box, Email Demo about it"
+      - file: email.webp
+        alt: "The email: Credits added. We added 3 credits to your account! A note from us, Your balance 3 credits, and a See this week's menu button"
+
+  - date: 2026-12-12
     title: A blank weekly menu still shows its note
     body: >-
       When a week's menu is left empty on purpose (say the holiday menu covers it), its menu note

@@ -1,0 +1,17 @@
+<% if @balance.positive? -%>
+You have <%= pluralize(@balance, "credit") %> with us.
+<% else -%>
+You're out of credits.
+<% end -%>
+
+<% if @balance.positive? && !@low -%>
+Just a friendly reminder they're waiting for you. Use them on this week's menu - we'd love to bake for you!
+<% elsif @balance.positive? -%>
+You're running low! Use them on this week's menu, and when you're ready for more, "Buy credits" is right at the top of the menu.
+<% else -%>
+To keep the bread coming, open the menu and pick a bundle under "Buy credits" at the top. Credits pay for anything on the menu, pizza too.
+<% end -%>
+
+<%= current_menu_url(uid: @user.hashid) %>
+
+<%= Setting.shop.name %>
