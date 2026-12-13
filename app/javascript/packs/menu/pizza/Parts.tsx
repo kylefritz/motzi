@@ -314,11 +314,13 @@ export function BookedOrders({
                   l.quantity > 1 ? `${l.quantity}x ${l.name}` : l.name
                 )
                 .join(", ")}
-              {order.paidWith === "credits"
-                ? ` · ${order.credits} credits`
-                : order.stripeChargeAmount !== null
-                  ? ` · ${formatMoney(order.stripeChargeAmount)}`
-                  : ""}
+              {order.paidWith === "comp"
+                ? " · on the house"
+                : order.paidWith === "credits"
+                  ? ` · ${order.credits} credits`
+                  : order.stripeChargeAmount !== null
+                    ? ` · ${formatMoney(order.stripeChargeAmount)}`
+                    : ""}
               {grace && editable && (
                 <S.Small data-testid={`pizza-grace-${order.id}`}>
                   You can change this order until {slotTime(grace)} (
@@ -420,11 +422,13 @@ export function Confirmation({
       </ul>
       {order.comments && <p>Your note: {order.comments}</p>}
       <p>
-        {order.paidWith === "credits"
-          ? `Paid with ${order.credits} credits.`
-          : order.stripeChargeAmount !== null
-            ? `Paid ${formatMoney(order.stripeChargeAmount)} by card.`
-            : null}
+        {order.paidWith === "comp"
+          ? "On the house. Nothing to pay."
+          : order.paidWith === "credits"
+            ? `Paid with ${order.credits} credits.`
+            : order.stripeChargeAmount !== null
+              ? `Paid ${formatMoney(order.stripeChargeAmount)} by card.`
+              : null}
       </p>
       <p>We emailed a confirmation to {order.email}.</p>
       {canChange && (

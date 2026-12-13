@@ -2,7 +2,7 @@ ActiveAdmin.register User do
   menu priority: 5
   permit_params :first_name, :last_name, :email, :additional_email, :is_admin, \
     :receive_weekly_menu, :receive_havent_ordered_reminder, :receive_day_of_reminder, \
-    :mailing_list, :phone, :password, :pizza_chef
+    :mailing_list, :phone, :password, :pizza_chef, :free_pizza
   config.sort_order = "LOWER(first_name), LOWER(last_name)"
   # The index is the member search (its most common use), so pages stay short.
   config.per_page = 50
@@ -116,6 +116,10 @@ ActiveAdmin.register User do
     inputs "Pizza kitchen" do
       input :pizza_chef, label: "Pizza chef",
             hint: "Opens the pizza kitchen at /admin/pizza (Menu, Prep, Orders, Accounting). Not /admin."
+      input :free_pizza, label: "Free pizza",
+            hint: "Their pizza orders can be on the house: the Pizza tab offers \"On the house\" instead of paying. " \
+                  "Comped orders stay in their account but out of the chef's sales and payout.",
+            input_html: { "data-whats-new": "free-pizza" }
     end
     inputs "Danger Zone" do
       input :password
@@ -158,10 +162,12 @@ ActiveAdmin.register User do
         end
       end
       div class: "ap-contact" do
-        if user.is_admin? || user.pizza_chef?
+        if user.is_admin? || user.pizza_chef? || user.free_pizza? || user.no_email?
           div class: "ap-contact-tags" do
             status_tag "admin", class: "yes ap-tag" if user.is_admin?
             status_tag "pizza chef", class: "yes ap-tag" if user.pizza_chef?
+            status_tag "free pizza", class: "yes ap-tag" if user.free_pizza?
+            status_tag "no email", class: "ap-tag" if user.no_email?
           end
         end
         if user.phone.present?

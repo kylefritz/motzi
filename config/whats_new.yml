@@ -18,6 +18,33 @@
 
 entries:
   - date: 2026-12-12
+    title: Comp a pizza order
+    body: >-
+      Put an order on the house from Orders: tap Comp an order, pick someone who's ordered before or
+      add someone new (an email is optional), then the time and the pies. Full times are fine. Comps
+      show with the night's orders and labels but stay out of sales and the payout in Accounting.
+      Someone comped without an email gets an "Add their email" box on their order, and their orders
+      go with it.
+    audience: chefs
+    href: /admin/pizza/tonight
+    highlight: pizza-comp-order
+    prs: [ 575 ]
+    landed_by: [ kylefritz ]
+
+  - date: 2026-12-12
+    title: Free pizza for a member
+    body: >-
+      Check Free pizza on a member's account and the Pizza tab offers them "On the house" instead of
+      paying. Their comped orders stay in their account, spend no credits, and are left out of the
+      chef's payout.
+    audience: admins
+    href: /admin/users
+    example: own_user_edit
+    highlight: free-pizza
+    prs: [ 575 ]
+    landed_by: [ kylefritz ]
+
+  - date: 2026-12-12
     title: Email a member a credit reminder
     body: >-
       A member's page has a new button in the Credits panel, "Email <name> a credit reminder". It

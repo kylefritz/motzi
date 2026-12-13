@@ -15,7 +15,7 @@ import type {
 // One pie in the cart: toppings are per pie, so each is its own cart line.
 export type Pie = { key: number; itemId: number; modifierIds: number[] };
 
-export type PayWith = "credits" | "card";
+export type PayWith = "credits" | "card" | "comp";
 
 const WORDS = [
   "zero",

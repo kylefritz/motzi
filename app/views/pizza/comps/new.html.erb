@@ -1,0 +1,116 @@
+<% content_for :tab, "tonight" %>
+<% content_for :title, "Comp an order" %>
+
+<div class="pk-card" id="comp-order" data-whats-new="pizza-comp-order">
+  <%= link_to "← Orders", pizza_kitchen_tonight_path(day: @day&.id), class: "pk-link pk-small" %>
+  <h1 class="pk-display">Comp an order</h1>
+  <p class="pk-small pk-soft">Pizza on the house. It's a $0 order for them, it shows with tonight's orders and labels,
+    and it stays out of sales and the payout in Accounting.</p>
+
+  <h2 class="pk-title">1 · Who's it for?</h2>
+  <% if @customer %>
+    <div class="pk-row pk-row-baseline" id="comp-customer">
+      <span class="pk-heading"><%= @customer.name %></span>
+      <span class="pk-caption-soft"><%= @customer.no_email? ? "no email yet" : @customer.email %></span>
+      <%= link_to "Someone else", new_pizza_kitchen_week_comp_path(@menu, day_id: @day&.id), class: "pk-link pk-small" %>
+    </div>
+  <% else %>
+    <%= form_with url: new_pizza_kitchen_week_comp_path(@menu), method: :get, class: "pk-form", id: "comp-search" do %>
+      <%= hidden_field_tag :day_id, @day&.id %>
+      <label class="pk-field">
+        Someone who's ordered before
+        <span class="pk-field-row">
+          <%= search_field_tag :q, @query, placeholder: "Name, email or phone", class: "pk-input", autocomplete: "off" %>
+          <button type="submit" class="pk-btn">Find</button>
+        </span>
+      </label>
+    <% end %>
+    <% if @query.length >= 2 %>
+      <% if @matches.empty? %>
+        <p class="pk-small pk-soft">Nobody found for “<%= @query %>”. Add them as someone new below.</p>
+      <% else %>
+        <ul class="pk-stack" id="comp-matches">
+          <% @matches.each do |user| %>
+            <li>
+              <%= link_to new_pizza_kitchen_week_comp_path(@menu, user_id: user.id, day_id: @day&.id), class: "pk-link" do %>
+                <%= user.name %>
+              <% end %>
+              <span class="pk-caption-soft">
+                <%= user.no_email? ? "no email" : user.email %><%= " · #{number_to_phone(user.phone)}" if user.phone.present? %>
+              </span>
+            </li>
+          <% end %>
+        </ul>
+      <% end %>
+    <% end %>
+  <% end %>
+
+  <%= form_with url: pizza_kitchen_week_comps_path(@menu), method: :post, class: "pk-form", id: "comp-form" do %>
+    <% if @customer %>
+      <%= hidden_field_tag :user_id, @customer.id %>
+    <% else %>
+      <p class="pk-small pk-soft">Or someone new:</p>
+      <div class="pk-field-row">
+        <label class="pk-field">First name <%= text_field_tag :first_name, nil, class: "pk-input", autocomplete: "off" %></label>
+        <label class="pk-field">Last name <%= text_field_tag :last_name, nil, class: "pk-input", autocomplete: "off" %></label>
+      </div>
+      <div class="pk-field-row">
+        <label class="pk-field">Phone <%= telephone_field_tag :phone, nil, class: "pk-input", autocomplete: "off" %></label>
+        <label class="pk-field">Email (optional) <%= email_field_tag :email, nil, class: "pk-input", autocomplete: "off" %></label>
+      </div>
+      <p class="pk-hint">No email? Leave it blank. The order is still theirs: comp them again with the same phone and it's
+        the same customer, and once they give you an email, add it on their order under Orders.</p>
+    <% end %>
+
+    <h2 class="pk-title">2 · When?</h2>
+    <label class="pk-field">
+      Pickup time
+      <select name="slot" class="pk-select" required>
+        <% @days.each do |day| %>
+          <optgroup label="<%= day.pickup_at.strftime("%a %-m/%-d") %>">
+            <% if day.slotted? %>
+              <% counts = day.slot_counts %>
+              <% day.slot_times.each do |t| %>
+                <% pies = counts.fetch(t.to_i, 0) %>
+                <option value="<%= day.id %>@<%= t.iso8601 %>" <%= "selected" if day == @day && t == day.slot_times.find { |s| s > Time.zone.now } %>>
+                  <%= PizzaKitchen.short_time(t) %> · <%= pies >= day.slot_capacity ? "full (#{pies})" : "#{day.slot_capacity - pies} open" %>
+                </option>
+              <% end %>
+            <% else %>
+              <option value="<%= day.id %>@" <%= "selected" if day == @day %>><%= day.pickup_at.strftime("%a") %> pickup</option>
+            <% end %>
+          </optgroup>
+        <% end %>
+      </select>
+      <span class="pk-caption-soft">Full times are fine: comps skip the limit online orders have.</span>
+    </label>
+
+    <h2 class="pk-title">3 · Pies</h2>
+    <% 4.times do |i| %>
+      <fieldset class="pk-fieldset" id="comp-pie-<%= i %>">
+        <legend class="pk-label">Pie <%= i + 1 %><%= " (optional)" if i > 0 %></legend>
+        <select name="pies[<%= i %>][item_id]" class="pk-select" aria-label="Pizza for pie <%= i + 1 %>">
+          <option value="">—</option>
+          <% @menu_items.each do |mi| %>
+            <option value="<%= mi.item_id %>"><%= mi.item.name %><%= " (off tonight)" unless mi.available %></option>
+          <% end %>
+        </select>
+        <% if @modifiers.any? %>
+          <div class="pk-chips">
+            <% @modifiers.each do |m| %>
+              <label class="pk-check pk-small">
+                <input type="checkbox" name="pies[<%= i %>][modifier_ids][]" value="<%= m.id %>"> <%= m.name %>
+              </label>
+            <% end %>
+          </div>
+        <% end %>
+      </fieldset>
+    <% end %>
+
+    <label class="pk-field">
+      Note (optional)
+      <%= text_field_tag :comments, nil, class: "pk-input", placeholder: "e.g. trade for coffee beans" %>
+    </label>
+    <button type="submit" class="pk-btn pk-btn-primary pk-btn-block">Comp it</button>
+  <% end %>
+</div>

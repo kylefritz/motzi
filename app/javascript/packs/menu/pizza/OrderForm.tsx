@@ -95,12 +95,16 @@ export default function OrderForm({
   );
   const [nextKey, setNextKey] = useState(() => pies.length + 1);
   const canUseCredits = !!member?.canPayWithCredits;
+  // pizza on the house for this member (users.free_pizza)
+  const freePizza = !!member?.freePizza;
   const [payWith, setPayWith] = useState<PayWith>(() =>
     editing
       ? editing.paidWith
-      : canUseCredits && member!.credits > 0
-        ? "credits"
-        : "card"
+      : freePizza
+        ? "comp"
+        : canUseCredits && member!.credits > 0
+          ? "credits"
+          : "card"
   );
   const [comments, setComments] = useState(editing?.comments ?? "");
   const [account, setAccount] = useState<AccountInfo>({
@@ -138,6 +142,9 @@ export default function OrderForm({
   const payingCredits = editing
     ? editing.paidWith === "credits"
     : canUseCredits && payWith === "credits" && credits !== null;
+  const payingComp = editing
+    ? editing.paidWith === "comp"
+    : freePizza && payWith === "comp";
   // a card order can't go above what was paid
   const paid = editing?.stripeChargeAmount ?? null;
   const overPaid =
@@ -209,9 +216,11 @@ export default function OrderForm({
     const order = {
       ...(member ? {} : account),
       ...(needsPhone ? { phone } : {}),
-      ...(payingCredits
-        ? { payWith: "credits" }
-        : { ...payment, price: total }),
+      ...(payingComp
+        ? { payWith: "comp" }
+        : payingCredits
+          ? { payWith: "credits" }
+          : { ...payment, price: total }),
       ...(uid ? { uid } : {}),
       menuId: menu.id,
       pickupSlotAt: chosen.at,
@@ -525,29 +534,47 @@ export default function OrderForm({
             paid {formatMoney(paid ?? 0)}.
           </S.Small>
         )}
+        {editing && editing.paidWith === "comp" && (
+          <S.Small $soft>On the house. Change it however you like.</S.Small>
+        )}
         {editing && editing.paidWith === "credits" && (
           <S.Small $soft>
             Paid with credits. Changes take or give back the difference.
           </S.Small>
         )}
-        {!editing && canUseCredits && (
+        {!editing && (canUseCredits || freePizza) && (
           <S.PayOptions role="radiogroup" aria-label="Pay with">
+            {freePizza && (
+              <S.PayOption
+                type="button"
+                role="radio"
+                aria-checked={payingComp}
+                $on={payingComp}
+                onClick={() => setPayWith("comp")}
+                data-testid="pizza-pay-comp"
+              >
+                <span className="amount">On the house</span>
+                <span className="sub">Nothing to pay</span>
+              </S.PayOption>
+            )}
+            {canUseCredits && (
+              <S.PayOption
+                type="button"
+                role="radio"
+                aria-checked={payingCredits}
+                $on={payingCredits}
+                disabled={credits === null}
+                onClick={() => setPayWith("credits")}
+              >
+                <span className="amount">{credits ?? 0} credits</span>
+                <span className="sub">You have {memberCredits}</span>
+              </S.PayOption>
+            )}
             <S.PayOption
               type="button"
               role="radio"
-              aria-checked={payingCredits}
-              $on={payingCredits}
-              disabled={credits === null}
-              onClick={() => setPayWith("credits")}
-            >
-              <span className="amount">{credits ?? 0} credits</span>
-              <span className="sub">You have {memberCredits}</span>
-            </S.PayOption>
-            <S.PayOption
-              type="button"
-              role="radio"
-              aria-checked={!payingCredits}
-              $on={!payingCredits}
+              aria-checked={!payingCredits && !payingComp}
+              $on={!payingCredits && !payingComp}
               onClick={() => setPayWith("card")}
             >
               <span className="amount">{formatMoney(total)}</span>
@@ -589,7 +616,11 @@ export default function OrderForm({
           </span>
           {pies.length > 0 && (
             <span>
-              {payingCredits ? `${credits} credits` : formatMoney(total)}
+              {payingComp
+                ? "On the house"
+                : payingCredits
+                  ? `${credits} credits`
+                  : formatMoney(total)}
             </span>
           )}
         </div>
@@ -630,7 +661,7 @@ export default function OrderForm({
               Keep my order as is
             </S.SecondaryButton>
           </>
-        ) : blockedText || payingCredits ? (
+        ) : blockedText || payingCredits || payingComp ? (
           <S.ActionButton
             type="button"
             disabled={!!blockedText || shortOfCredits || submitting}

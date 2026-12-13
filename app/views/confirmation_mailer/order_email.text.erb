@@ -4,7 +4,9 @@ Your order: <%= @order.item_list(long_days: true) %>
 <% if @order.applied_credits? %>
 Credits applied: <%= pluralize(@order.credits_used, "credit") %>
 <% end %>
-<% if @order.stripe_charge_amount.present? %>
+<% if @order.comped? %>
+On the house: nothing to pay
+<% elsif @order.stripe_charge_amount.present? %>
 <%= @order.applied_credits? ? "On your card" : "You were charged" %>: <%= number_to_currency(@order.stripe_charge_amount) %>
 <% end %>
 

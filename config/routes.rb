@@ -106,6 +106,8 @@ Rails.application.routes.draw do
       resources :toppings, only: [ :new, :create, :edit, :update, :destroy ] do
         post :toggle, on: :member
       end
+      # Comp an order: pizza on the house for a customer, kept out of the payout
+      resources :comps, only: [ :new, :create ]
     end
     # the chef's logo, in the site header on the Pizza tab (every week)
     resource :logo, only: [ :update, :destroy ]
@@ -117,6 +119,8 @@ Rails.application.routes.draw do
     post "orders/:id/seen", to: "tonight#seen", as: :seen_order
     # the kitchen moves an order to another pickup time, full or not
     patch "orders/:id/pickup_time", to: "tonight#move", as: :move_order
+    # a customer comped without an email gives one: their orders go to it
+    patch "orders/:id/email", to: "comps#add_email", as: :order_email
     get "labels", to: "labels#show", as: :labels
     # Accounting: a week's sales, Motzi's cut and the chef's payout (Past weeks before)
     get "accounting", to: "accounting#show", as: :accounting

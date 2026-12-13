@@ -281,7 +281,7 @@ export type PreorderResponse = {
     comments: null | string;
     stripeChargeAmount: null | number;
     pickupDayId: null | number;
-    paidWith: "credits" | "card";
+    paidWith: "credits" | "card" | "comp";
     credits: number;
     items: Array<{
       name: string;
@@ -300,6 +300,7 @@ export type PreorderResponse = {
     hasPhone: boolean;
     credits: number;
     canPayWithCredits: boolean;
+    freePizza: boolean;
   } | null;
   placedOrder: {
     id: number;
@@ -314,7 +315,7 @@ export type PreorderResponse = {
       price: number;
       credits: number;
     }>;
-    paidWith: "credits" | "card";
+    paidWith: "credits" | "card" | "comp";
     credits: number;
     editableUntil: null | string;
   } | null;

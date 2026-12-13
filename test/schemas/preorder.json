@@ -298,7 +298,7 @@
           },
           "paidWith": {
             "type": "string",
-            "enum": ["credits", "card"]
+            "enum": ["credits", "card", "comp"]
           },
           "credits": {
             "type": "integer"
@@ -355,7 +355,8 @@
         "email",
         "hasPhone",
         "credits",
-        "canPayWithCredits"
+        "canPayWithCredits",
+        "freePizza"
       ],
       "properties": {
         "firstName": {
@@ -371,6 +372,9 @@
           "type": "integer"
         },
         "canPayWithCredits": {
+          "type": "boolean"
+        },
+        "freePizza": {
           "type": "boolean"
         }
       }
@@ -431,7 +435,7 @@
         },
         "paidWith": {
           "type": "string",
-          "enum": ["credits", "card"]
+          "enum": ["credits", "card", "comp"]
         },
         "credits": {
           "type": "integer"

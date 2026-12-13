@@ -20,11 +20,11 @@
     <span class="pk-small pk-soft"><%= @menu.week_id %></span>
   </div>
   <p class="pk-small pk-soft">
-    <%= pluralize(a.orders, "order") %> · <%= pluralize(a.pies, "pie") %>
+    <%= pluralize(a.orders, "order") %> · <%= pluralize(a.pies, "pie") %><%= " · #{pluralize(a.comp_pies, 'pie')} on the house" if a.comp_pies.positive? %>
   </p>
 
   <% if a.pies.zero? %>
-    <p class="pk-soft">No orders this week.</p>
+    <p class="pk-soft"><%= a.comp_pies.positive? ? "No paid orders this week." : "No orders this week." %></p>
   <% else %>
     <table class="pk-ledger" id="pizzas">
       <thead>
@@ -93,6 +93,12 @@
     </tbody>
   </table>
   <p class="pk-small pk-soft">
+    <% if a.comp_pies.positive? %>
+      <span id="comps" data-whats-new="pizza-comp-accounting">
+        On the house: <%= pluralize(a.comp_pies, "pie") %> in <%= pluralize(a.comp_orders, "comped order") %>
+        (<%= number_to_currency(a.comp_value) %> at menu prices), not in sales or the payout.
+      </span>
+    <% end %>
     Pies paid with credits count at their menu price. Card fees aren't taken out.
     <% if a.charged != a.by_card %>
       Stripe charged <%= number_to_currency(a.charged) %> for this week's card orders.

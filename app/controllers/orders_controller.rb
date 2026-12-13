@@ -66,7 +66,9 @@ class OrdersController < ApplicationController
       # credits for pizza are switched off for now (Setting.pizza_credits)
       raise OrderError.new("Pizza can't be paid for with credits right now. Please pay by card")
     end
-    if pay_with_credits?
+    if comp_order?
+      # on the house (users.free_pizza): nothing to price or charge
+    elsif pay_with_credits?
       # a member's credits instead of a card (#489): no charge, so no price
       assign_preorder_credits!(@menu, cart_items)
     elsif apply_credits?
@@ -103,7 +105,15 @@ class OrdersController < ApplicationController
       enforce_credit_balance!(user, cart_items) if pay_with_credits?
 
       # figure out if we need to charge this person or if we're using credits
-      if apply_credits?
+      comped_by = nil
+      if comp_order?
+        # only a member with free pizza, ordering for themselves
+        unless user == current_user && user&.free_pizza?
+          raise OrderError.new("Pizza on the house is only for members it's been turned on for. Please pay by card")
+        end
+        payment = StripeCheckout::Payment.free
+        comped_by = user
+      elsif apply_credits?
         cart_items, payment = apply_holiday_credits!(user, cart_items)
       elsif !pay_with_credits? && params[:price].present?
         # pay what you can: the customer sets the price, which
@@ -114,7 +124,7 @@ class OrdersController < ApplicationController
 
       order = StripeCheckout::Fulfillment.create_order!(
         menu: @menu, user: user, comments: params[:comments], cart_items: cart_items, payment: payment,
-        pickup_slot_at: pickup_slot_at
+        pickup_slot_at: pickup_slot_at, comped_by: comped_by
       )
       ahoy.track "order_created"
       [ user, order ]
@@ -218,7 +228,9 @@ class OrdersController < ApplicationController
     raise OrderError.new("Add a pie to your order") if cart_items.empty?
 
     pickup_slot_at = pickup_slot_for_cart(menu, cart_items, order: order)
-    if card
+    if order.comped?
+      # on the house: what's on it can change freely
+    elsif card
       reject_adding_to_paid_order!(order, cart_items)
     else
       assign_preorder_credits!(menu, cart_items)
@@ -250,7 +262,7 @@ class OrdersController < ApplicationController
   # Credits orders only (for a member); the reply is the menu's data with the
   # order gone, and cancelledOrderId set.
   def cancel_preorder(order, card:)
-    if card && current_admin_user.blank?
+    if card && !order.comped? && current_admin_user.blank?
       raise OrderError.new("To cancel a card order, email us at #{Setting.shop.email_reply_to}.")
     end
 
@@ -596,6 +608,11 @@ class OrdersController < ApplicationController
       next if wanted[modifier.id] <= left
       raise OrderError.new(left.zero? ? "#{modifier.name} is sold out. Please remove it" : "Only #{left} #{modifier.name} left. Please update your order")
     end
+  end
+
+  # Pizza on the house: a member with users.free_pizza comps their own order
+  def comp_order?
+    @menu&.preorder? && params[:pay_with] == "comp"
   end
 
   # A member paying for a pre-order with credits (#489) rather than a card.

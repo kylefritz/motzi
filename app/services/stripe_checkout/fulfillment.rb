@@ -43,8 +43,11 @@ class StripeCheckout
 
     # Creates the order and its items, then emails the confirmation. payment
     # is nil for a member spending credits.
-    def create_order!(menu:, user:, comments:, cart_items:, payment:, pickup_slot_at: nil, source: "order_create")
+    def create_order!(menu:, user:, comments:, cart_items:, payment:, pickup_slot_at: nil, source: "order_create",
+                      comped_by: nil)
       order = Order.new(menu:, user:, comments:, pickup_slot_at:)
+      # on the house (pizza comps): a $0 order the chef's payout leaves out
+      order.assign_attributes(comped: true, comped_by: comped_by) if comped_by
       cart_items.each { |attrs| order.order_items.build(attrs) }
       order.assign_attributes(payment.record_attrs) if payment
       order.save!
