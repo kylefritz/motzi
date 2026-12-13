@@ -13,6 +13,13 @@ class ReminderMailerPreview < ApplicationMailerPreview
     ReminderMailer.with(menu: menu, user: user, order_items: order.order_items).day_of_email
   end
 
+  def credit_balance_email
+    user = User.last
+    return missing("Need a User.") unless user
+
+    ReminderMailer.with(user: user).credit_balance_email
+  end
+
   def havent_ordered_email
     user = User.last
     return missing("Need a User.") unless user

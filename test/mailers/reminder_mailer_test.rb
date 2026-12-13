@@ -53,7 +53,48 @@ class ReminderMailerTest < ActionMailer::TestCase
     assert_includes @email.text_part.body.to_s, ordering_deadline_text(@menu), "text has deadline"
     assert_includes @email.html_part.body.to_s, "order by", "html has deadline"
   end
+
+  test "credit_balance_email with plenty of credits links to their menu" do
+    set_balance(@user, 10)
+    @email = ReminderMailer.with(user: @user).credit_balance_email
+    assert_emails(1) { @email.deliver_now }
+
+    assert_equal [ @user.email ], @email.to
+    assert_equal "You have 10 credits at #{Setting.shop.name}", @email.subject
+    assert_in_email "You have 10 credits with us."
+    # (the html link goes through ahoy's click tracking, so it's escaped there)
+    assert_includes @email.text_part.body.to_s, "/menu?uid=#{@user.hashid}"
+    refute_in_email "Buy credits"
+    assert @user.messages.find_by(mailer: "ReminderMailer#credit_balance_email"), "email recorded"
+  end
+
+  test "credit_balance_email when low says how to buy more" do
+    set_balance(@user, 2)
+    @email = ReminderMailer.with(user: @user).credit_balance_email
+    @email.deliver_now
+
+    assert_in_email "You have 2 credits with us."
+    assert_in_email "running low"
+    assert_in_email "Buy credits"
+  end
+
+  test "credit_balance_email when out" do
+    set_balance(@user, 0)
+    @email = ReminderMailer.with(user: @user).credit_balance_email
+    @email.deliver_now
+
+    assert_equal "You're out of credits at #{Setting.shop.name}", @email.subject
+    assert_in_email "out of credits"
+    assert_in_email "Buy credits"
+  end
+
   private
+
+  def set_balance(user, credits)
+    diff = credits - user.credits.to_i
+    user.credit_items.create!(quantity: diff, memo: "test") unless diff.zero?
+    assert_equal credits, user.credits.to_i
+  end
 
   def assert_in_email(substring, msg = nil)
     assert_includes @email.html_part.body.to_s, substring, msg

@@ -120,6 +120,9 @@ class WhatsNewTest < ActiveSupport::TestCase
     order.order_items.first.update_columns(paid_with_credits: true)
     assert_equal "/admin/orders/#{order.id}", WhatsNewExamples.new(users(:kyle)).href_for(mixed)
 
+    own = entry(example: "own_member_page", href: "/admin/users")
+    assert_equal "/admin/users/#{users(:kyle).id}", WhatsNewExamples.new(users(:kyle)).href_for(own)
+
     page = entry(example: "whats_new_page", href: "/admin/whats_new")
     assert_equal "/admin/whats_new", WhatsNewExamples.new(users(:kyle)).href_for(page)
     assert_equal "/admin/pizza/whats_new", WhatsNewExamples.new(User.new(pizza_chef: true)).href_for(page)

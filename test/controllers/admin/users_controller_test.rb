@@ -2,6 +2,7 @@ require "test_helper"
 
 class Admin::UsersControllerTest < ActionDispatch::IntegrationTest
   include Devise::Test::IntegrationHelpers
+  include ActionMailer::TestHelper
 
   def setup
     menus(:week2).make_current!
@@ -148,6 +149,33 @@ class Admin::UsersControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_select "[data-action=destroy]", count: 0
     assert_select ".batch_actions_selector", count: 0
+  end
+
+  test "a member's page has the credit reminder button" do
+    get "/admin/users/#{users(:jess).id}"
+    assert_select "[data-whats-new=credit-reminder] form[action='/admin/users/#{users(:jess).id}/credit_reminder']" do
+      assert_select "button", text: "Email #{users(:jess).first_name} a credit reminder"
+      assert_select "button[data-confirm]"
+    end
+  end
+
+  test "credit reminder emails that member and says so" do
+    jess = users(:jess)
+    assert_enqueued_email_with ReminderMailer, :credit_balance_email, params: { user: jess } do
+      post "/admin/users/#{jess.id}/credit_reminder"
+    end
+    assert_redirected_to "/admin/users/#{jess.id}"
+    assert_match "Emailed #{jess.name} a credit reminder", flash[:notice]
+    assert_equal 1, ActiveAdmin::Comment.where(resource: jess).where("body LIKE ?", "Emailed%credit reminder%").count
+  end
+
+  test "credit reminder is for admins only" do
+    sign_out :user
+    sign_in users(:ljf)
+    assert_no_enqueued_emails do
+      post "/admin/users/#{users(:jess).id}/credit_reminder"
+    end
+    assert_response :redirect
   end
 
   private
