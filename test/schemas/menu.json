@@ -2,8 +2,11 @@
   "definitions": {},
   "$id": "/menu.json",
   "type": "object",
-  "required": ["menu", "user", "order", "bundles", "holidayMenu", "holidayOrder"],
+  "required": ["menu", "user", "order", "bundles", "holidayMenu", "holidayOrder", "release"],
   "properties": {
+    "release": {
+      "type": ["string", "null"]
+    },
     "menu": {
       "type": "object",
       "title": "menu",

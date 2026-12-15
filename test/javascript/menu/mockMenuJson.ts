@@ -218,6 +218,7 @@ export default function mockMenuJson({
     order: withOrder === true ? order : withOrder || null,
     holidayMenu: null,
     holidayOrder: null,
+    release: null, // test and dev have none, so the page never reloads
   } satisfies MenuResponse;
 
   return data;

@@ -1,3 +1,8 @@
+# The deployed release (the same one error tracking records). The page's
+# <meta name="motzi-release"> says which release its JavaScript came from; a
+# tab left open across a deploy sees them differ and reloads (#613).
+json.release ErrorEvent.release_sha
+
 json.menu do
   json.partial! "menus/menu", menu: @menu
 end

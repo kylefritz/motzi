@@ -1,4 +1,5 @@
 require "test_helper"
+require "minitest/mock"
 
 class MenuControllerTest < ActionDispatch::IntegrationTest
   include Devise::Test::IntegrationHelpers
@@ -32,6 +33,32 @@ class MenuControllerTest < ActionDispatch::IntegrationTest
   test "menu ok if no user" do
     get "/menu.json"
     assert_menu_json
+  end
+
+  # A tab running JavaScript from before a deploy failed a $0 holiday
+  # checkout after the fix was live (error_events #4178, #4179, #4180; #613).
+  # The page names the release its code came from and menu.json the live one,
+  # so the page can tell it's out of date and reload.
+  test "the page and menu.json both say which release is live" do
+    ErrorEvent.stub(:release_sha, "abc123def") do
+      get "/menu"
+      assert_response :success
+      assert_select 'meta[name="motzi-release"][content="abc123def"]'
+
+      get "/menu.json"
+      menu = assert_menu_json
+      assert_equal "abc123def", menu["release"]
+    end
+  end
+
+  test "no release (dev, test): no meta tag and a null release" do
+    ErrorEvent.stub(:release_sha, nil) do
+      get "/menu"
+      assert_select 'meta[name="motzi-release"]', count: 0
+
+      get "/menu.json"
+      assert_nil assert_menu_json["release"]
+    end
   end
 
   test "bogus hashid renders menu with no user (marketplace)" do

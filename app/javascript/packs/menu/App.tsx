@@ -3,6 +3,7 @@ import axios from "axios";
 import _ from "lodash";
 import { reportException } from "../../lib/errorReporter";
 import { httpErrorContext } from "../../lib/httpErrorContext";
+import { reloadIfStale } from "../../lib/staleRelease";
 import { isPending, isRequiresAction } from "../buy/Card";
 
 import { DayContext, SettingsContext } from "./Contexts";
@@ -20,6 +21,9 @@ import type {
 // and give up — members on flaky mobile connections see them regularly.
 // An object so tests can zero the delays (like resumeRetry in buy/Card).
 export const menuFetchRetry = { delaysMs: [500, 1500] };
+
+// hidden at least this long, a tab refetches the menu when it comes back
+const STALE_AFTER_MS = 30 * 60 * 1000;
 
 // The post-back after 3D Secure: the card has been charged, so a failure is
 // retried by Card instead of being shown as "couldn't create order".
@@ -55,6 +59,8 @@ export default function App({ pizzaMenuId }: AppProps = {}) {
       axios
         .get<MenuResponse>(menuPath, { params })
         .then(({ data: newData }) => {
+          // this tab's code is older than the site's: reload for the new (#613)
+          if (reloadIfStale(newData.release)) return;
           setData(newData); // expect: menu, user, order
         })
         .catch((err) => {
@@ -98,6 +104,24 @@ export default function App({ pizzaMenuId }: AppProps = {}) {
   };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(fetchPizza, []);
+
+  // A tab that comes back after a long time away refetches the menu, so a
+  // deploy in between is noticed (and reloaded) before checkout (#613), and
+  // what's left of each item is current.
+  useEffect(() => {
+    let hiddenAt: number | null = null;
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") {
+        hiddenAt = Date.now();
+      } else if (hiddenAt && Date.now() - hiddenAt >= STALE_AFTER_MS) {
+        hiddenAt = null;
+        fetchMenu();
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => document.removeEventListener("visibilitychange", onVisibility);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // After buying credits or a pizza order: the balance shows in the header
   // (from the menu) and in the Pizza tab (its member), so reload both.
