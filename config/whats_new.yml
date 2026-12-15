@@ -26,6 +26,8 @@ entries:
     audience: members
     href: /menu
     highlight: menu-tabs
+    prs: [ 595 ]
+    landed_by: [ kylefritz ]
 
   - date: 2026-12-12
     title: Comp a pizza order
