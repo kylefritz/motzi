@@ -28,7 +28,7 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
   # the `fail_on` impacts; the rest are printed so they stay visible.
   #
   # The default is critical only: the member menu still has serious ones
-  # (color-contrast on .btn-secondary and .subscriber-info, no <html lang>).
+  # (color-contrast on .btn-secondary, .subscriber-info and .text-success).
   # A part with none, like the week picker, can hold itself to serious too.
   def assert_no_accessibility_violations(label, within: nil, fail_on: %w[critical])
     page.execute_script(AXE_SOURCE_PATH.read)
