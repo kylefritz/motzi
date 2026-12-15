@@ -14,5 +14,6 @@ class AnalysisChannelTest < ActionCable::Channel::TestCase
     subscribe week_id: "26w01"
 
     assert subscription.rejected?
+    assert_no_streams
   end
 end

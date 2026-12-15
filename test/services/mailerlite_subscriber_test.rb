@@ -1,5 +1,6 @@
 require "test_helper"
 require "webmock/minitest"
+require "minitest/mock"
 
 class MailerliteSubscriberTest < ActiveSupport::TestCase
   setup do
@@ -73,6 +74,24 @@ class MailerliteSubscriberTest < ActiveSupport::TestCase
     MailerliteSubscriber.subscribe(@user)
 
     assert_requested request
+  end
+
+  # Production logs are shipped to the R2 log drain; a member's email doesn't belong there
+  test "failures are logged by user id, never by email" do
+    log = StringIO.new
+    logger_was = Rails.logger
+    Rails.logger = ActiveSupport::Logger.new(log)
+
+    stub_request(:post, MailerliteSubscriber::FORM_URL).to_return(status: 500, body: "nope")
+    MailerliteSubscriber.subscribe(@user)
+    stub_request(:post, MailerliteSubscriber::FORM_URL).to_raise(SocketError.new("down"))
+    MailerliteSubscriber.subscribe(@user)
+
+    assert_match "user #{@user.id}: HTTP 500", log.string
+    assert_match "user #{@user.id}: down", log.string
+    assert_not_includes log.string, @user.email
+  ensure
+    Rails.logger = logger_was
   end
 
   test "handles network error" do

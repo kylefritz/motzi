@@ -41,11 +41,11 @@
 
       <%= yield %>
 
-      <% if current_user&.is_admin? %>
+      <% if session_user&.is_admin? %>
       <footer class="text-center mt-5">
         <small><a href="/admin">Admin Site</a></small>
       </footer>
-      <% elsif current_user&.pizza_chef? %>
+      <% elsif session_user&.pizza_chef? %>
       <footer class="text-center mt-5">
         <small><%= link_to "Pizza kitchen", pizza_kitchen_path, "data-whats-new": "pizza-kitchen-link" %></small>
       </footer>

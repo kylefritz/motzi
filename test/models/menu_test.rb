@@ -537,6 +537,24 @@ class MenuTest < ActiveSupport::TestCase
     refute target.reload.week_mismatch?
   end
 
+  test "notes render markdown but strip scripts, handlers and javascript: links" do
+    note = "**Fresh** [menu](/menu)\n\n<script>alert(1)</script><img src=x onerror=alert(2)> " \
+           "[click](javascript:alert(3)) <iframe src=\"https://evil.example\"></iframe>\n\n" \
+           "| a | b |\n|---|---|\n| 1 | 2 |"
+    menu = Menu.new(menu_note: note, subscriber_note: note, day_of_note: note)
+
+    [ menu.menu_note_html, menu.subscriber_note_html, menu.day_of_note_html ].each do |html|
+      assert html.html_safe?
+      assert_includes html, "<strong>Fresh</strong>"
+      assert_includes html, %(<a href="/menu">menu</a>)
+      assert_includes html, "<td>1</td>"
+      assert_not_includes html, "<script"
+      assert_not_includes html, "onerror"
+      assert_not_includes html, "javascript:"
+      assert_not_includes html, "<iframe"
+    end
+  end
+
   test "a pizza menu works out its week's bread menu once, and reads it fresh" do
     pizza = menus(:pizza_night)
     bread = email_pizza_week_menu!(emailed_at: nil)

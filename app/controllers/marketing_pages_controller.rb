@@ -1,6 +1,10 @@
 # The on-page marketing editor's saves (#544). Admins only; everyone else
 # gets a 404, the same as a page that doesn't exist.
 class MarketingPagesController < ApplicationController
+  # ApplicationController skips the CSRF check for the member site; these
+  # writes are an admin's, so it's back on. marketing_editor.ts sends
+  # X-CSRF-Token from the page's csrf_meta_tags.
+  protect_from_forgery with: :exception, prepend: true
   skip_before_action :push_gon
   before_action :require_admin
   before_action :load_page

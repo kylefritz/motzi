@@ -1,5 +1,6 @@
 require "test_helper"
 require "webmock/minitest"
+require "minitest/mock"
 
 class Api::FeedbacksControllerTest < ActionDispatch::IntegrationTest
   include Devise::Test::IntegrationHelpers
@@ -137,6 +138,34 @@ class Api::FeedbacksControllerTest < ActionDispatch::IntegrationTest
     end
 
     assert_response :created
+  end
+
+  test "a Turnstile timeout lets the feedback through, as before" do
+    stub_request(:post, TURNSTILE_URL).to_timeout
+
+    assert_difference "Feedback.count", 1 do
+      post api_feedbacks_path, params: {
+        feedback: { source: "404", message: "Page missing" },
+        turnstile_token: "some-token"
+      }, as: :json
+    end
+    assert_response :created
+  end
+
+  test "the Turnstile check gives up after a few seconds, not Net::HTTP's 60" do
+    stub_turnstile(success: true)
+    opened = []
+    real_start = Net::HTTP.method(:start)
+    spy = ->(*args, **opts, &block) { opened << opts; real_start.call(*args, **opts, &block) }
+
+    Net::HTTP.stub(:start, spy) do
+      post api_feedbacks_path, params: { feedback: { source: "404", message: "hi" }, turnstile_token: "t" }, as: :json
+    end
+
+    assert_response :created
+    assert_equal 1, opened.size
+    assert_equal 3, opened.first[:open_timeout]
+    assert_equal 5, opened.first[:read_timeout]
   end
 
   test "captures user agent" do

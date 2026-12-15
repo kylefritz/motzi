@@ -19,11 +19,11 @@ class MailerliteSubscriber
     if response.is_a?(Net::HTTPSuccess)
       [ true, "Subscribed to Mailerlite newsletter" ]
     else
-      Rails.logger.error("[MailerliteSubscriber] #{user.email}: HTTP #{response.code} — #{response.body}")
+      Rails.logger.error("[MailerliteSubscriber] user #{user.id}: HTTP #{response.code} — #{response.body}")
       [ false, "Mailerlite subscribe failed (HTTP #{response.code})" ]
     end
   rescue StandardError => e
-    Rails.logger.error("[MailerliteSubscriber] #{user.email}: #{e.message}")
+    Rails.logger.error("[MailerliteSubscriber] user #{user.id}: #{e.message}")
     Rails.error.report(e, handled: true, severity: :warning, context: { source: "mailerlite_subscribe", user_id: user.id })
     [ false, "Mailerlite subscribe error: #{e.message}" ]
   end
