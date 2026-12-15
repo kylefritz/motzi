@@ -9,7 +9,8 @@
         <% end %>
       </nav>
     </div>
-    <address>2801 Guilford Ave Baltimore, MD 21218</address>
+    <%# the address from Admin → Marketing Site (MarketingCopy contact_address) %>
+    <address><%= safe_join(MarketingCopy.lines(:contact_address), " ") %></address>
     <a class="marketing-footer-ig" href="https://www.instagram.com/motzi.bread" target="_blank" rel="noopener"><img src="https://motzi.s3.us-east-1.amazonaws.com/public/marketing/40898a93cfff4578b1779073137eb1b4.png" alt="Follow Motzi on Instagram"></a>
   </div>
   <div class="marketing-footer-bottom">

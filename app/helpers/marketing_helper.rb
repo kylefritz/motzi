@@ -65,7 +65,8 @@ module MarketingHelper
   # Nav and footer links: the built-in pages that aren't hidden, then added
   # pages that asked to be there
   def marketing_nav_pages(where)
-    where == :footer ? MarketingPage.in_footer : MarketingPage.in_nav
+    @marketing_all_pages ||= MarketingPage.all_pages # once per request, for nav and footer
+    where == :footer ? MarketingPage.in_footer(@marketing_all_pages) : MarketingPage.in_nav(@marketing_all_pages)
   end
 
   NUMBERS_IN_WORDS = %w[one two three four five six seven eight nine ten eleven twelve].freeze

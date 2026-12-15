@@ -68,12 +68,33 @@ class MarketingPage < ApplicationRecord
     BUILT_IN.keys.map { |slug| rows[slug] || built_in(slug) } + rows.except(*BUILT_IN.keys).values.sort_by(&:id)
   end
 
-  def self.in_nav
-    all_pages.select { |p| p.show_in_nav? && !p.hidden? && p.slug != "home" }
+  # Pass `pages` (all_pages) to read the table once for both the nav and the
+  # footer (MarketingHelper#marketing_nav_pages does)
+  def self.in_nav(pages = all_pages)
+    pages.select { |p| p.show_in_nav? && !p.hidden? && p.slug != "home" }
   end
 
-  def self.in_footer
-    all_pages.select { |p| p.show_in_footer? && !p.hidden? && p.slug != "home" }
+  def self.in_footer(pages = all_pages)
+    pages.select { |p| p.show_in_footer? && !p.hidden? && p.slug != "home" }
+  end
+
+  # The slugs of added pages, for the last `/:slug` route, which every unknown
+  # path (every bot's 404) asks. Kept in this process's memory, not Rails.cache:
+  # Solid Cache is a database read too, which is what this saves. Production is
+  # one Puma process (jobs run inside it), so clearing after a page changes is
+  # enough; the few minutes' expiry covers a change made from another process
+  # (a console).
+  # (Tests start with a null store: their rolled-back pages would linger.)
+  cattr_accessor :custom_slugs_store,
+                 default: Rails.env.test? ? ActiveSupport::Cache::NullStore.new : ActiveSupport::Cache::MemoryStore.new(expires_in: 5.minutes)
+  after_commit { custom_slugs_store.clear }
+
+  def self.custom_slugs
+    custom_slugs_store.fetch("slugs") { custom.pluck(:slug) }
+  end
+
+  def self.custom_slug?(slug)
+    custom_slugs.include?(slug.to_s)
   end
 
   # First path segments the app already uses (/menu, /admin, /about…), which a
@@ -130,7 +151,8 @@ class MarketingPage < ApplicationRecord
   def photo_for(section)
     signed = section["image"].presence or return
     blob = ActiveStorage::Blob.find_signed(signed) or return
-    blob if photos.blobs.include?(blob)
+    # the page's attachment rows (loaded once), not every photo's blob per section
+    blob if photos.attachments.any? { |attachment| attachment.blob_id == blob.id }
   end
 
   # What's wrong with an uploaded photo, in words, or nil

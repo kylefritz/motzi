@@ -1,4 +1,5 @@
 <% content_for :title, "Contact Us" %>
-<% content_for :description, "Get in touch with Motzi Bread — send us a message or visit us at 2801 Guilford Ave, Baltimore, MD 21218." %>
+<% address = MarketingCopy.text(:contact_address).split(/\n+/).map(&:strip).compact_blank.join(", ") %>
+<% content_for :description, "Get in touch with Motzi Bread — send us a message#{" or visit us at #{address}" if address.present?}." %>
 
 <%= render "marketing_pages/page", page: @page %>
