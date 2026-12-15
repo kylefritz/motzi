@@ -282,6 +282,9 @@ class Admin::DashboardControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "traffic panel shows tiles, the daily chart and top lists" do
+    # Midday, so "10 minutes ago" is still today: run just after midnight
+    # Eastern, the visits fell on yesterday and today's bar had 0.
+    travel_to Time.zone.now.change(hour: 12, min: 0)
     add_visit
     add_visit(referring_domain: "l.instagram.com", landing_page: "https://motzibread.com/", device_type: "Desktop")
 
