@@ -760,7 +760,7 @@ class OrdersControllerTest < ActionDispatch::IntegrationTest
       post "/orders.json", params: rye_thursday_order(users(:ljf).hashid, quantity: "2"), as: :json
     end
     assert_success_and_validate
-    assert_equal 2, users(:ljf).current_order.order_items.sum(:quantity)
+    assert_equal 2, current_order_of(users(:ljf)).order_items.sum(:quantity)
   end
 
   test "update rejects a negative quantity and leaves the order and credits alone" do
@@ -768,7 +768,7 @@ class OrdersControllerTest < ActionDispatch::IntegrationTest
     order = nil
     before_deadline do
       post "/orders.json", params: rye_thursday_order(user.hashid, quantity: 2), as: :json
-      order = user.current_order
+      order = current_order_of(user)
     end
     credits_before = user.credits
 
@@ -811,7 +811,7 @@ class OrdersControllerTest < ActionDispatch::IntegrationTest
 
   test "update rejects a cart that isn't a list of lines" do
     before_deadline { assert_order_placed users(:ljf).hashid }
-    order = users(:ljf).current_order
+    order = current_order_of(users(:ljf))
 
     assert_cart_rejected(/couldn't read your cart/) do
       put_order order.id, { uid: users(:ljf).hashid, cart: "x" }
@@ -862,7 +862,7 @@ class OrdersControllerTest < ActionDispatch::IntegrationTest
   test "update keeps a closed day's lines as they were and changes an open day" do
     user = users(:ljf)
     before_deadline { post "/orders.json", params: rye_order(user.hashid, thursday: 2, saturday: 1), as: :json }
-    order = user.current_order
+    order = current_order_of(user)
 
     between_deadlines { put_order order.id, rye_order(user.hashid, thursday: 2, saturday: 3) }
 
@@ -874,7 +874,7 @@ class OrdersControllerTest < ActionDispatch::IntegrationTest
   test "update rejects changing, adding to or dropping a closed day" do
     user = users(:ljf)
     before_deadline { post "/orders.json", params: rye_order(user.hashid, thursday: 2, saturday: 1), as: :json }
-    order = user.current_order
+    order = current_order_of(user)
 
     [ rye_order(user.hashid, thursday: 3, saturday: 1),
       rye_order(user.hashid, thursday: 1, saturday: 1),
@@ -890,7 +890,7 @@ class OrdersControllerTest < ActionDispatch::IntegrationTest
   test "update rejects adding a closed day to an order that didn't have it" do
     user = users(:ljf)
     before_deadline { post "/orders.json", params: rye_order(user.hashid, thursday: nil, saturday: 1), as: :json }
-    order = user.current_order
+    order = current_order_of(user)
 
     between_deadlines { put_order order.id, rye_order(user.hashid, thursday: 1, saturday: 1) }
     assert_response :unprocessable_content
