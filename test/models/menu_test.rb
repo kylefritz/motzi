@@ -537,7 +537,6 @@ class MenuTest < ActiveSupport::TestCase
     refute target.reload.week_mismatch?
   end
 
-<<<<<<< HEAD
   test "notes render markdown but strip scripts, handlers and javascript: links" do
     note = "**Fresh** [menu](/menu)\n\n<script>alert(1)</script><img src=x onerror=alert(2)> " \
            "[click](javascript:alert(3)) <iframe src=\"https://evil.example\"></iframe>\n\n" \
