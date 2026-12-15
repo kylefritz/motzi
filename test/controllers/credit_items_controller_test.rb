@@ -8,7 +8,7 @@ class CreditItemsControllerTest < ActionDispatch::IntegrationTest
   setup do
     sign_in users(:ljf)
     menus(:week2).make_current!
-    travel_to(Menu.current.earliest_deadline - 2.hours)
+    travel_to(earliest_deadline(Menu.current) - 2.hours)
     stub_payment_intent_create
   end
 

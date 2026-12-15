@@ -105,7 +105,6 @@ export type MenuResponse = {
       id: number;
       pickupAt: string;
       orderDeadlineAt: string;
-      debug?: string;
     }>;
     items: Array<{
       id: number;
@@ -121,7 +120,6 @@ export type MenuResponse = {
         id: number;
         pickupAt: string;
         orderDeadlineAt: string;
-        debug?: string;
         remaining: number;
       }>;
     }>;
@@ -172,7 +170,6 @@ export type MenuResponse = {
       id: number;
       pickupAt: string;
       orderDeadlineAt: string;
-      debug?: string;
     }>;
     items: Array<{
       id: number;
@@ -188,7 +185,6 @@ export type MenuResponse = {
         id: number;
         pickupAt: string;
         orderDeadlineAt: string;
-        debug?: string;
         remaining: number;
       }>;
     }>;

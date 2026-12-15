@@ -19,7 +19,6 @@
     <link href="https://fonts.googleapis.com/css2?family=Mulish:wght@300;400;600;700&family=Oswald:wght@500&family=Raleway:wght@400;600&display=swap" rel="stylesheet">
     <%= stylesheet_link_tag "marketing", media: "all" %>
     <%= render "layouts/analytics" %>
-    <script>window.gon = { jsTracking: <%= Setting.shop.js_tracking ? "true" : "false" %> };</script>
     <%= vite_client_tag %>
     <%= vite_typescript_tag "marketing" %>
     <%= yield :head %>

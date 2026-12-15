@@ -36,8 +36,7 @@
             "properties": {
               "id": { "type": "integer" },
               "pickupAt": { "type": "string" },
-              "orderDeadlineAt": { "type": "string" },
-              "debug": { "type": "string" }
+              "orderDeadlineAt": { "type": "string" }
             }
           }
         },
@@ -86,7 +85,6 @@
                     "id": { "type": "integer" },
                     "pickupAt": { "type": "string" },
                     "orderDeadlineAt": { "type": "string" },
-                    "debug": { "type": "string" },
                     "remaining": { "type": "integer" }
                   }
                 }
@@ -221,8 +219,7 @@
             "properties": {
               "id": { "type": "integer" },
               "pickupAt": { "type": "string" },
-              "orderDeadlineAt": { "type": "string" },
-              "debug": { "type": "string" }
+              "orderDeadlineAt": { "type": "string" }
             }
           }
         },
@@ -265,7 +262,6 @@
                     "id": { "type": "integer" },
                     "pickupAt": { "type": "string" },
                     "orderDeadlineAt": { "type": "string" },
-                    "debug": { "type": "string" },
                     "remaining": { "type": "integer" }
                   }
                 }

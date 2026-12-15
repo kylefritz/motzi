@@ -693,6 +693,7 @@ class ActivityFeed
       return []
     end
 
+    require "octokit" # not loaded at boot (Gemfile: require: false)
     client = Octokit::Client.new(access_token: token)
     client.commits(GITHUB_REPO, sha: "master", since: (@week_start - 4.weeks).iso8601, until: @week_end.iso8601).map do |commit|
       build_commit(

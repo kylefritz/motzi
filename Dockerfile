@@ -23,8 +23,7 @@ ENV RAILS_ENV="production" \
     BUNDLE_PATH="/usr/local/bundle" \
     BUNDLE_WITHOUT="development:test" \
     LD_PRELOAD="/usr/local/lib/libjemalloc.so" \
-    RAILS_SERVE_STATIC_FILES="1" \
-    RAILS_LOG_TO_STDOUT="1"
+    RAILS_SERVE_STATIC_FILES="1"
 
 FROM base AS build
 
@@ -68,7 +67,10 @@ RUN bundle exec bootsnap precompile app/ lib/
 # Builds the Vite bundle into public/vite. No database or real secrets needed.
 RUN SECRET_KEY_BASE_DUMMY=1 ./bin/rails assets:precompile
 
-RUN rm -rf node_modules tmp/cache
+# Keep tmp/cache/bootsnap (written by the two bootsnap precompiles above) so
+# the app boots warm; drop the rest of the build cache (Sprockets, Vite).
+RUN rm -rf node_modules && \
+    find tmp/cache -mindepth 1 -maxdepth 1 ! -name bootsnap -exec rm -rf {} +
 
 FROM base
 

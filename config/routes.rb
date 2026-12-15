@@ -30,7 +30,7 @@ Rails.application.routes.draw do
   delete "/marketing_preview", to: "marketing_preview#destroy", as: :marketing_preview
 
   # pay for credit items
-  resources :credit_items, only: [ :new, :create ]
+  resources :credit_items, only: [ :create ]
 
   # preview other menus
   resources :menus, only: [ :show ]

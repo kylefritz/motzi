@@ -18,17 +18,17 @@
   <%= render "shared/ask_kyle" %>
 </head>
 
-<body class="<%= Setting.shop.id%>">
+<body class="motzi">
   <% if Rails.env.development? %>
   <div id="dev-banner">
     <span>🍞 Local dev — no real orders or charges!</span>
   </div>
   <% end %>
-  <div id="background" style="background-image: url(<%= image_url("#{Setting.shop.id}-background.jpg") %>)">
+  <div id="background" style="background-image: url(<%= image_url("motzi-background.jpg") %>)">
     <div class="container">
       <div id="logo-wrapper">
         <a href="/">
-          <img id="logo" src="<%= image_url("#{Setting.shop.id}-logo.png") %>" alt="<%= Setting.shop.name %>">
+          <img id="logo" src="<%= image_url("motzi-logo.png") %>" alt="<%= Setting.shop.name %>">
         </a>
       </div>
       <% if notice%>

@@ -22,7 +22,6 @@ export type {
 };
 
 // Pizza night pre-orders (#449)
-export type PreorderMenu = NonNullable<PreorderResponse["menu"]>;
 export type PreorderPickupDay = PreorderResponse["pickupDays"][number];
 export type PreorderSlot = PreorderPickupDay["slots"][number];
 export type PreorderModifier = PreorderResponse["modifiers"][number];
@@ -52,9 +51,7 @@ export type CartItem = Pick<MenuOrderItem, "itemId" | "quantity"> &
 
 export type AdminPickupDay = AdminMenuBuilderResponse["pickupDays"][number];
 export type AdminMenuItem = AdminMenuBuilderResponse["menuItems"][number];
-export type AdminMenuItemPickupDay = AdminMenuItem["pickupDays"][number];
 export type AdminItem = AdminItemsResponse["items"][number];
-export type AdminCopySource = AdminCopySourcesResponse["menus"][number];
 
 export type MenuOrderRequest = {
   uid?: string | null;

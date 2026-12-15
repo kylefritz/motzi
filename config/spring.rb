@@ -2,7 +2,7 @@ Spring.watch(
   ".env",
   ".envrc",
   ".ruby-version",
-  ".rbenv-vars",
+  "mise.toml",
   "tmp/restart.txt",
   "tmp/caching-dev.txt"
 )

@@ -12,7 +12,7 @@ class ItemStockTest < ActionDispatch::IntegrationTest
     @thursday = pickup_days(:w2_d1_thurs)
     @saturday = pickup_days(:w2_d2_sat)
     # the whole test happens before the menu's first deadline
-    travel_to(@menu.earliest_deadline - 2.hours)
+    travel_to(earliest_deadline(@menu) - 2.hours)
     @cup = Item.create!(name: "Dana Bechert x Motzi Ceramic Sipping Cup (Poppy)", description: "Hand-painted", price: 48, credits: 4)
     menu_item = MenuItem.create!(menu: @menu, item: @cup, subscriber: true, marketplace: true)
     [ @thursday, @saturday ].each { |day| MenuItemPickupDay.create!(menu_item: menu_item, pickup_day: day) }

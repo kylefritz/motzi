@@ -25,9 +25,6 @@ module Motzi
     rails_routes = ->(env) { env["PATH_INFO"].match(/^\/rails/) }
     config.middleware.use OliveBranch::Middleware, inflection: "camel", exclude_params: rails_routes, exclude_response: rails_routes
 
-    # zeitwerk makes ruby file autoloading better?
-    config.autoloader = :zeitwerk
-
     config.time_zone = "Eastern Time (US & Canada)"
 
     # Keep finished jobs visible for two weeks in Mission Control before

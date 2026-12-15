@@ -89,10 +89,6 @@ class User < ApplicationRecord
     [ last_name, email ].compact.join(" ").downcase
   end
 
-  def current_order
-    order_for_menu(Menu.current)
-  end
-
   def order_for_menu(menu_id)
     # TODO: can an menu have more than one order?
     # menus/_order.json.jbuilder reads order_item.pickup_day for every line;
