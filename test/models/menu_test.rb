@@ -514,4 +514,25 @@ class MenuTest < ActiveSupport::TestCase
                  "one week after the source's real pickups"
     refute target.reload.week_mismatch?
   end
+
+  test "a pizza menu works out its week's bread menu once, and reads it fresh" do
+    pizza = menus(:pizza_night)
+    bread = email_pizza_week_menu!(emailed_at: nil)
+    grouped = /GROUP BY "pickup_days"."menu_id"/
+
+    assert_queries_match(grouped, count: 1) do
+      assert pizza.not_open_yet?
+      refute pizza.emails_on_its_own?
+      assert_match(/Send that menu instead/, pizza.preorder_publish_error)
+    end
+    assert_equal bread, pizza.weekly_menu
+
+    # the bread menu's emailed_at is read each time, so the pizza opens with it
+    bread.update!(emailed_at: Time.zone.parse("2026-12-07 10:00"))
+    refute pizza.not_open_yet?
+
+    # reload forgets which menu it was
+    bread.destroy!
+    assert_queries_match(grouped, count: 1) { assert pizza.reload.emails_on_its_own? }
+  end
 end

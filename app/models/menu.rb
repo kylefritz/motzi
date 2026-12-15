@@ -115,8 +115,17 @@ class Menu < ApplicationRecord
   end
 
   # The regular menu for the week a pre-order menu is picked up in.
+  # not_open_yet?, emails_on_its_own? and preorder_publish_error all ask, often
+  # several times a page, so which menu it is gets looked up once per instance
+  # (until reload); the menu itself is read fresh, so its emailed_at is current.
   def weekly_menu
-    Menu.for_pickup_week(pickup_week_id || week_id).regular.first
+    @weekly_menu_id = Menu.for_pickup_week(pickup_week_id || week_id).regular.pick(:id) unless defined?(@weekly_menu_id)
+    @weekly_menu_id && Menu.find_by(id: @weekly_menu_id)
+  end
+
+  def reload(*)
+    remove_instance_variable(:@weekly_menu_id) if defined?(@weekly_menu_id)
+    super
   end
 
   # A pre-order menu opens for orders once the same week's regular menu has
