@@ -1,5 +1,5 @@
 import React from "react";
-import accounting from "accounting";
+import { formatMoney } from "../../lib/money";
 import pluralize from "pluralize";
 import _ from "lodash";
 
@@ -23,17 +23,17 @@ function Format({
   const { showCredits } = usePriceContext();
 
   if (creditsUsed && !_.isNil(stripeChargeAmount)) {
-    return `${pluralize("credit", creditsUsed, true)} + ${accounting.formatMoney(stripeChargeAmount)} on card`;
+    return `${pluralize("credit", creditsUsed, true)} + ${formatMoney(stripeChargeAmount)} on card`;
   }
 
   if (!_.isNil(stripeChargeAmount)) {
-    return accounting.formatMoney(stripeChargeAmount);
+    return formatMoney(stripeChargeAmount);
   }
 
   if (showCredits || creditsUsed) {
     return pluralize("credit", creditsUsed || credits, true);
   }
-  return accounting.formatMoney(price || 0);
+  return formatMoney(price || 0);
 }
 
 export default function Price(props: PriceProps) {

@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from "react";
 import axios from "axios";
-import queryString from "query-string";
 import _ from "lodash";
 import { reportException } from "../../lib/errorReporter";
 import { httpErrorContext } from "../../lib/httpErrorContext";
@@ -41,15 +40,11 @@ export default function App({ pizzaMenuId }: AppProps = {}) {
   );
   const [error, setError] = useState<string | undefined>();
   const [isEditingOrder, setIsEditingOrder] = useState(false);
-  const {
-    uid,
-    ignoredeadline: ignoreDeadline,
-    tab,
-  } = queryString.parse(location.search) as {
-    uid?: string;
-    ignoredeadline?: string;
-    tab?: string;
-  };
+  // An empty value ("?uid=") counts as missing, so it isn't sent on.
+  const query = new URLSearchParams(location.search);
+  const uid = query.get("uid") || undefined;
+  const ignoreDeadline = query.get("ignoredeadline") || undefined;
+  const tab = query.get("tab") || undefined;
 
   const fetchMenu = () => {
     const params = { uid };

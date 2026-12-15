@@ -199,7 +199,7 @@ export default function MenuTabs({
     "aria-selected": active === tab,
     "aria-controls": `panel-${tab}`,
     tabIndex: active === tab ? 0 : -1,
-    active: active === tab,
+    $active: active === tab,
     onClick: () => selectTab(tab),
   });
 
@@ -311,13 +311,13 @@ const TabBar = styled.div`
   margin-bottom: 16px;
 `;
 
-const TabButton = styled.button<{ active: boolean }>`
+const TabButton = styled.button<{ $active: boolean }>`
   flex: 1;
   min-width: 0;
   min-height: 44px;
   padding: 10px 12px;
-  background: ${({ active }) => (active ? "#352c63" : "transparent")};
-  color: ${({ active }) => (active ? "white" : "#352c63")};
+  background: ${({ $active }) => ($active ? "#352c63" : "transparent")};
+  color: ${({ $active }) => ($active ? "white" : "#352c63")};
   border: 1.5px solid #352c63;
   border-radius: 4px;
   font-family: "Raleway", sans-serif;
@@ -340,8 +340,8 @@ const TabButton = styled.button<{ active: boolean }>`
   overflow-wrap: anywhere;
 
   &:hover {
-    background: ${({ active }) =>
-      active ? "#352c63" : "rgba(53, 44, 99, 0.08)"};
+    background: ${({ $active }) =>
+      $active ? "#352c63" : "rgba(53, 44, 99, 0.08)"};
   }
 
   &:focus-visible {

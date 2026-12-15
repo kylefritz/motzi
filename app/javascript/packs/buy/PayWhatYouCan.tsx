@@ -1,6 +1,6 @@
 import React, { useContext, useState } from "react";
 import { SettingsContext } from "../menu/Contexts";
-import { formatMoney } from "accounting";
+import { formatMoney } from "../../lib/money";
 import Tip from "./Tip";
 import { MAX_ABOVE_MINIMUM, isBelowMinimum, type CartPricing } from "./pricing";
 

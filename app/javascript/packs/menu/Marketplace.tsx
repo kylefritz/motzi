@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import _ from "lodash";
-import { formatMoney } from "accounting";
+import { formatMoney } from "../../lib/money";
 
 import BakersNote from "./BakersNote";
 import Cart, { cartTotal, useCart, type AddToCartPayload } from "./Cart";

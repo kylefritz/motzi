@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import styled, { css, keyframes } from "styled-components";
-import { formatMoney } from "accounting";
+import { formatMoney } from "../../../lib/money";
 
 import { readdPayload, useApi } from "../Context";
 import type { AdminMenuItem, AdminPickupDay } from "../../../types/api";

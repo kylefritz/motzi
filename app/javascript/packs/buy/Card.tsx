@@ -9,7 +9,7 @@ import type {
   StripeExpressCheckoutElementClickEvent,
   StripeExpressCheckoutElementConfirmEvent,
 } from "@stripe/stripe-js";
-import { formatMoney } from "accounting";
+import { formatMoney } from "../../lib/money";
 
 import { reportException } from "../../lib/errorReporter";
 

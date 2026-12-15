@@ -2,7 +2,7 @@
 // card, the member's booked orders and the confirmation.
 import React, { useLayoutEffect, useRef, useState } from "react";
 import styled from "styled-components";
-import { formatMoney } from "accounting";
+import { formatMoney } from "../../../lib/money";
 
 import { parse } from "../../../lib/dates";
 import type {
