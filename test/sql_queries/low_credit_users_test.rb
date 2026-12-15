@@ -33,6 +33,11 @@ class LowCreditUsersTest < ActiveSupport::TestCase
     assert_equal 0, exec_low_credit_users.size
   end
 
+  test "the balance is cast to an integer" do
+    assert_equal exec_low_credit_users.to_a,
+                 SqlQuery.new(:low_credit_users, balance: "4 or 1=1").execute.to_a
+  end
+
   private
   def exec_low_credit_users
     SqlQuery.new(:low_credit_users, balance: 4).execute

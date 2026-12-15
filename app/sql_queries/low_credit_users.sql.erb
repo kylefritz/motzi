@@ -20,7 +20,7 @@ from users
     join last_orders on users.id = last_orders.user_id
         and last_orders.last_ordered_at > now() - interval '<%= @ordered_within_days.to_i %> days'
 <% end %>
-where credit_balance < <%= @balance %>
+where credit_balance < <%= @balance.to_i %>
     and receive_weekly_menu
 <% if (owner_ids = User.owners.map(&:id).join(',')).present? %>
     and users.id not in (<%= owner_ids %>)
