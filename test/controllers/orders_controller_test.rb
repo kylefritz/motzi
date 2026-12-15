@@ -141,7 +141,8 @@ class OrdersControllerTest < ActionDispatch::IntegrationTest
     user = users(:ljf)
     menu = Menu.current
     first_day = menu.pickup_days.min_by(&:order_deadline_at)
-    skip "needs a menu whose days close at different times" if first_day.order_deadline_at == menu.latest_deadline
+    assert_operator first_day.order_deadline_at, :<, menu.latest_deadline,
+      "needs a current menu whose pickup days close at different times"
 
     order = nil
     before_deadline do
@@ -175,6 +176,13 @@ class OrdersControllerTest < ActionDispatch::IntegrationTest
       put_order orders(:kyle_week2).id, different_order_attrs
     end
     assert_response :success
+
+    # Kyle's order now holds the admin's cart: 3 rye on each of two days plus a pay-it-forward.
+    items = orders(:kyle_week2).reload.order_items
+    assert_equal 6, items.select { |i| i.item_id == items(:rye).id }.sum(&:quantity)
+    assert_equal 2, items.select { |i| i.item_id == items(:rye).id }.map(&:pickup_day_id).uniq.size
+    assert_equal 1, items.count { |i| i.item_id == Item::PAY_IT_FORWARD_ID }
+    assert_equal users(:kyle), orders(:kyle_week2).user, "the order stays Kyle's"
   end
 
   test "admin can order past deadline" do

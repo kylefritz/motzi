@@ -10,8 +10,6 @@ class OrderFlowTest < ApplicationSystemTestCase
   include ActiveJob::TestHelper
   include StripeStubs
 
-  AXE_SOURCE_PATH = Rails.root.join("node_modules/axe-core/axe.min.js")
-
   setup do
     menus(:week2).make_current!
 
@@ -31,7 +29,7 @@ class OrderFlowTest < ApplicationSystemTestCase
 
     visit "/menu?uid=#{member.hashid}"
     assert_selector "[data-testid='item-#{classic.id}']"
-    assert_no_critical_accessibility_violations("subscriber menu")
+    assert_no_accessibility_violations("subscriber menu")
 
     within "[data-testid='item-#{classic.id}']" do
       find("[data-testid='pickup-day-#{classic.id}-#{pickup_day.id}']").click
@@ -83,7 +81,7 @@ class OrderFlowTest < ApplicationSystemTestCase
     fill_in "Phone", with: "555-222-3333"
     find("input[aria-label='Price']").fill_in with: "0"
 
-    assert_no_critical_accessibility_violations("marketplace checkout")
+    assert_no_accessibility_violations("marketplace checkout")
 
     assert_email_sent do
       assert_ordered do
@@ -98,29 +96,5 @@ class OrderFlowTest < ApplicationSystemTestCase
     assert_equal 0, order.stripe_charge_amount
     assert_nil order.stripe_charge_id
     assert_not_requested :post, StripeStubs::STRIPE_PAYMENT_INTENTS_URL
-  end
-
-  private
-
-  # Injects axe-core (npm dev dependency) into the page and fails on any
-  # violation with impact "critical". Serious/moderate issues are printed so
-  # they stay visible without failing the build.
-  def assert_no_critical_accessibility_violations(page_name)
-    page.execute_script(AXE_SOURCE_PATH.read)
-    violations = page.evaluate_async_script(<<~JS)
-      const done = arguments[arguments.length - 1];
-      axe.run(document, { resultTypes: ["violations"] })
-        .then((results) => done(results.violations.map((v) => ({
-          id: v.id, impact: v.impact, help: v.help,
-          targets: v.nodes.map((n) => n.target.join(" ")).slice(0, 5)
-        }))))
-        .catch((error) => done([{ id: "axe-error", impact: "critical", help: String(error), targets: [] }]));
-    JS
-
-    summary = violations.map { |v| "#{v['impact']}: #{v['id']} (#{v['help']}) #{v['targets'].join(', ')}" }
-    puts "\naxe #{page_name}:\n  #{summary.join("\n  ")}" if summary.any?
-
-    critical = violations.select { |v| v["impact"] == "critical" }
-    assert_empty critical, "critical accessibility violations on #{page_name}:\n#{summary.join("\n")}"
   end
 end

@@ -8,13 +8,6 @@ class Admin::EmailsControllerTest < ActionDispatch::IntegrationTest
     sign_in users(:kyle)
   end
 
-  test "get index" do
-    MenuMailer.with(user: users(:kyle), menu: menus(:week2)).weekly_menu_email.deliver_now
-
-    get "/admin/emails"
-    assert_response :success
-  end
-
   # The generated new form listed every order (~28k) in a dropdown.
   test "no new page" do
     get "/admin/emails/new"

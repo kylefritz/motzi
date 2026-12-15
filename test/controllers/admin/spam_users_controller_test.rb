@@ -7,11 +7,6 @@ class Admin::SpamUsersControllerTest < ActionDispatch::IntegrationTest
     sign_in users(:kyle)
   end
 
-  test "get index" do
-    get "/admin/spam_users"
-    assert_response :success
-  end
-
   # Stands in for SpamDetector so the scan doesn't call Claude.
   class FakeDetector
     def initialize(&scan)

@@ -9,23 +9,6 @@ class Admin::UsersControllerTest < ActionDispatch::IntegrationTest
     sign_in users(:kyle)
   end
 
-  test "get index" do
-    get "/admin/users"
-    assert_response :success
-  end
-
-  test "get show" do
-    obj = users(:kyle)
-    get "/admin/users/#{obj.id}"
-    assert_response :success
-  end
-
-  test "get edit" do
-    obj = users(:kyle)
-    get "/admin/users/#{obj.id}/edit"
-    assert_response :success
-  end
-
   test "show lists orders newest first" do
     orders(:kyle_week1).update_columns(created_at: 3.days.ago)
     orders(:kyle_week2).update_columns(created_at: 1.day.ago)

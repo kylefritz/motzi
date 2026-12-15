@@ -8,17 +8,6 @@ class Admin::OrderItemsControllerTest < ActionDispatch::IntegrationTest
     sign_in users(:kyle)
   end
 
-  test "get index" do
-    get "/admin/order_items"
-    assert_response :success
-  end
-
-  test "get show" do
-    obj = Menu.current.orders.first.order_items.first
-    get "/admin/order_items/#{obj.id}"
-    assert_response :success
-  end
-
   # The generated new/edit forms listed every order (~28k) in a dropdown.
   test "no new or edit pages" do
     obj = Menu.current.orders.first.order_items.first

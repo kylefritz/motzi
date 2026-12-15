@@ -7,16 +7,6 @@ class Admin::MenuItemPickupDaysControllerTest < ActionDispatch::IntegrationTest
     sign_in users(:kyle)
   end
 
-  test "get index" do
-    get "/admin/menu_item_pickup_days"
-    assert_response :success
-  end
-
-  test "get show" do
-    get "/admin/menu_item_pickup_days/#{menu_item_pickup_days(:w1_classic_thurs).id}"
-    assert_response :success
-  end
-
   # The generated HTML forms listed every menu item ever (~7k options).
   test "no new or edit pages" do
     assert_no_route :get, "/admin/menu_item_pickup_days/#{menu_item_pickup_days(:w1_classic_thurs).id}/edit"

@@ -17,6 +17,7 @@ class ActivityFeedTest < ActiveSupport::TestCase
     result = feed.summary
 
     assert_kind_of Array, result
+    assert_not_empty result, "the fixtures' week 19w01 has orders, so its summary has events to check"
     result.each do |event|
       assert_kind_of ActivityFeed::Event, event
       assert_respond_to event, :timestamp
@@ -423,7 +424,6 @@ class ActivityFeedTest < ActiveSupport::TestCase
 
   # Analysis 5842 read its own in-progress run as a failed job.
   test "the anomaly job writing the report is not counted as incomplete" do
-    skip "needs Solid Queue tables" unless defined?(SolidQueue::Job)
     travel_to_week_id(@week_id) do
       travel 2.days
       SolidQueue::Job.create!(class_name: "AnalyzeAnomaliesJob", queue_name: "default", finished_at: 1.day.ago, created_at: 1.day.ago)

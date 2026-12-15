@@ -221,7 +221,7 @@ class WhatsNewTest < ActiveSupport::TestCase
   # unlisted file is never served, but it still ships and still needs its
   # privacy check).
   test "every screenshots folder belongs to an entry that lists all of it" do
-    skip "no screenshots yet" unless WhatsNew::SCREENSHOTS.exist?
+    assert WhatsNew::SCREENSHOTS.exist?, "#{WhatsNew::SCREENSHOTS} is missing, so no entry can show a screenshot"
 
     by_key = WhatsNew.all.index_by(&:key)
     WhatsNew::SCREENSHOTS.children.select(&:directory?).each do |dir|

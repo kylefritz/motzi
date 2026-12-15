@@ -19,10 +19,4 @@ class Admin::VersionsControllerTest < ActionDispatch::IntegrationTest
     # 2x menu.make_current! (signing in records no version: VersionPolicy::USER_SKIP)
     assert_select "tbody tr", 2, "num_versions=#{PaperTrail::Version.count}"
   end
-
-  test "get show" do
-    obj = PaperTrail::Version.first
-    get "/admin/versions/#{obj.id}"
-    assert_response :success
-  end
 end

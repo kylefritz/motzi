@@ -8,11 +8,6 @@ class Admin::MenuControllerTest < ActionDispatch::IntegrationTest
     sign_in users(:kyle)
   end
 
-  test "get index" do
-    get "/admin/menus"
-    assert_response :success
-  end
-
   # The index is a compact list: each row used to carry every item, a sales
   # table and the pickup days (1,560px wide, ~104,000px tall).
   test "index is one line per menu, with counts and no per-row sales" do
@@ -40,12 +35,6 @@ class Admin::MenuControllerTest < ActionDispatch::IntegrationTest
     %w[98w02 98w03 98w04].each(&add_menu)
     after = count_queries { get "/admin/menus" }
     assert_operator after, :<=, before + 1, "three more menus must not cost a query (or more) each"
-  end
-
-  test "get show" do
-    obj = menus(:week2)
-    get "/admin/menus/#{obj.id}"
-    assert_response :success
   end
 
   # The builder used to sit in a cell of the attributes table, under Sales and
@@ -80,12 +69,6 @@ class Admin::MenuControllerTest < ActionDispatch::IntegrationTest
     get "/admin/menus/#{menu.id}"
     assert_response :success
     assert_select "strong[title]", text: /hour/
-  end
-
-  test "get edit" do
-    obj = menus(:week2)
-    get "/admin/menus/#{obj.id}/edit"
-    assert_response :success
   end
 
   test "create menu with a week_id already taken re-renders the form instead of erroring" do

@@ -11,6 +11,7 @@
 // debounce/throttle, errorReporter's dedupe window), which is a much bigger
 // blast radius than these tests need. Tests that specifically exercise
 // `Date.now()` (e.g. errorReporter.test.ts) use `setSystemTime` locally.
+import { jest } from "bun:test";
 import { DateTime, Settings } from "luxon";
 
 // Tuesday 2026-01-06 12:00 America/New_York
@@ -64,4 +65,20 @@ export function withNow<T>(when: Instant, fn: () => T): T {
   }
   setNow(previous);
   return result;
+}
+
+/**
+ * Fake timers for code that polls with setInterval/setTimeout: the test moves
+ * time forward with `tick` instead of waiting for real milliseconds. Call the
+ * returned function (e.g. in afterEach) to put the real timers back.
+ */
+export function useFakeTimers(): () => void {
+  jest.useFakeTimers();
+  return () => jest.useRealTimers();
+}
+
+/** Run the timers due in the next `ms`, then let the promises they started settle. */
+export async function tick(ms: number): Promise<void> {
+  jest.advanceTimersByTime(ms);
+  for (let i = 0; i < 5; i++) await Promise.resolve();
 }

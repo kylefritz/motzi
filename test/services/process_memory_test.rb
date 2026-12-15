@@ -92,14 +92,4 @@ class ProcessMemoryTest < ActiveSupport::TestCase
     assert_kind_of ActiveSupport::TimeWithZone, ProcessMemory.booted_at
     assert_operator ProcessMemory.booted_at, :<=, Time.current
   end
-
-  private
-
-  def with_env(vars)
-    original = vars.keys.index_with { |k| ENV[k] }
-    vars.each { |k, v| v.nil? ? ENV.delete(k) : ENV[k] = v }
-    yield
-  ensure
-    original.each { |k, v| v.nil? ? ENV.delete(k) : ENV[k] = v }
-  end
 end

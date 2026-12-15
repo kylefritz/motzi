@@ -337,6 +337,9 @@ class MarketingEditorTest < ActionDispatch::IntegrationTest
   test "the home page can't be hidden" do
     sign_in users(:maya)
     patch "/admin/marketing_site/update_page", params: { slug: "home", hidden: "1" }
+    assert_redirected_to "/admin/marketing_site#ms-pages"
+    assert_match(/can't be set on the home page/, flash[:alert])
+    refute MarketingPage.for("home").hidden?
     sign_out :user
     get "/"
     assert_response :success

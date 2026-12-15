@@ -2,6 +2,7 @@
 #
 # Convention: a test written for a production error cites it in a comment or
 # test name as "error_events #<id>" (several ids: "error_events #2048, #2214").
+# Ruby tests and the bun tests under test/javascript (.ts, .tsx) both count.
 # Test files ship in the Docker image (.dockerignore keeps test/), so in
 # production this reads the tests of the deployed release and can be checked
 # with `railway ssh --service web -- bin/rails error_events:untested`.
@@ -38,7 +39,7 @@ class RegressionTestIndex
   private
 
   def scan
-    Dir.glob(@root.join("**/*.rb")).flat_map do |path|
+    Dir.glob(@root.join("**/*.{rb,ts,tsx}")).flat_map do |path|
       relative = Pathname(path).relative_path_from(@root.parent).to_s
       File.foreach(path).with_index(1).flat_map do |text, line|
         text.scan(CITATION).flat_map do |(ids)|

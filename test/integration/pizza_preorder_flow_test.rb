@@ -465,8 +465,11 @@ class PizzaPreorderFlowTest < ActionDispatch::IntegrationTest
 
   test "pizzas have no stock of their own" do
     menu_item_pickup_days(:pizza_plain_red_thu).update!(limit: 0)
-    place order_params([ pizza(:plain_red) ])
+    assert_difference -> { @menu.orders.count }, 1 do
+      place order_params([ pizza(:plain_red) ])
+    end
     assert_response :success
+    assert_equal [ items(:plain_red).id ], @menu.orders.last.order_items.map(&:item_id)
   end
 
   test "night stock counts each pickup day; week stock counts the whole menu" do

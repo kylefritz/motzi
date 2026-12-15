@@ -6,8 +6,6 @@ require "application_system_test_case"
 class WeekPickerSystemTest < ApplicationSystemTestCase
   include Warden::Test::Helpers
 
-  AXE_SOURCE_PATH = Rails.root.join("node_modules/axe-core/axe.min.js")
-
   teardown { Warden.test_reset! }
 
   test "Ezra picks a pizza week on the calendar" do
@@ -19,7 +17,7 @@ class WeekPickerSystemTest < ApplicationSystemTestCase
     assert_no_selector "select[name='week[week_id]']"
     assert_selector ".week-picker-panel [role=listbox]" # opens on this page
     assert_selector "[role=option] .week-picker-stamp", text: /this week/i
-    assert_no_critical_accessibility_violations(".week-picker")
+    assert_no_accessibility_violations("the week picker", within: ".week-picker", fail_on: %w[critical serious])
 
     hidden = find("input[type=hidden][name='week[week_id]']", visible: false)
     first_pick = hidden.value
@@ -56,19 +54,5 @@ class WeekPickerSystemTest < ApplicationSystemTestCase
     click_on "Create Menu"
     assert_text(/Picked on the calendar/i) # the admin page title is uppercased in CSS
     assert_equal picked, Menu.unscoped.find_by!(name: "Picked on the calendar").week_id
-  end
-
-  private
-
-  def assert_no_critical_accessibility_violations(selector)
-    page.execute_script(AXE_SOURCE_PATH.read)
-    violations = page.evaluate_async_script(<<~JS, selector)
-      const [context, done] = [arguments[0], arguments[arguments.length - 1]];
-      axe.run(context, { resultTypes: ["violations"] })
-        .then((results) => done(results.violations.map((v) => ({ id: v.id, impact: v.impact, help: v.help }))))
-        .catch((error) => done([{ id: "axe-error", impact: "critical", help: String(error) }]));
-    JS
-    serious = violations.select { |v| %w[critical serious].include?(v["impact"]) }
-    assert_empty serious, "accessibility violations in #{selector}: #{violations.inspect}"
   end
 end
