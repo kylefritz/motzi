@@ -23,6 +23,8 @@ class SendWeeklyMenuJob < ApplicationJob
         MenuMailer.with(menu: menu, user: user).weekly_menu_email.deliver_later
       rescue => e
         Rails.logger.error "Failed to send menu email to user #{user.id}: #{e.message}"
+        Rails.error.report(e, handled: true, severity: :warning,
+                              context: { job: self.class.name, job_id: job_id, user_id: user.id, menu_id: menu.id })
       end
     end
 

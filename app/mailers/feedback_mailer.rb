@@ -1,7 +1,9 @@
 class FeedbackMailer < OpsMailer
   def feedback_received
     @feedback = params[:feedback]
-    mail(to: User.kyle.email,
+    return unless (to = OpsMailer.kyle_email)
+
+    mail(to: to,
          subject: "Feedback from #{@feedback.source}") do |format|
       format.text
       format.mjml

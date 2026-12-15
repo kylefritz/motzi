@@ -27,17 +27,19 @@ class SendDayOfReminderJob < ApplicationJob
     num_reminded = 0
 
     # Iterate distinct users (not orders) to avoid sending duplicates
-    # when a user has multiple orders on the same menu.
-    user_ids = menu.orders.joins(:user)
+    # when a user has multiple orders on the same menu. One query loads every
+    # order with its items, grouped by member.
+    orders_by_user = menu.orders.joins(:user)
       .where(users: { receive_day_of_reminder: true })
-      .distinct.pluck(:user_id)
+      .includes(:user, order_items: [ :item, :pickup_day ])
+      .group_by(&:user_id)
 
-    User.where(id: user_ids).find_each do |user|
-      next if already_reminded.include?(user.id)
+    orders_by_user.sort_by(&:first).each do |user_id, orders|
+      next if already_reminded.include?(user_id)
 
+      user = orders.first.user
       # Collect items across all of this user's orders for the pickup day
-      order_items_for_day = menu.orders.where(user: user)
-        .flat_map { |order| order.items_for_pickup(pickup_day) }
+      order_items_for_day = orders.flat_map { |order| order.items_for_pickup(pickup_day) }
 
       next if order_items_for_day.empty?
 
@@ -52,6 +54,9 @@ class SendDayOfReminderJob < ApplicationJob
         num_reminded += 1
       rescue => e
         Rails.logger.error "Failed to send reminder email to user #{user.id}: #{e.message}"
+        Rails.error.report(e, handled: true, severity: :warning,
+                              context: { job: self.class.name, job_id: job_id, user_id: user.id,
+                                         menu_id: menu.id, pickup_day_id: pickup_day.id })
       end
     end
 
