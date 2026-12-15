@@ -38,6 +38,8 @@ entries:
     href: /admin/menus
     example: current_menu
     highlight: menu-emails-recent
+    prs: [ 598 ]
+    landed_by: [ kylefritz ]
 
   - date: 2026-12-12
     title: Comp a pizza order
