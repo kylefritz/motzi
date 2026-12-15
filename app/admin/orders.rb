@@ -1,4 +1,3 @@
-include PriceHelper
 ActiveAdmin.register Order do
   menu priority: 4
   permit_params :comments, :menu_id, :user_id

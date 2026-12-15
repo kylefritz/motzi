@@ -1,15 +1,11 @@
-include PriceHelper
 ActiveAdmin.register_page "Dashboard" do
   menu priority: 1
 
-  page_action :enqueue_queue_demo, method: :post do
-    QueueDemoJob.perform_later(current_admin_user.id)
-    redirect_to admin_dashboard_path, notice: "Queued demo job on the demo queue. Watch progress in Jobs."
-  end
-
+  # Real mail in production; letter_opener only in development.
   page_action :send_test_emails, method: :post do
     EmailTestJob.perform_later
-    redirect_to admin_dashboard_path, notice: "Test emails queued for #{User.kyle&.email}. Check letter_opener."
+    where = Rails.env.development? ? "letter_opener" : User.kyle&.email
+    redirect_to admin_dashboard_path, notice: "Sending test emails to #{where || 'Kyle'}."
   end
 
   # Marketing-site preview: only ever touches the signed-in admin's own flag.
@@ -114,7 +110,7 @@ ActiveAdmin.register_page "Dashboard" do
           if holiday_menu
             h4 do
               a(holiday_menu.name, href: admin_menu_path(holiday_menu.id), class: "bigger")
-              status_tag "Holiday", color: "orange", class: "holiday-tag"
+              status_tag "Holiday", class: "orange holiday-tag"
             end
           end
         end
@@ -124,7 +120,7 @@ ActiveAdmin.register_page "Dashboard" do
           if holiday_menu
             h4 do
               text_node holiday_menu.name
-              status_tag "Holiday", color: "orange", class: "holiday-tag"
+              status_tag "Holiday", class: "orange holiday-tag"
             end
             render "admin/menus/sales", { menu: holiday_menu }
           end
@@ -271,13 +267,11 @@ ActiveAdmin.register_page "Dashboard" do
       para "and #{rows.size - 12} more", class: "dash-note" if rows.size > 12
     end
 
-    def get_user_credits(users_ids)
-      if users_ids.empty?
-        return {}
-      end
-      # can't send 0 users_ids to :user_credits
-      rows = SqlQuery.new(:user_credits, user_ids: users_ids).execute
-      Hash[rows.map { |r| [ r["user_id"], r["credit_balance"] ] }]
+    # { user_id => credit balance }. A local lambda, not a def: a def here
+    # would define a method on the Arbre context class for every page.
+    user_credits = lambda do |user_ids|
+      next {} if user_ids.empty? # can't send 0 user_ids to :user_credits
+      SqlQuery.new(:user_credits, user_ids: user_ids).execute.to_h { |r| [ r["user_id"], r["credit_balance"] ] }
     end
 
     details class: "ap-fold", id: "fold-members", "data-ap-open": "wide" do
@@ -338,8 +332,8 @@ ActiveAdmin.register_page "Dashboard" do
 
         column do
           panel "New Users - last 2 weeks" do
-            users = User.unscoped.receive_weekly_menu.where("created_at > ?", 2.weeks.ago).includes(:credit_items, orders: { order_items: :item }).order("created_at desc").limit(20)
-            credits = get_user_credits(users.map(&:id))
+            users = User.unscoped.receive_weekly_menu.where("created_at > ?", 2.weeks.ago).order("created_at desc").limit(20).to_a
+            credits = user_credits.(users.map(&:id))
             table_for users do
               column ("user") { |u| u }
               column ("balance") { |u| credits[u.id] }
@@ -383,10 +377,6 @@ ActiveAdmin.register_page "Dashboard" do
 
       panel "Jobs & Tools", id: "jobs-tools" do
         ul class: "ap-tools ap-tools-list" do
-          li do
-            text_node button_to("Queue demo job", "/admin/dashboard/enqueue_queue_demo", method: :post)
-            span "A 20-second job to check Solid Queue.", class: "ap-note"
-          end
           li do
             text_node button_to("Send test emails", "/admin/dashboard/send_test_emails", method: :post)
             span "Every email type, to #{User.kyle&.email || 'kyle'}.", class: "ap-note"

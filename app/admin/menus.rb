@@ -272,8 +272,18 @@ ActiveAdmin.register Menu do
       end
     end
 
-    panel "Emails" do
-      table_for menu.messages.includes(:user) do
+    # The 10 most recent; a menu sends ~1,000 emails (up to ~2,600), which made
+    # this page close to 1 MB. The rest are on the Emails page, filtered to it.
+    panel "Emails", "data-whats-new": "menu-emails-recent" do
+      email_count = menu.messages.count
+      emails = menu.messages.includes(:user).order(sent_at: :desc).limit(10).to_a
+      if email_count > emails.size
+        para class: "ap-show-all" do
+          text_node "Showing the #{emails.size} most recent of #{email_count} emails. "
+          a "Show all #{email_count} emails", href: admin_emails_path(q: { menu_id_eq: menu.id })
+        end
+      end
+      table_for emails do
         column :mailer
         column :subject
         column :to do |email|
@@ -423,10 +433,12 @@ ActiveAdmin.register Menu do
   # TODO: should use DELETE instead of POST but axios doesn't send body
   # https://blog.liplex.de/send-body-with-axios-delete-request/
   member_action :remove_menu_item_pickup_day, method: :post do
-    mipd = MenuItemPickupDay.find_by(menu_item_id: params[:menu_item_id], pickup_day_id: params[:pickup_day_id])
-    mipd.destroy!
+    # Only this menu's days. A second click (already removed) is a 404, not a
+    # NoMethodError on nil.
+    menu_item = resource.menu_items.find(params[:menu_item_id])
+    menu_item.menu_item_pickup_days.find_by!(pickup_day_id: params[:pickup_day_id]).destroy!
 
-    @menu = MenuItem.find(params[:menu_item_id]).menu
+    @menu = resource
     render "admin/menus/menu_builder", formats: [ :json ]
   end
 

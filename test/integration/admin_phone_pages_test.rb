@@ -77,7 +77,7 @@ class AdminPhonePagesTest < ActionDispatch::IntegrationTest
     assert_select "details#fold-members .panel#regulars"
     assert_select "details#fold-members .panel#low-credit"
     assert_select "details#fold-tools .panel#new-website"
-    assert_select "details#fold-tools .panel#jobs-tools form[action='/admin/dashboard/enqueue_queue_demo']"
+    assert_select "details#fold-tools .panel#jobs-tools form[action='/admin/dashboard/send_test_emails']"
 
     # what to bake is not folded, and comes before the Menu / Sales column
     assert_select "details .panel#what-to-bake", 0

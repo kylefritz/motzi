@@ -126,7 +126,7 @@ class AdminCsrfTest < ActionDispatch::IntegrationTest
 
     assert_response :success
     assert_select "meta[name='csrf-token'][content]"
-    assert_select "form.cache-add-form input[name='authenticity_token'][value]"
+    assert_select "form[action='/admin/cache/clear_all'] input[name='authenticity_token'][value]"
   end
 
   # Every admin controller, including ones added later, must check the token.

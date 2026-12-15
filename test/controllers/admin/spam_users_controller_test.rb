@@ -12,6 +12,18 @@ class Admin::SpamUsersControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
   end
 
+  # .order(:created_at) came after User's default_scope (by name), so the
+  # list was alphabetical; it's meant to be oldest signup first.
+  test "candidates are listed oldest signup first, not by name" do
+    newer = User.create!(first_name: "Aaa", last_name: "Spam", email: "aaa-spam@example.com", created_at: 1.day.ago)
+    older = User.create!(first_name: "Zzz", last_name: "Spam", email: "zzz-spam@example.com", created_at: 1.year.ago)
+
+    get "/admin/spam_users"
+    assert_response :success
+    emails = css_select(".spam-table tbody tr td:nth-child(3)").map(&:text)
+    assert_operator emails.index(older.email), :<, emails.index(newer.email)
+  end
+
   # Stands in for SpamDetector so the scan doesn't call Claude.
   class FakeDetector
     def initialize(&scan)

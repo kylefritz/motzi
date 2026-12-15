@@ -1,20 +1,6 @@
 ActiveAdmin.register_page "Cache" do
   menu parent: "Advanced", priority: 1
 
-  # Add a new cache entry
-  page_action :create_entry, method: :post do
-    key = params[:cache_key].to_s.strip
-    value = params[:cache_value].to_s
-
-    if key.blank?
-      redirect_to admin_cache_path, alert: "Key cannot be blank."
-      return
-    end
-
-    Rails.cache.write(key, value)
-    redirect_to admin_cache_path, notice: "Cached '#{key}' successfully."
-  end
-
   # Delete a single cache entry
   page_action :delete_entry, method: :post do
     key = params[:cache_key].to_s
@@ -29,11 +15,8 @@ ActiveAdmin.register_page "Cache" do
   end
 
   content title: "Cache" do
-    entries = if defined?(SolidCache::Entry)
-                SolidCache::Entry.order(created_at: :desc).page(params[:page]).per(25)
-    else
-                SolidCache::Entry.none.page(1).per(25)
-    end
+    # Solid Cache is the store everywhere but test (a null store there)
+    entries = SolidCache::Entry.order(created_at: :desc).page(params[:page]).per(25)
 
     # Toolbar: count + actions
     div class: "cache-toolbar" do
@@ -47,17 +30,6 @@ ActiveAdmin.register_page "Cache" do
                            class: "cache-clear-btn",
                            data: { confirm: "This will flush ALL cached data including framework caches. Are you sure?" })
       end
-    end
-
-    # Add entry form — compact inline row
-    div class: "cache-add-section" do
-      text_node form_tag(admin_cache_create_entry_path, method: :post, class: "cache-add-form") {
-        safe_join([
-          text_field_tag(:cache_key, nil, placeholder: "Key", class: "cache-input cache-input-key"),
-          text_field_tag(:cache_value, nil, placeholder: "Value", class: "cache-input cache-input-value"),
-          submit_tag("Add", class: "cache-add-btn")
-        ])
-      }
     end
 
     if entries.any?

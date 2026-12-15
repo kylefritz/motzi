@@ -13,6 +13,14 @@ class Admin::ItemsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
   end
 
+  # The old "Status" select filter on archived_at filtered nothing (ransack
+  # cast "active" to nil); the Active and Archived scopes do the job.
+  test "status is chosen with the scopes, not a filter that did nothing" do
+    get "/admin/items"
+    assert_select "select[name='q[archived_at_eq]']", 0
+    assert_select ".scopes a[href*='scope=archived']"
+  end
+
   test "get items.json" do
     get "/admin/items.json"
     assert_response :success

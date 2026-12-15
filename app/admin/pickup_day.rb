@@ -1,6 +1,15 @@
 ActiveAdmin.register PickupDay do
   permit_params :menu_id, :pickup_at, :order_deadline_at, :pickup_end_at, :slot_minutes, :slot_capacity
+  # Reached from a menu (its pickup lists, the builder's JSON, the edit page
+  # for time slots); nothing links to an index of every day (~270 queries).
+  actions :all, except: [ :index ]
+  config.batch_actions = false
   menu false
+
+  breadcrumb do
+    menu = resource.menu # nil on the new page
+    [ link_to("Admin", admin_root_path), menu ? link_to(menu.name, admin_menu_path(menu)) : link_to("Menus", admin_menus_path) ]
+  end
 
   # Pickup time slots (#449) are set here; the menu builder adds the day.
   form do |f|
@@ -18,7 +27,11 @@ ActiveAdmin.register PickupDay do
       input :slot_minutes, label: "Minutes per slot", hint: "e.g. 10"
       input :slot_capacity, label: "Pizzas per slot", hint: "e.g. 2"
     end
-    actions
+    # Cancel goes back to the menu (the default goes to the index, which is off).
+    actions do
+      action :submit
+      cancel_link f.object.menu_id ? admin_menu_path(f.object.menu_id, anchor: "preorder-setup") : admin_menus_path
+    end
   end
 
   controller do
@@ -30,6 +43,7 @@ ActiveAdmin.register PickupDay do
     # PickupDay refuses when members have order items for the day; say why.
     def destroy
       destroy! do |success, failure|
+        success.html { redirect_to admin_menu_path(resource.menu_id) }
         failure.json do
           render json: { error: resource.errors.full_messages.to_sentence }, status: :unprocessable_entity
         end
@@ -117,7 +131,7 @@ ActiveAdmin.register PickupDay do
           text_node "Menu: "
           a menu.name, href: admin_menu_path(menu)
           if menu.holiday?
-            status_tag "Holiday", color: "orange", class: "holiday-tag"
+            status_tag "Holiday", class: "orange holiday-tag"
           end
         end
       end

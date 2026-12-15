@@ -11,7 +11,7 @@ ActiveAdmin.register Item do
   controller do
     def scoped_collection
       collection = super
-      if request.format.json? && collection.column_names.include?("archived_at")
+      if request.format.json?
         collection.active
       else
         collection
@@ -30,8 +30,9 @@ ActiveAdmin.register Item do
   filter :description
   filter :price
   filter :credits
-  filter :archived_at, as: :select, collection: [ [ "Active", "active" ], [ "Archived", "archived" ] ], label: "Status"
 
+  # Active / Archived are the scopes below (a select filter on archived_at
+  # cast "active" to nil and filtered nothing).
   scope :all, default: true
   scope :active
   scope :archived

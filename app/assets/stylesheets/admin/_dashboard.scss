@@ -115,9 +115,6 @@ body.admin_dashboard .panel_contents {
   &.dash-row-wide-narrow {
     grid-template-columns: 2fr 1fr;
   }
-  &.dash-row-halves {
-    grid-template-columns: 1fr 1fr;
-  }
   &.dash-row-thirds {
     grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
   }
@@ -331,8 +328,7 @@ table.traffic-table {
     grid-template-columns: 1fr;
   }
 
-  .dash-row.dash-row-wide-narrow,
-  .dash-row.dash-row-halves {
+  .dash-row.dash-row-wide-narrow {
     grid-template-columns: 1fr;
   }
 

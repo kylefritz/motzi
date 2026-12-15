@@ -275,7 +275,7 @@ ActiveAdmin.setup do |config|
   #
   #   config.namespace :admin do |admin|
   #     admin.build_menu :utility_navigation do |menu|
-  #       menu.add label: "My Great Website", url: "http://www.mygreatwebsite.com", html_options: { target: :blank }
+  #       menu.add label: "My Great Website", url: "http://www.mygreatwebsite.com", html_options: { target: "_blank" }
   #       admin.add_logout_button_to_menu menu
   #     end
   #   end
@@ -294,8 +294,8 @@ ActiveAdmin.setup do |config|
                html_options: { "data-whats-new": "pizza-tab" }
       menu.add label: "Credits", id: "credits", priority: 6
       menu.add label: "Advanced", id: "advanced", priority: 100 do |dev|
-        dev.add label: "Jobs", url: "/jobs", html_options: { target: :blank }, priority: 4
-        dev.add label: "Reports", url: "/blazer", html_options: { target: :blank }, priority: 5
+        dev.add label: "Jobs", url: "/jobs", html_options: { target: "_blank" }, priority: 4
+        dev.add label: "Reports", url: "/blazer", html_options: { target: "_blank" }, priority: 5
       end
     end
   end

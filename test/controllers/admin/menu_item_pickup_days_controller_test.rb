@@ -7,18 +7,17 @@ class Admin::MenuItemPickupDaysControllerTest < ActionDispatch::IntegrationTest
     sign_in users(:kyle)
   end
 
-  test "get index" do
-    get "/admin/menu_item_pickup_days"
+  test "get show links back to its menu" do
+    mipd = menu_item_pickup_days(:w1_classic_thurs)
+    get "/admin/menu_item_pickup_days/#{mipd.id}"
     assert_response :success
+    assert_select ".breadcrumb a[href=?]", "/admin/menus/#{mipd.menu_item.menu_id}"
   end
 
-  test "get show" do
-    get "/admin/menu_item_pickup_days/#{menu_item_pickup_days(:w1_classic_thurs).id}"
-    assert_response :success
-  end
-
-  # The generated HTML forms listed every menu item ever (~7k options).
-  test "no new or edit pages" do
+  # The generated HTML forms listed every menu item ever (~7k options), and
+  # nothing linked to the index (~515 queries on production data).
+  test "no index, new or edit pages" do
+    assert_no_route :get, "/admin/menu_item_pickup_days"
     assert_no_route :get, "/admin/menu_item_pickup_days/#{menu_item_pickup_days(:w1_classic_thurs).id}/edit"
     get "/admin/menu_item_pickup_days/new"
     assert_response :not_found
