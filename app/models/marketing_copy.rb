@@ -128,13 +128,23 @@ module MarketingCopy
   BY_KEY = BLOCKS.index_by(&:key).freeze
 
   # Links open in a new tab when they leave the site; a lone line break is
-  # kept (for an address); raw HTML is shown as text.
+  # kept (for an address); raw HTML is shown as text. A link to anything but
+  # a page on this site, a #section, http(s), mailto: or tel: (javascript:,
+  # data:, //other-host) shows its words without a link.
   class Renderer < Redcarpet::Render::HTML
+    SAFE_HREF = %r{\A(?:/(?!/)|#|https?://|mailto:|tel:)}i
+
+    def self.safe_href?(href)
+      href.to_s.match?(SAFE_HREF)
+    end
+
     def initialize
       super(escape_html: true, hard_wrap: true)
     end
 
     def link(link, title, content)
+      return content.to_s unless self.class.safe_href?(link)
+
       external = link.to_s.match?(%r{\Ahttps?://}i)
       attrs = { href: link, title: title.presence }
       attrs.merge!(target: "_blank", rel: "noopener") if external

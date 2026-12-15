@@ -227,15 +227,15 @@ class Menu < ApplicationRecord
   end
 
   def subscriber_note_html
-    @subscriber_note_html ||= MARKDOWN.render(self.subscriber_note || "").html_safe
+    @subscriber_note_html ||= Menu.markdown_html(subscriber_note)
   end
 
   def menu_note_html
-    @menu_note_html ||= MARKDOWN.render(self.menu_note || "").html_safe
+    @menu_note_html ||= Menu.markdown_html(menu_note)
   end
 
   def day_of_note_html
-    @day_of_note_html ||= MARKDOWN.render(self.day_of_note || "").html_safe
+    @day_of_note_html ||= Menu.markdown_html(day_of_note)
   end
 
   # Raised when publish_to_subscribers! refuses to send; the message is shown
@@ -475,6 +475,17 @@ class Menu < ApplicationRecord
   end
 
   MARKDOWN = Redcarpet::Markdown.new(Redcarpet::Render::HTML, autolink: true, tables: true)
+  MARKDOWN_TAGS = (Rails::HTML5::SafeListSanitizer.allowed_tags.to_a + %w[table thead tbody tr th td]).freeze
+
+  # Staff- and chef-written markdown as HTML that is safe to show. Redcarpet's
+  # HTML renderer passes raw tags through, so the output is sanitized: normal
+  # formatting (and tables) stays; <script>, <iframe>, on* handlers and
+  # javascript: links are stripped.
+  # A note saved as binary (ASCII-8BIT) is read as UTF-8, as MarketingCopy.utf8 does.
+  def self.markdown_html(text)
+    utf8 = text.to_s.dup.force_encoding(Encoding::UTF_8).scrub
+    ActionController::Base.helpers.sanitize(MARKDOWN.render(utf8), tags: MARKDOWN_TAGS)
+  end
 
   private
 
