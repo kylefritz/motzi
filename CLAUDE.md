@@ -151,7 +151,7 @@ Production is the **Railway** project `motzi` (Corridor workspace, environment `
 
 **Host redirects** (`config/initializers/canonical_host.rb`):
 - `CANONICAL_HOST=motzibread.com` is set on Railway's `web`: other hostnames (like the `*.up.railway.app` one) redirect to motzibread.com, but health checks (`/up`) and webhooks are still served.
-- `MOVED_TO=motzibread.com` is set on the retired Heroku app `motzibread`. It redirects every request to motzibread.com: 301 for page loads, 308 for writes. It runs before any other middleware, so it never touches the database. Heroku keeps one web dyno for this (the `Procfile` is now only that); its worker is at 0 and its database has been frozen since 05:22 UTC 2026-12-10. Never treat Heroku as production again.
+- The retired Heroku app `motzibread` runs only `heroku-redirect/`, a dependency-free Node server (one Basic dyno, $7/mo) that redirects every request to motzibread.com: 301 for page loads, 308 for writes. Its README has the deploy steps (Platform API build from that folder, not the repo root). `bin/heroku-redirects` counts what it still redirects per day (people / bots / no UA), to know when to cancel it. Its Postgres was deleted 2026-12-14; a final dump is at `s3://motzi/archive/heroku/motzibread-final-2026-12-14.dump`. Keep its SendGrid add-on: it provisioned the SendGrid account, which Railway may still send through. Never treat Heroku as production again.
 - **Visitor IPs**: motzibread.com is proxied by Cloudflare, so without help the app would see Railway's edge (CDN77, 152.233.x.x) as every client. `CloudflareClientIp` (first middleware) uses `CF-Connecting-IP` as the visitor address for `remote_ip`, rack-attack, Ahoy and error tracking.
 
 ## Analysis Replies (email ingress)
