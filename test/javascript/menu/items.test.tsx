@@ -1,6 +1,6 @@
 import React from "react";
 import { expect, test } from "bun:test";
-import { render } from "@testing-library/react";
+import { fireEvent, render } from "@testing-library/react";
 
 import mockMenuJson from "./mockMenuJson";
 import Items, { DayButton, Item, dayOptions } from "menu/Items";
@@ -226,4 +226,27 @@ test("dayOptions: one week keeps plain weekdays", () => {
 test("an empty menu doesn't say 'Nothing for that day' when no day is chosen", () => {
   const { container } = render(<Items items={[]} />);
   expect(container.textContent).not.toContain("Nothing for that day");
+});
+
+// error_events #4183: a member had a day open (quantity picker showing) when
+// the menu refreshed without that day, and /menu crashed with "Cannot
+// destructure property 'remaining' from null or undefined value".
+test("a chosen day that drops off the menu goes back to the day buttons instead of crashing", () => {
+  const props = baseItem({
+    pickupDays: [basePickupDay(1), basePickupDay(2)],
+  });
+  const { container, rerender } = render(
+    <Item onChange={() => {}} {...props} />
+  );
+
+  const firstDay = container.querySelector("button") as HTMLButtonElement;
+  fireEvent.click(firstDay);
+  expect(container.textContent).toMatch(/Add/i);
+
+  rerender(
+    <Item onChange={() => {}} {...props} pickupDays={[basePickupDay(2)]} />
+  );
+
+  expect(container.querySelectorAll("button")).toHaveLength(1);
+  expect(container.textContent).not.toMatch(/Add to cart/i);
 });
