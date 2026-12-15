@@ -226,3 +226,17 @@ async function emptyCart(user: ReturnType<typeof userEvent.setup>) {
     await user.click(close[0]);
   }
 }
+
+// A weekly menu left blank on purpose (the holiday menu covers that week):
+// members get its note and one short line, not an empty order form.
+test("an empty menu: the note and a short line, no order form", () => {
+  renderMenu({ order: false, items: [] });
+  expect(screen.getByTestId("nothing-on-menu").textContent).toContain(
+    "Nothing's on the menu right now"
+  );
+  expect(document.querySelector(".bakers-note")?.textContent).toContain(
+    "subscribers note copy"
+  );
+  expect(screen.queryByText(/Nothing for that day/)).toBeNull();
+  expect(screen.queryByRole("button", { name: "Submit Order" })).toBeNull();
+});

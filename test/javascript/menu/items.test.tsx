@@ -222,3 +222,8 @@ test("dayOptions: one week keeps plain weekdays", () => {
     dayOptions([baseItem({ pickupDays: days })]).map((o) => o.label)
   ).toEqual(["Thu", "Sat"]);
 });
+
+test("an empty menu doesn't say 'Nothing for that day' when no day is chosen", () => {
+  const { container } = render(<Items items={[]} />);
+  expect(container.textContent).not.toContain("Nothing for that day");
+});
