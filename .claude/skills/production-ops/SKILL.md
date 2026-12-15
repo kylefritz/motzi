@@ -1,6 +1,6 @@
 ---
 name: production-ops
-description: Reference for Motzi's production plumbing on Railway - logs (log drain, LogShipper, bin/prod-logs), outbound email (SendGrid API + Cloudflare failover), analysis-reply ingress, uptime checks, memory monitoring, nightly database backups and restore, and the email log archive (Parquet + DuckDB). Use when reading production logs, rotating or setting one of these env vars or worker secrets, debugging mail delivery, a backup, an uptime outage, a HighMemory warning or the email archive, or changing LogShipper, HttpsMailDelivery, DbBackup, UptimeCheckJob, SampleProcessMemoryJob or EmailArchive.
+description: Reference for Motzi's production plumbing on Railway - logs (log drain, LogShipper, bin/prod-logs), outbound email (Cloudflare, Resend and SendGrid APIs with failover), analysis-reply ingress, uptime checks, memory monitoring, nightly database backups and restore, and the email log archive (Parquet + DuckDB). Use when reading production logs, rotating or setting one of these env vars or worker secrets, debugging mail delivery, a backup, an uptime outage, a HighMemory warning or the email archive, or changing LogShipper, HttpsMailDelivery, DbBackup, UptimeCheckJob, SampleProcessMemoryJob or EmailArchive.
 ---
 
 # Production ops reference
@@ -45,17 +45,26 @@ worker's `DRAIN_TOKEN`) turn the shipper on; optional `LOG_SHIP_PROCESS` (defaul
 never runs when `DYNO` is set (Heroku). Reads use `LOG_DRAIN_URL` (same URL) and
 `LOG_DRAIN_READ_TOKEN` (the worker's `READ_TOKEN`).
 
-## Outbound email (SendGrid + Cloudflare backup)
+## Outbound email (Cloudflare first, Resend and SendGrid as backups)
 
 Transactional mail goes out over HTTPS, never SMTP: Railway blocks outbound SMTP below its Pro plan.
-`HttpsMailDelivery` (`lib/`, wired in `config/initializers/mail_failover.rb`) sends through
-SendGrid's v3 Web API (`SENDGRID_PASSWORD` is the `SG.` API key) and retries any message SendGrid
-refuses or can't be reached for through Cloudflare Email Sending's `send_raw` API (needs
-`CLOUDFLARE_EMAIL_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`), which takes the exact MIME message. Production
-delivers only when one of the two is configured (`HttpsMailDelivery.any_provider?`). Each failover is
-reported to error tracking as a warning. `MAIL_PRIMARY=cloudflare` swaps the order. The token is the
-account-owned Cloudflare API token "motzi email sending (Heroku backup SMTP)" with only Email Sending
-Write; roll it with `cf accounts tokens roll <id> --force`.
+`HttpsMailDelivery` (`lib/`, wired in `config/initializers/mail_failover.rb`) has three providers,
+each on only when its key is set on Railway's `web`:
+
+- **Cloudflare Email Sending** `send_raw` (`CLOUDFLARE_EMAIL_TOKEN` + `CLOUDFLARE_ACCOUNT_ID`), which
+  takes the exact MIME message. The token is the account-owned Cloudflare API token "motzi email
+  sending (Heroku backup SMTP)" with only Email Sending Write; roll it with
+  `cf accounts tokens roll <id> --force`. It throttles with a 429 at its sending quota.
+- **Resend** `/emails` (`RESEND_API_KEY`, `re_…`), for a Resend account with motzibread.com verified.
+- **SendGrid** v3 Web API (`SENDGRID_PASSWORD`, the `SG.` key). The account was provisioned by the
+  Heroku add-on on `motzibread` (user `heroku_acct_…`, free plan), so it goes away with that app:
+  unset `SENDGRID_PASSWORD` before cancelling Heroku (#592).
+
+`MAIL_PRIMARY` (`cloudflare` in production; `sendgrid`, `cloudflare` or `resend`) goes first. If it
+refuses a message or can't be reached, the other configured providers are tried once each in
+`BACKUP_ORDER`: Resend, Cloudflare, SendGrid. Each failover is reported to error tracking as a
+warning, and `Ahoy::Message#provider` records which one sent it. Production delivers only when at
+least one is configured (`HttpsMailDelivery.any_provider?`).
 
 motzibread.com is onboarded to Email Sending (records on `cf-bounce.motzibread.com`, read-only in
 DNS). Inbound mail stays on Google Workspace (root MX). DMARC is `p=none` with reports in

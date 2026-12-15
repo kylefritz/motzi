@@ -84,9 +84,9 @@ Rails.application.configure do
   # https: the site forces SSL, so plain http links (and email images) only redirect
   config.action_mailer.default_url_options = { host: app_domain, protocol: "https" }
   config.action_mailer.perform_caching = false
-  # Mail goes out over HTTPS (SendGrid, with Cloudflare Email Sending as the
-  # backup; config/initializers/mail_failover.rb sets the delivery method).
-  # Deliveries are on when either provider is configured.
+  # Mail goes out over HTTPS (Cloudflare Email Sending, SendGrid or Resend, with
+  # the others as backups; config/initializers/mail_failover.rb sets it up).
+  # Deliveries are on when any provider is configured.
   config.action_mailer.perform_deliveries = HttpsMailDelivery.any_provider?
 
   # Ignore bad email addresses and do not raise email delivery errors.
