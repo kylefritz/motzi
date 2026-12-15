@@ -18,6 +18,13 @@ class AdminPagesSmokeTest < ActionDispatch::IntegrationTest
     "admin/menus#menu_builder" => "React mount; covered in menu_controller_test"
   }.freeze
 
+  # Routes that are meant to answer with a redirect, not a page. Every other
+  # route must render (200): a redirect to the login or to the dashboard would
+  # otherwise pass without rendering anything.
+  REDIRECTS = {
+    "admin/pickup_lists#show" => "old printed-list links by date; forwards to that day's pickup day page"
+  }.freeze
+
   # Index pages allowed to render ActiveAdmin's empty state.
   EMPTY_INDEX_OK = {}.freeze
 
@@ -56,6 +63,7 @@ class AdminPagesSmokeTest < ActionDispatch::IntegrationTest
     keys = self.class.admin_get_routes.map(&:first)
     assert_operator keys.size, :>=, 50, "only found #{keys.size} admin GET routes"
     assert_empty SKIP.keys - keys, "SKIP names routes that no longer exist"
+    assert_empty REDIRECTS.keys - keys, "REDIRECTS names routes that no longer exist"
   end
 
   admin_get_routes.each do |key, path_template|
@@ -66,8 +74,12 @@ class AdminPagesSmokeTest < ActionDispatch::IntegrationTest
       seed_inline_record(key) if key.end_with?("#index")
       get path
 
-      assert_includes 200..399, response.status,
-        "#{path} returned #{response.status}#{error_summary}"
+      if REDIRECTS.key?(key)
+        assert_response :redirect, "#{path} is listed in REDIRECTS but returned #{response.status}#{error_summary}"
+      else
+        assert_equal 200, response.status,
+          "#{path} returned #{response.status}#{redirect_summary}#{error_summary}"
+      end
 
       # An index showing ActiveAdmin's empty state only tested the empty branch.
       if key.end_with?("#index") && !EMPTY_INDEX_OK.key?(key)
@@ -111,6 +123,12 @@ class AdminPagesSmokeTest < ActionDispatch::IntegrationTest
     return klass.active_admin_config.resource_class if klass.respond_to?(:active_admin_config)
 
     controller.delete_prefix("admin/").classify.constantize
+  end
+
+  def redirect_summary
+    return "" unless response.redirect?
+
+    " to #{response.location} (list it in REDIRECTS with a reason if that's intended)"
   end
 
   def error_summary

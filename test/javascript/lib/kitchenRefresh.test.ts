@@ -1,8 +1,9 @@
-import { afterEach, expect, test } from "bun:test";
+import { afterEach, beforeEach, expect, test } from "bun:test";
 import {
   applyRefresh,
   startKitchenRefresh,
 } from "../../../app/javascript/lib/kitchenRefresh";
+import { tick, useFakeTimers } from "../support/clock";
 
 // the shape of app/views/pizza/tonight/show.html.erb
 const page = (orders: string) => `
@@ -15,7 +16,14 @@ const order = (id: number, extra = "") =>
      <details id="move-${id}-details"><summary>Move</summary><select id="move-${id}"><option>6:00p</option></select></details>
    </div>`;
 
+// The refresh polls with setInterval: move fake time forward, don't wait.
+let realTimers: () => void;
+beforeEach(() => {
+  realTimers = useFakeTimers();
+});
+
 afterEach(() => {
+  realTimers();
   document.body.innerHTML = "";
 });
 
@@ -55,7 +63,7 @@ test("doesn't refresh while a field in the list has focus, or the page is empty 
       return Promise.resolve(page(order(1) + order(2)));
     },
   });
-  await new Promise((r) => setTimeout(r, 30));
+  await tick(30);
   stop();
   expect(fetched).toBe(0);
   expect(document.getElementById("order-2")).toBeNull();
@@ -68,7 +76,7 @@ test("doesn't refresh while a field in the list has focus, or the page is empty 
       return Promise.resolve("");
     },
   });
-  await new Promise((r) => setTimeout(r, 20));
+  await tick(20);
   noop();
   expect(fetched).toBe(0);
 });
@@ -84,7 +92,7 @@ test("refreshes on a timer, and stops once a form is being sent", async () => {
       return Promise.resolve(page(order(1) + order(2)));
     },
   });
-  await new Promise((r) => setTimeout(r, 30));
+  await tick(30);
   expect(fetched).toBeGreaterThan(0);
   expect(document.getElementById("order-2")).not.toBeNull();
 
@@ -94,7 +102,7 @@ test("refreshes on a timer, and stops once a form is being sent", async () => {
     new window.Event("submit", { bubbles: true, cancelable: true })
   );
   const after = fetched;
-  await new Promise((r) => setTimeout(r, 30));
+  await tick(30);
   stop();
   expect(fetched).toBe(after);
 });

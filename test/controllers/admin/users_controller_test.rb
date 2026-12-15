@@ -9,11 +9,6 @@ class Admin::UsersControllerTest < ActionDispatch::IntegrationTest
     sign_in users(:kyle)
   end
 
-  test "get index" do
-    get "/admin/users"
-    assert_response :success
-  end
-
   # users.json had no caller (the picker uses search.json) and ran a credits
   # query per member; without its template ActiveAdmin would have served every
   # column, so the index downloads only CSV.
@@ -24,18 +19,6 @@ class Admin::UsersControllerTest < ActionDispatch::IntegrationTest
     get "/admin/users.json"
     assert_response :unauthorized
     get "/admin/users/search.json", params: { q: "jess" }
-    assert_response :success
-  end
-
-  test "get show" do
-    obj = users(:kyle)
-    get "/admin/users/#{obj.id}"
-    assert_response :success
-  end
-
-  test "get edit" do
-    obj = users(:kyle)
-    get "/admin/users/#{obj.id}/edit"
     assert_response :success
   end
 

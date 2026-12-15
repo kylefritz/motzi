@@ -9,23 +9,6 @@ class Admin::CreditItemsControllerTest < ActionDispatch::IntegrationTest
     sign_in users(:kyle)
   end
 
-  test "get index" do
-    get "/admin/credit_items"
-    assert_response :success
-  end
-
-  test "get show" do
-    ci = CreditItem.first
-    get "/admin/credit_items/#{ci.id}"
-    assert_response :success
-  end
-
-  test "get edit" do
-    ci = CreditItem.first
-    get "/admin/credit_items/#{ci.id}/edit"
-    assert_response :success
-  end
-
   test "new form has the member picker, not a select of every user" do
     get "/admin/credit_items/new"
     assert_response :success

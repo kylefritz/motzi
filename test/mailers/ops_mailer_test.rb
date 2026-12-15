@@ -6,17 +6,12 @@ class OpsMailerTest < ActionMailer::TestCase
   CUSTOMER_FROM = "no-reply@motzibread.com".freeze
   OPS_FROM = "ops@motzibread.com".freeze
 
-  def with_env(key, value)
-    previous = ENV[key]
-    ENV[key] = value
-    yield
-  ensure
-    ENV[key] = previous
-  end
-
   test "default ops from-address is on the sending domain and distinct from customer mail" do
     assert_equal "Motzi Ops <#{OPS_FROM}>", OpsMailer.from_address
-    refute_equal CUSTOMER_FROM, OPS_FROM
+
+    customer = MenuMailer.with(menu: menus(:week1), user: users(:kyle)).weekly_menu_email
+    ops = BackupAlertMailer.backup_failed("RuntimeError", "boom")
+    refute_equal customer.from, ops.from
   end
 
   test "a backup alert goes to Kyle alone, not his additional email (Meg's)" do
@@ -26,7 +21,7 @@ class OpsMailerTest < ActionMailer::TestCase
   end
 
   test "OPS_MAIL_FROM overrides the ops from-address" do
-    with_env("OPS_MAIL_FROM", "Bakery Robot <robot@motzibread.com>") do
+    with_env("OPS_MAIL_FROM" => "Bakery Robot <robot@motzibread.com>") do
       assert_equal "Bakery Robot <robot@motzibread.com>", OpsMailer.from_address
       email = BackupAlertMailer.backup_failed("RuntimeError", "boom")
       assert_equal [ "robot@motzibread.com" ], email.from

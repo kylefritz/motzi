@@ -7,11 +7,6 @@ class Admin::SpamUsersControllerTest < ActionDispatch::IntegrationTest
     sign_in users(:kyle)
   end
 
-  test "get index" do
-    get "/admin/spam_users"
-    assert_response :success
-  end
-
   # .order(:created_at) came after User's default_scope (by name), so the
   # list was alphabetical; it's meant to be oldest signup first.
   test "candidates are listed oldest signup first, not by name" do

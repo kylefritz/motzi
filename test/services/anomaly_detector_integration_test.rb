@@ -38,7 +38,10 @@ class AnomalyDetectorIntegrationTest < ActiveSupport::TestCase
     assert_no_match(/FUTURE LEAK MARKER/, message)
   end
 
-  test "detects anomaly when orders are missing" do
+  # A pipeline check, not a quality check: VCR matches method + URI only, so
+  # the recorded reply comes back whatever prompt we send (prompt quality is
+  # `rake ai:eval`). It proves the reply is read, stored and its status parsed.
+  test "pipeline stores the report from the API and parses its status line" do
     menu = menus(:week1)
     travel_to_week_id(menu.week_id) do
       # No record: option, so this inherits :none (test/support/vcr_setup.rb). With
@@ -48,7 +51,9 @@ class AnomalyDetectorIntegrationTest < ActiveSupport::TestCase
         analysis = detector.analyze(trigger: "test")
 
         assert analysis.persisted?
-        assert analysis.result.present?
+        assert_includes analysis.result, "**Status: ⚠️ Warning**"
+        assert_includes analysis.result, "Timestamp mismatch on week 19w01 orders"
+        assert_equal "warning", analysis.overall_status
         assert_equal menu.week_id, analysis.week_id
         assert_equal "test", analysis.trigger
         assert_equal AnomalyDetector.model, analysis.model_used

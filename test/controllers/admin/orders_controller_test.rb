@@ -8,23 +8,6 @@ class Admin::OrdersControllerTest < ActionDispatch::IntegrationTest
     sign_in users(:kyle)
   end
 
-  test "get index" do
-    get "/admin/orders"
-    assert_response :success
-  end
-
-  test "get show" do
-    obj = Menu.current.orders.first
-    get "/admin/orders/#{obj.id}"
-    assert_response :success
-  end
-
-  test "get edit" do
-    obj = Menu.current.orders.first
-    get "/admin/orders/#{obj.id}/edit"
-    assert_response :success
-  end
-
   test "order form: member picker, menus newest first, no Ahoy visit" do
     order = orders(:ljf_week1)
     get "/admin/orders/#{order.id}/edit"

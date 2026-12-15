@@ -7,11 +7,6 @@ class Admin::VisitsControllerTest < ActionDispatch::IntegrationTest
     sign_in users(:kyle)
   end
 
-  test "get index" do
-    get "/admin/visits"
-    assert_response :success
-  end
-
   test "the users of a page of visits load in one query" do
     users = User.limit(5).to_a
     users.each_with_index do |user, i|

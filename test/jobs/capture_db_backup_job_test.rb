@@ -16,14 +16,6 @@ class CaptureDbBackupJobTest < ActiveJob::TestCase
     end
   end
 
-  def with_env(values)
-    previous = values.keys.index_with { |key| ENV[key] }
-    values.each { |key, value| ENV[key] = value }
-    yield
-  ensure
-    previous.each { |key, value| ENV[key] = value }
-  end
-
   test "runs the pg_dump backup without sending mail" do
     fake = FakeBackup.new
 

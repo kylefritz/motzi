@@ -7,7 +7,9 @@ require "minitest/mock"
 class AnalyzeAnomaliesJobTest < ActiveJob::TestCase
   include ActionMailer::TestHelper
 
-  test "runs analysis and sends email" do
+  # The cassette's reply is fixed (VCR matches method + URI), so this checks
+  # the job stores and emails the API's report, not what the report says.
+  test "stores the report from the API and emails it" do
     menu = menus(:week1)
 
     travel_to_week_id(menu.week_id) do
@@ -20,7 +22,8 @@ class AnalyzeAnomaliesJobTest < ActiveJob::TestCase
         assert_equal menu.week_id, analysis.week_id
         assert_equal "test", analysis.trigger
         assert_equal users(:kyle).id, analysis.user_id
-        assert analysis.result.present?
+        assert_includes analysis.result, "**Status: ⚠️ Warning**"
+        assert_equal "warning", analysis.overall_status
       end
     end
   end

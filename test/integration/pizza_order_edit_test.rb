@@ -142,8 +142,12 @@ class PizzaOrderEditTest < ActionDispatch::IntegrationTest
 
     edit order, [ pizza(:plain_red, :pepperoni) ], at: "18:10"
     assert_response :success
+    assert_equal [ "Plain Red Pizza + Pepperoni" ], order.reload.order_items.order(:id).map(&:display_name)
+    assert_equal slot("18:10"), order.pickup_slot_at
+
     edit order, [ pizza(:sweet_spicy) ], at: "18:10"
     assert_response :success
+    assert_equal [ "Sweet & Spicy Pizza" ], order.reload.order_items.order(:id).map(&:display_name)
   end
 
   # Codex review on #501: the exemption for an 86'd topping let an edit put

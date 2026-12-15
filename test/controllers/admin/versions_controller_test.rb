@@ -25,10 +25,4 @@ class Admin::VersionsControllerTest < ActionDispatch::IntegrationTest
     assert_select "th.col-item", 0
     assert_select "th.col-object", 0
   end
-
-  test "get show" do
-    obj = PaperTrail::Version.first
-    get "/admin/versions/#{obj.id}"
-    assert_response :success
-  end
 end

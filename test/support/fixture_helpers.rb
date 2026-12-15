@@ -8,8 +8,13 @@
 module FixtureHelpers
   # `ago` before now, but never before the start of the current week, so rows
   # stay in the week the dashboards show whatever day the suite runs.
+  #
+  # from_week_id is 9am Sunday, but the week starts at midnight: between
+  # 00:00 and 08:59 ET on a Sunday that 9am is still ahead, so the floor is
+  # never later than now (rows must not be stamped in the future).
   def this_week(ago = 0)
-    week_start = Time.zone.from_week_id(Time.zone.now.week_id)
-    [ Time.zone.now - ago, week_start ].max.to_fs(:db)
+    now = Time.zone.now
+    floor = [ Time.zone.from_week_id(now.week_id), now ].min
+    [ now - ago, floor ].max.to_fs(:db)
   end
 end

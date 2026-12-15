@@ -30,6 +30,18 @@ class RegressionTestIndexTest < ActiveSupport::TestCase
     assert_equal [ "test/a_test.rb", 2 ], refs[12].first.to_a.drop(1)
   end
 
+  test "bun tests under test/javascript count as citations" do
+    @tests.join("javascript/menu").mkpath
+    @tests.join("javascript/lib").mkpath
+    write_test("javascript/menu/Layout.test.tsx", "// error_events #21, #22: menu renders\n")
+    write_test("javascript/lib/clock.test.ts", "test(\"error_events #23: ticks\", () => {})\n")
+    write_test("javascript/notes.md", "error_events #99\n")
+
+    refs = index.references
+    assert_equal [ 21, 22, 23 ], refs.keys.sort
+    assert_equal [ "test/javascript/menu/Layout.test.tsx", 1 ], refs[21].first.to_a.drop(1)
+  end
+
   test "a group counts as tested when any of its events is cited" do
     first = event("dup")
     event("dup")
@@ -58,5 +70,7 @@ class RegressionTestIndexTest < ActiveSupport::TestCase
     ids = RegressionTestIndex.new.references.keys
     assert_includes ids, 2312 # OpenStruct NameError on /admin/activity_feed
     assert_includes ids, 2218 # AmbiguousColumn on Item's default scope
+    assert_includes ids, 3136 # Stripe.js load failure, cited in test/javascript/buy/StripeLoad.test.tsx
+    assert_includes ids, 2773 # menu with no pickup days, cited in test/javascript/menu/Layout.test.tsx
   end
 end

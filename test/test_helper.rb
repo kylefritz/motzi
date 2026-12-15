@@ -7,7 +7,7 @@ if ENV["COVERAGE"]
     enable_coverage :branch
     # `parallelize` forks workers; SimpleCov's at_fork hook gives each one its
     # own command name and merges all results into one report at exit.
-    enable_for_subprocesses true
+    merge_subprocesses true
   end
 end
 
@@ -33,6 +33,11 @@ ViteRuby.commands.build || abort("Vite build failed; see the log above")
 %w[application.css marketing.css active_admin.css active_admin.js].each do |asset|
   Rails.application.assets.find_asset(asset) || abort("Sprockets couldn't find #{asset}")
 end
+# The precompile list every stylesheet_link_tag checks (check_precompiled_asset)
+# is memoized on first use. Build it here too, or each worker builds it on its
+# first page render: that made the first page test in every worker 3-20s
+# (home_controller_test, error_events_test...), measured 2026-12-14.
+Rails.application.precompiled_assets
 
 # json-schema still defaults to MultiJson and warns about it; use the stdlib JSON directly.
 JSON::Validator.use_multi_json = false
@@ -71,6 +76,17 @@ class ActiveSupport::TestCase
   teardown do
     ENV["GITHUB_TOKEN"] = @original_github_token
     Setting.clear_cache
+  end
+
+  # Sets ENV for the block and puts the old values back after it, even if it
+  # raises. A nil value unsets the variable.
+  #   with_env("OPS_MAIL_FROM" => "Robot <robot@example.com>", "DYNO" => nil) { ... }
+  def with_env(vars)
+    original = vars.keys.index_with { |key| ENV[key] }
+    vars.each { |key, value| value.nil? ? ENV.delete(key) : ENV[key] = value }
+    yield
+  ensure
+    original&.each { |key, value| value.nil? ? ENV.delete(key) : ENV[key] = value }
   end
 
   def validate_json_schema(object_name, json, strict: true)

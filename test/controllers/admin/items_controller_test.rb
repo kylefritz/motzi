@@ -8,11 +8,6 @@ class Admin::ItemsControllerTest < ActionDispatch::IntegrationTest
     sign_in users(:kyle)
   end
 
-  test "get index" do
-    get "/admin/items"
-    assert_response :success
-  end
-
   # The old "Status" select filter on archived_at filtered nothing (ransack
   # cast "active" to nil); the Active and Archived scopes do the job.
   test "status is chosen with the scopes, not a filter that did nothing" do
@@ -48,18 +43,6 @@ class Admin::ItemsControllerTest < ActionDispatch::IntegrationTest
 
     get "/admin/items" # the HTML index still pages
     assert_select "#index_table_items tbody tr", 250
-  end
-
-  test "get show" do
-    obj = items(:classic)
-    get "/admin/items/#{obj.id}"
-    assert_response :success
-  end
-
-  test "get edit" do
-    obj = items(:classic)
-    get "/admin/items/#{obj.id}/edit"
-    assert_response :success
   end
 
   test "an image uploaded in admin is named after the item, not the uploaded file" do
