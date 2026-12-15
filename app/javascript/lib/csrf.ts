@@ -17,7 +17,7 @@ export function installCsrfHeader(client: CsrfClient): void {
     const token = csrfToken();
     const crossOrigin = /^(https?:)?\/\//i.test(config.url ?? "");
     if (token && !crossOrigin) {
-      config.headers = { ...config.headers, "X-CSRF-Token": token };
+      config.headers.set("X-CSRF-Token", token);
     }
     return config;
   });

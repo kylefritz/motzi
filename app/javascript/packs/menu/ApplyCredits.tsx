@@ -1,6 +1,6 @@
 import React from "react";
 import pluralize from "pluralize";
-import { formatMoney } from "accounting";
+import { formatMoney } from "../../lib/money";
 
 import type { CreditSplit } from "./creditSplit";
 

@@ -2,8 +2,9 @@ name = "thepuff-log-drain"
 main = "src/index.ts"
 compatibility_date = "2026-10-01"
 
-# Served only at logs.thepuff.co: /<app>/drain (Heroku HTTPS log drain) and
-# /<app>/logs (authenticated reads). No workers.dev URL.
+# Served only at logs.thepuff.co: /<app>/ingest (the app's own LogShipper),
+# /<app>/drain (the retired Heroku redirect app's log drain) and /<app>/logs
+# (authenticated reads). No workers.dev URL.
 workers_dev = false
 preview_urls = false
 routes = [{ pattern = "logs.thepuff.co", custom_domain = true }]
@@ -30,5 +31,6 @@ tag = "v1"
 new_sqlite_classes = ["LogBuffer"]
 
 # Secrets — set via `wrangler secret put <NAME>`:
-# - DRAIN_TOKEN  password in the Heroku drain URL (basic auth)
+# - DRAIN_TOKEN  bearer token for POST /<app>/ingest (LOG_SHIP_TOKEN on Railway),
+#                and the password in the Heroku drain URL (basic auth)
 # - READ_TOKEN   bearer token for GET /<app>/logs
