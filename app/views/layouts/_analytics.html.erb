@@ -1,16 +1,3 @@
-<% if Setting.google_analytics_tracker.present? %>
-  <script async src="https://www.googletagmanager.com/gtag/js?id=<%= Setting.google_analytics_tracker %>"></script>
-  <script>
-    window.dataLayer = window.dataLayer || [];
-
-    function gtag() {
-      dataLayer.push(arguments);
-    }
-    gtag('js', new Date());
-
-    gtag('config', '<%= Setting.google_analytics_tracker %>');
-  </script>
-<% end %>
 <% if Rails.env.production? %>
   <%# Cloudflare Web Analytics: cookie-less page views and Core Web Vitals for motzibread.com
       (dash: Analytics & Logs → Web Analytics). The token is public; it only tags beacons. %>

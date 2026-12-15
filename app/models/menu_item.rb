@@ -18,9 +18,4 @@ class MenuItem < ApplicationRecord
   def weekly_limit?
     limit_type == "week"
   end
-
-  # The weekly limit when it applies, else nil (no weekly limit). 0 is sold out.
-  def active_weekly_limit
-    weekly_limit if weekly_limit?
-  end
 end

@@ -6,11 +6,11 @@ default: &default
   # SOLID_QUEUE_IN_PUMA): dispatcher, scheduler and worker share the web
   # process as threads. Fork mode ran four full Rails processes (~600MB idle),
   # which pushed Heroku's 512MB worker past its memory kill line before the
-  # Railway move. `processes` is ignored in async mode.
+  # Railway move. Async mode runs no worker processes, so there is no
+  # `processes:` setting.
   workers:
     - queues: "*"
       threads: 3
-      processes: <%= ENV.fetch("JOB_CONCURRENCY", 1) %>
       polling_interval: 0.1
 
 development:

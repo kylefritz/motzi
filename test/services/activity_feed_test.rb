@@ -1,4 +1,5 @@
 require "test_helper"
+require "octokit" # Gemfile: require: false; the tests below build Faraday errors
 
 class ActivityFeedTest < ActiveSupport::TestCase
   include WebMock::API
