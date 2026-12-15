@@ -10,7 +10,7 @@
 // than was paid.
 import React, { useState } from "react";
 import axios from "axios";
-import { formatMoney } from "accounting";
+import { formatMoney } from "../../../lib/money";
 
 import Account from "../Account";
 import Payment from "../../buy/Payment";

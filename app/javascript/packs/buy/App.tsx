@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from "react";
 import axios from "axios";
 import _ from "lodash";
-import queryString from "query-string";
 
 import Choice from "./Choice";
 import Payment from "./Payment";
@@ -55,7 +54,7 @@ export default function Buy({ user: passedUser }: BuyProps) {
     if (user && bundles.length) {
       return;
     }
-    const { uid } = queryString.parse(location.search);
+    const uid = new URLSearchParams(location.search).get("uid") || undefined;
     const params = { uid };
     axios
       .get<MenuResponse>("/menu.json", { params })
