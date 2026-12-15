@@ -3,4 +3,10 @@
 select users.id as user_id, COALESCE(credit_balance, 0) as credit_balance
 from users
     left join user_credits on users.id = user_credits.user_id
-where users.id in (<%= @user_ids.join(',') %>)
+<%# ids cast to integers; an empty list matches nobody ("in ()" isn't SQL) %>
+<% user_ids = Array(@user_ids).compact.map(&:to_i) %>
+<% if user_ids.empty? %>
+where false
+<% else %>
+where users.id in (<%= user_ids.join(',') %>)
+<% end %>

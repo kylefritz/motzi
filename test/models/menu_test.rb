@@ -458,6 +458,28 @@ class MenuTest < ActiveSupport::TestCase
     assert_equal "19w09", menu.reload.week_id
   end
 
+  test "a menu with no pickup days is closed for ordering instead of raising" do
+    menu = Menu.create!(name: "no days yet", week_id: "19w30")
+    assert menu.ordering_closed?
+  end
+
+  test "a menu with orders can't be destroyed, even outside the admin" do
+    menu = menus(:week2)
+    assert menu.orders.any?
+
+    assert_no_difference -> { Menu.unscoped.count } do
+      refute menu.destroy
+    end
+    assert menu.errors[:base].any?
+    assert menu.pickup_days.reload.any?, "its days are left alone"
+  end
+
+  test "a menu without orders can still be destroyed" do
+    menu = Menu.create!(name: "spare", week_id: "19w31")
+    menu.pickup_days.create!(pickup_at: 1.week.from_now, order_deadline_at: 5.days.from_now)
+    assert menu.destroy
+  end
+
   # Copies a menu's pickup days into a new menu filed under week_id, keeping
   # the real dates, to build a menu whose label is off from its pickups.
   def misfiled_copy_of(menu, week_id)
