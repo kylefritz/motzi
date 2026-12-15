@@ -77,7 +77,7 @@ Production runs on [Railway](https://railway.com), project `motzi`, at https://m
 
 No Redis: jobs, cache and ActionCable run on Postgres (Solid Queue, Solid Cache, Solid Cable). Environment variables live on the Railway services (dashboard or `railway variables`), not in the repo. Deploys, rollbacks, logs and database access are in `CLAUDE.md` under Deployment.
 
-The old Heroku app `motzibread` is retired: it only redirects motzibread.herokuapp.com links to motzibread.com (`MOVED_TO`, see `Procfile`).
+The old Heroku app `motzibread` is retired: it only redirects motzibread.herokuapp.com links to motzibread.com with a tiny Node app in `heroku-redirect/` (no database).
 
 ### Recurring jobs
 
