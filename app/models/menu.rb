@@ -1,8 +1,9 @@
 class Menu < ApplicationRecord
+  # first, so a menu with orders is refused before its days and items go
+  has_many :orders, dependent: :restrict_with_error
   has_many :menu_items, dependent: :destroy
   has_many :pickup_days, dependent: :destroy
   has_many :items, through: :menu_items
-  has_many :orders
   has_many :order_items, through: :orders
   has_many :messages, class_name: "Ahoy::Message"
   has_many :modifiers, dependent: :destroy
@@ -296,8 +297,10 @@ class Menu < ApplicationRecord
     notice
   end
 
+  # A menu with no pickup days has nothing to order for, so it's closed.
   def ordering_closed?
-    Time.zone.now > self.latest_deadline
+    deadline = latest_deadline
+    deadline.nil? || Time.zone.now > deadline
   end
 
   # A pizza night past its deadline that is still taking orders during

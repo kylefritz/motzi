@@ -61,7 +61,11 @@ class OrdersController < ApplicationController
 
     # validated up front so a bad cart never creates an order
     cart_items = order_item_attrs_for_cart(@menu, params.fetch(:cart))
-    pickup_slot_at = pickup_slot_for_cart(@menu, cart_items) if @menu.preorder?
+    if @menu.preorder?
+      pickup_slot_at = pickup_slot_for_cart(@menu, cart_items)
+    else
+      reject_closed_pickup_days!(@menu, cart_items)
+    end
     if pay_with_credits? && !Setting.pizza_credits?
       # credits for pizza are switched off for now (Setting.pizza_credits)
       raise OrderError.new("Pizza can't be paid for with credits right now. Please pay by card")
@@ -162,10 +166,9 @@ class OrdersController < ApplicationController
     # emptying the cart cancels the order, and its credits come back
     return cancel_order(order) if params.key?(:cart) && params[:cart].blank?
 
-    cart_items = order_item_attrs_for_cart(
-      order.menu, params[:cart],
-      existing: order.order_items.group(:item_id, :pickup_day_id).sum(:quantity)
-    )
+    existing = order.order_items.group(:item_id, :pickup_day_id).sum(:quantity)
+    cart_items = order_item_attrs_for_cart(order.menu, params[:cart], existing: existing)
+    reject_closed_pickup_days!(order.menu, cart_items, existing: existing)
     # a holiday order placed with "Apply credits" is split again (inside the
     # transaction, where the balance is read under the lock)
     reapply_credits = order.menu.holiday? && order.applied_credits?
@@ -471,15 +474,21 @@ class OrdersController < ApplicationController
     switched_off = menu.preorder? ? menu.menu_items.where(available: false).pluck(:item_id).to_set : Set.new
     switched_off_wanted = Hash.new(0)
 
+    # a cart is a list of lines; anything else is a broken or hand-made request
+    unless cart.is_a?(Array) && cart.all? { |line| line.is_a?(ActionController::Parameters) || line.is_a?(Hash) }
+      raise OrderError.new("We couldn't read your cart. Please refresh the page and try again")
+    end
+
     cart.map do |cart_item_params|
       item_id = cart_item_params[:item_id].to_i
       pickup_day_id = (cart_item_params[:pickup_day_id] || pickup_days.first&.id).to_i
       modifier_ids = Array(cart_item_params[:modifier_ids]).map(&:to_i).uniq.sort
+      quantity = cart_quantity(cart_item_params[:quantity])
 
       # pies already on the order being edited may stay, but no more of them
       if switched_off.include?(item_id)
         key = [ item_id, pickup_day_id ]
-        switched_off_wanted[key] += (cart_item_params[:quantity].presence || 1).to_i
+        switched_off_wanted[key] += quantity
         if switched_off_wanted[key] > existing.fetch(key, 0)
           raise OrderError.new("#{Item.find(item_id).name} is off the menu tonight. Please remove it")
         end
@@ -507,11 +516,55 @@ class OrdersController < ApplicationController
 
       {
         item_id: item_id,
-        quantity: cart_item_params[:quantity].presence || 1,
+        quantity: quantity,
         pickup_day_id: pickup_day_id,
         modifier_ids: modifier_ids
       }
     end
+  end
+
+  MAX_LINE_QUANTITY = 99
+
+  # A cart line's quantity: a whole number from 1 to 99 (left off means 1).
+  # Every limit, price and credit balance multiplies by it, so a negative one
+  # would mint credits and slip under the limits, and a huge one overflows the
+  # column.
+  def cart_quantity(raw)
+    return 1 if raw.blank?
+
+    quantity = raw.is_a?(Integer) ? raw : Integer(raw.to_s.strip, 10, exception: false)
+    return quantity if quantity&.between?(1, MAX_LINE_QUANTITY)
+
+    raise OrderError.new("Quantities go from 1 to #{MAX_LINE_QUANTITY}. Please check your cart")
+  end
+
+  # Each pickup day of a weekly or holiday menu closes at its own deadline;
+  # Menu#ordering_closed? only says the last one has passed. A member may not
+  # add, change or take off anything for a day that has closed (it's being
+  # baked, and the menu page locks it too), but an edit may carry that day's
+  # lines along unchanged. Pay it forward isn't picked up, so it follows the
+  # menu's last deadline. Admins aren't held to it. Pizza checks its days in
+  # pickup_slot_for_cart.
+  def reject_closed_pickup_days!(menu, cart_items, existing: {})
+    return if current_admin_user.present?
+
+    now = Time.zone.now
+    closed_days = menu.pickup_days.select { |day| now > day.order_deadline_at }
+    return if closed_days.empty?
+
+    wanted = cart_items.reject { |attrs| attrs[:item_id] == Item::PAY_IT_FORWARD_ID }
+                       .group_by { |attrs| [ attrs[:item_id], attrs[:pickup_day_id] ] }
+                       .transform_values { |lines| lines.sum { |attrs| attrs[:quantity] } }
+    on_day = ->(counts, day) { counts.select { |(item_id, day_id), n| day_id == day.id && item_id != Item::PAY_IT_FORWARD_ID && n.positive? } }
+
+    closed_day = closed_days.find { |day| on_day.(wanted, day) != on_day.(existing, day) }
+    return unless closed_day
+
+    if existing.empty?
+      raise OrderError.new("Ordering for #{closed_day.long_name} has closed. Please remove it from your cart")
+    end
+    raise OrderError.new("Ordering for #{closed_day.long_name} has closed, so what's on it can't be changed. " \
+                         "Email us at #{Setting.shop.email_reply_to}.")
   end
 
   # The pickup time slot a pre-order cart is for (#449), or nil when its

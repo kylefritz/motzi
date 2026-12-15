@@ -742,6 +742,161 @@ class OrdersControllerTest < ActionDispatch::IntegrationTest
     assert_equal 3, order.order_items.sum(:quantity)
   end
 
+  # A negative quantity minted credits (the balance sums quantity * credits)
+  # and slipped under every limit; a huge one overflowed the column (a 500).
+  [ -2, 0, "abc", "1.5", "0x10", 2**31 ].each do |quantity|
+    test "create rejects a quantity of #{quantity.inspect}" do
+      user = users(:ljf)
+      credits_before = user.credits
+      assert_cart_rejected(/Quantities go from 1 to 99/) do
+        post "/orders.json", params: rye_thursday_order(user.hashid, quantity: quantity), as: :json
+      end
+      assert_equal credits_before, user.credits
+    end
+  end
+
+  test "a quantity sent as a string of digits still works" do
+    before_deadline do
+      post "/orders.json", params: rye_thursday_order(users(:ljf).hashid, quantity: "2"), as: :json
+    end
+    assert_success_and_validate
+    assert_equal 2, users(:ljf).current_order.order_items.sum(:quantity)
+  end
+
+  test "update rejects a negative quantity and leaves the order and credits alone" do
+    user = users(:ljf)
+    order = nil
+    before_deadline do
+      post "/orders.json", params: rye_thursday_order(user.hashid, quantity: 2), as: :json
+      order = user.current_order
+    end
+    credits_before = user.credits
+
+    assert_cart_rejected(/Quantities go from 1 to 99/) do
+      put_order order.id, rye_thursday_order(user.hashid, quantity: -5)
+    end
+    assert_equal 2, order.order_items.sum(:quantity)
+    assert_equal credits_before, user.credits
+  end
+
+  test "update of a card-paid order rejects a negative quantity" do
+    user = users(:ljf)
+    order = card_paid_rye_order(user, quantity: 2)
+
+    assert_cart_rejected(/Quantities go from 1 to 99/) do
+      put_order order.id, { uid: user.hashid, cart: [
+        { item_id: items(:rye).id, quantity: 4, pickup_day_id: pickup_days(:w2_d1_thurs).id },
+        { item_id: items(:rye).id, quantity: -3, pickup_day_id: pickup_days(:w2_d2_sat).id }
+      ] }
+    end
+    assert_equal 2, order.order_items.sum(:quantity)
+  end
+
+  test "the database refuses a quantity below 1" do
+    order = orders(:kyle_week2)
+    assert_raises(ActiveRecord::StatementInvalid) do
+      OrderItem.insert_all!([ { order_id: order.id, item_id: items(:rye).id, pickup_day_id: pickup_days(:w2_d1_thurs).id,
+                                quantity: -1, created_at: Time.current, updated_at: Time.current } ])
+    end
+  end
+
+  # A cart that isn't a list of lines was a NoMethodError or TypeError (a 500)
+  [ "x", [ 1 ], [ "x" ], { item_id: 1 } ].each do |cart|
+    test "create rejects a cart shaped like #{cart.inspect}" do
+      assert_cart_rejected(/couldn't read your cart/) do
+        post "/orders.json", params: { uid: users(:ljf).hashid, cart: cart }, as: :json
+      end
+    end
+  end
+
+  test "update rejects a cart that isn't a list of lines" do
+    before_deadline { assert_order_placed users(:ljf).hashid }
+    order = users(:ljf).current_order
+
+    assert_cart_rejected(/couldn't read your cart/) do
+      put_order order.id, { uid: users(:ljf).hashid, cart: "x" }
+    end
+    assert Order.exists?(order.id)
+  end
+
+  # Thursday has closed, Saturday is still open
+  def between_deadlines(&block)
+    travel_to(pickup_days(:w2_d1_thurs).order_deadline_at + 1.hour, &block)
+  end
+
+  def rye_order(hashid, thursday:, saturday:)
+    cart = []
+    cart << { item_id: items(:rye).id, quantity: thursday, pickup_day_id: pickup_days(:w2_d1_thurs).id } if thursday
+    cart << { item_id: items(:rye).id, quantity: saturday, pickup_day_id: pickup_days(:w2_d2_sat).id } if saturday
+    { comment: "rye", uid: hashid, cart: cart }
+  end
+
+  test "create rejects a line for a day whose ordering has closed" do
+    between_deadlines do
+      refute_ordered do
+        post "/orders.json", params: rye_order(users(:ljf).hashid, thursday: 1, saturday: 1), as: :json
+      end
+    end
+    assert_response :unprocessable_content
+    assert_match(/Ordering for .* has closed. Please remove it from your cart/, JSON.parse(response.body)["message"])
+  end
+
+  test "create still takes a day that's open, and pay it forward, after another day closes" do
+    between_deadlines do
+      post "/orders.json", params: { uid: users(:ljf).hashid, cart: [
+        { item_id: items(:rye).id, quantity: 1, pickup_day_id: pickup_days(:w2_d2_sat).id },
+        { item_id: Item::PAY_IT_FORWARD_ID, quantity: 1 }
+      ] }, as: :json
+    end
+    assert_success_and_validate
+  end
+
+  test "an admin may order for a day whose ordering has closed" do
+    sign_in users(:maya)
+    between_deadlines do
+      post "/orders.json", params: rye_order(users(:ljf).hashid, thursday: 1, saturday: nil), as: :json
+    end
+    assert_success_and_validate
+  end
+
+  test "update keeps a closed day's lines as they were and changes an open day" do
+    user = users(:ljf)
+    before_deadline { post "/orders.json", params: rye_order(user.hashid, thursday: 2, saturday: 1), as: :json }
+    order = user.current_order
+
+    between_deadlines { put_order order.id, rye_order(user.hashid, thursday: 2, saturday: 3) }
+
+    assert_success_and_validate
+    assert_equal({ pickup_days(:w2_d1_thurs).id => 2, pickup_days(:w2_d2_sat).id => 3 },
+                 order.order_items.group(:pickup_day_id).sum(:quantity))
+  end
+
+  test "update rejects changing, adding to or dropping a closed day" do
+    user = users(:ljf)
+    before_deadline { post "/orders.json", params: rye_order(user.hashid, thursday: 2, saturday: 1), as: :json }
+    order = user.current_order
+
+    [ rye_order(user.hashid, thursday: 3, saturday: 1),
+      rye_order(user.hashid, thursday: 1, saturday: 1),
+      rye_order(user.hashid, thursday: nil, saturday: 3) ].each do |attrs|
+      between_deadlines { put_order order.id, attrs }
+      assert_response :unprocessable_content
+      assert_match(/has closed, so what's on it can't be changed/, JSON.parse(response.body)["message"])
+    end
+    assert_equal({ pickup_days(:w2_d1_thurs).id => 2, pickup_days(:w2_d2_sat).id => 1 },
+                 order.order_items.group(:pickup_day_id).sum(:quantity))
+  end
+
+  test "update rejects adding a closed day to an order that didn't have it" do
+    user = users(:ljf)
+    before_deadline { post "/orders.json", params: rye_order(user.hashid, thursday: nil, saturday: 1), as: :json }
+    order = user.current_order
+
+    between_deadlines { put_order order.id, rye_order(user.hashid, thursday: 1, saturday: 1) }
+    assert_response :unprocessable_content
+    assert_equal 1, order.order_items.count
+  end
+
   private
 
   def card_paid_rye_order(user, quantity:, payment: nil)

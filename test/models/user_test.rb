@@ -202,4 +202,10 @@ class UserTest < ActiveSupport::TestCase
     assert_equal "kyle.p.fritz@gmail.com, meg@example.com", users(:kyle).email_list
     assert_equal "jess@example.com", users(:jess).email_list
   end
+
+  test "a user with no email is invalid rather than raising" do
+    user = User.new(first_name: "No", last_name: "Email", email: nil)
+    refute user.valid?
+    assert user.errors[:email].any?
+  end
 end
