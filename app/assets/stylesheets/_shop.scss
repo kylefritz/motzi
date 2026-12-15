@@ -1,19 +1,9 @@
-$dc-gold: rgb(183, 139, 32);
-
 $motzi-purple: rgb(53, 44, 99);
 $motzi-red: rgb(213, 72, 44);
 $motzi-background: rgb(255, 238, 214);
 
-<% if ENV["SHOP_ID"] == "dutch_courage"  %>
-  $primary: $dc-gold;
-  $secondary: black;
-<% elsif ENV["SHOP_ID"] == "jinji"  %>
-  $secondary: $motzi-red;
-  $primary: $motzi-purple;
-<% else %>
-  $secondary: $motzi-red;
-  $primary: $motzi-purple;
-<% end %>
+$secondary: $motzi-red;
+$primary: $motzi-purple;
 
 $background-color: rgb(255, 238, 214);
 

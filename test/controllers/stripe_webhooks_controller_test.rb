@@ -6,7 +6,7 @@ class StripeWebhooksControllerTest < ActionDispatch::IntegrationTest
 
   setup do
     menus(:week2).make_current!
-    travel_to(Menu.current.earliest_deadline - 2.hours)
+    travel_to(earliest_deadline(Menu.current) - 2.hours)
     @previous_secret = ENV["STRIPE_WEBHOOK_SECRET"]
     ENV["STRIPE_WEBHOOK_SECRET"] = StripeStubs::WEBHOOK_SECRET
   end

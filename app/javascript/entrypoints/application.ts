@@ -6,13 +6,9 @@ import { installGlobalErrorReporter } from "../lib/errorReporter";
 installGlobalErrorReporter();
 
 import Rails from "@rails/ujs";
-import * as ActiveStorage from "@rails/activestorage";
 
 Rails.start();
-ActiveStorage.start();
 
 // ahoy
 import ahoy from "ahoy.js";
-if (window.gon?.jsTracking) {
-  ahoy.trackAll();
-}
+ahoy.trackAll();

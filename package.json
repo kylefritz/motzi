@@ -3,7 +3,6 @@
   "private": true,
   "dependencies": {
     "@rails/actioncable": "^8.1.200",
-    "@rails/activestorage": "^7.1.600",
     "@rails/ujs": "^7.1.600",
     "@stripe/react-stripe-js": "^3.11.0",
     "@stripe/stripe-js": "^5.5.0",
@@ -36,7 +35,6 @@
     "@types/lodash": "^4.17.7",
     "@types/luxon": "^3",
     "@types/rails__actioncable": "^8.0.3",
-    "@types/rails__activestorage": "^8.0.2",
     "@types/rails__ujs": "^6.0.4",
     "@types/react": "^19",
     "@types/react-dom": "^19",

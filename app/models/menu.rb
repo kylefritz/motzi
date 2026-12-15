@@ -360,10 +360,6 @@ class Menu < ApplicationRecord
     for_pickup_week(week_id).preorder.first
   end
 
-  def earliest_deadline
-    self.pickup_days.minimum(:order_deadline_at)
-  end
-
   def latest_deadline
     self.pickup_days.maximum(:order_deadline_at)
   end

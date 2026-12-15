@@ -229,7 +229,7 @@ class AdminCsrfTest < ActionDispatch::IntegrationTest
   test "member order POST works without a token" do
     menus(:week2).make_current!
 
-    travel_to(Menu.current.earliest_deadline - 2.hours) do
+    travel_to(earliest_deadline(Menu.current) - 2.hours) do
       assert_difference "Order.count", 1 do
         post "/orders.json", params: member_order_params, as: :json
       end

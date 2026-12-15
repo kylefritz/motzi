@@ -318,7 +318,7 @@ class MenuTest < ActiveSupport::TestCase
 
   test "can_publish? for holiday allows months ahead" do
     holiday = menus(:passover_2026)
-    travel_to(holiday.earliest_deadline - 60.days)
+    travel_to(earliest_deadline(holiday) - 60.days)
     assert holiday.can_publish?, "can publish holiday with future deadline"
   end
 
@@ -336,7 +336,7 @@ class MenuTest < ActiveSupport::TestCase
 
   test "open_for_orders! makes holiday menu current without sending email" do
     holiday = menus(:passover_2026)
-    travel_to(holiday.earliest_deadline - 1.day)
+    travel_to(earliest_deadline(holiday) - 1.day)
     assert_no_enqueued_jobs do
       holiday.open_for_orders!
     end

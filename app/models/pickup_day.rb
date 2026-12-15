@@ -38,10 +38,6 @@ class PickupDay < ApplicationRecord
     times
   end
 
-  def slot?(time)
-    time.present? && slot_times.include?(time)
-  end
-
   # { slot time (epoch seconds) => items ordered for it } across the menu's orders
   def slot_counts
     OrderItem.joins(:order)

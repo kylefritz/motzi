@@ -93,10 +93,7 @@ class ApplicationController < ActionController::Base
   helper_method :marketing_editor?, :change_request_sender?
 
   def push_gon
-    gon.push({
-      stripe_api_key: ENV["STRIPE_PUBLISHABLE_KEY"],
-      js_tracking: Setting.shop.js_tracking
-    })
+    gon.push({ stripe_api_key: ENV["STRIPE_PUBLISHABLE_KEY"] })
   end
 
   def configure_permitted_parameters
