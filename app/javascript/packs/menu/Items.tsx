@@ -217,10 +217,15 @@ function Ordering(props: OrderingProps) {
     return <p className="text-success my-3">Added to cart!</p>;
   }
 
-  if (pickupDayId) {
-    const { remaining, pickupAt } = pickupDays.find(
-      ({ id }) => pickupDayId === id
-    ) as MenuItemPickupDay;
+  // The chosen day can drop off the item when the menu refreshes (its
+  // deadline passed or it sold out); then show the day buttons again
+  // (error_events #4183).
+  const chosenDay = pickupDayId
+    ? pickupDays.find(({ id }) => pickupDayId === id)
+    : undefined;
+
+  if (chosenDay) {
+    const { remaining, pickupAt } = chosenDay;
     const day = pickupLabel(pickupAt, withDate, true);
 
     return (
