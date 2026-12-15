@@ -1,5 +1,5 @@
 // Railway infrastructure as code for the motzi web service (#487).
-// Heroku (now only a redirect) uses the Procfile and ignores this file.
+// Heroku (now only a redirect) builds heroku-redirect/ and ignores this file.
 // Preview with `railway config plan`, apply with `railway config apply`.
 import { defineRailway, project, service } from "railway/iac";
 
