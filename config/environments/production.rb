@@ -2,6 +2,7 @@ require "active_support/core_ext/integer/time"
 require_relative "../../app/models/shop_config"
 require_relative "../../lib/fingerprinted_asset_cache"
 require_relative "../../lib/log_shipper"
+require_relative "../../lib/https_mail_delivery"
 
 Rails.application.configure do
   # Settings specified here will take precedence over those in config/application.rb.
@@ -66,7 +67,7 @@ Rails.application.configure do
 
   # :debug logged every SQL query, which pushed everything else out of
   # Heroku's 1,500-line buffer within minutes. Logs now also go to the log
-  # drain (30 days, see LogDrain and LogShipper). Set RAILS_LOG_LEVEL=debug to dig into a
+  # drain (30 days, see LogShipper and bin/prod-logs). Set RAILS_LOG_LEVEL=debug to dig into a
   # problem.
   config.log_level = ENV.fetch("RAILS_LOG_LEVEL", "info")
 
@@ -83,18 +84,10 @@ Rails.application.configure do
   # https: the site forces SSL, so plain http links (and email images) only redirect
   config.action_mailer.default_url_options = { host: app_domain, protocol: "https" }
   config.action_mailer.perform_caching = false
-  config.action_mailer.perform_deliveries = ENV["SENDGRID_USERNAME"].present?
-  # from send grid
-  config.action_mailer.delivery_method = :smtp
-  config.action_mailer.smtp_settings = {
-    user_name: ENV["SENDGRID_USERNAME"],
-    password: ENV["SENDGRID_PASSWORD"],
-    domain: ShopConfig.shop.marketing_domain,
-    address: "smtp.sendgrid.net",
-    port: 587,
-    authentication: :plain,
-    enable_starttls_auto: true
-  }
+  # Mail goes out over HTTPS (SendGrid, with Cloudflare Email Sending as the
+  # backup; config/initializers/mail_failover.rb sets the delivery method).
+  # Deliveries are on when either provider is configured.
+  config.action_mailer.perform_deliveries = HttpsMailDelivery.any_provider?
 
   # Ignore bad email addresses and do not raise email delivery errors.
   # Set this to true and configure the email server for immediate delivery to raise delivery errors.

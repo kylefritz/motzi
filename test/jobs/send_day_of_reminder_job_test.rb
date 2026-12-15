@@ -86,6 +86,43 @@ class SendDayOfReminderJobTest < ActiveJob::TestCase
     refute_reminders_emailed(:tues, "7:00 AM", "no emails should be sent since all items are now pay it forward")
   end
 
+  test "a failed send is reported to error tracking and the rest still go out" do
+    failing = ->(**_) { raise Net::ReadTimeout, "mail provider timed out" }
+
+    travel_to_day_time(:tues, "7:00 AM") do
+      ReminderMailer.stub(:with, failing) do
+        report = assert_error_reported(Net::ReadTimeout) { SendDayOfReminderJob.perform_now }
+        assert_equal "SendDayOfReminderJob", report.context[:job]
+        assert_equal @menu.id, report.context[:menu_id]
+        assert_equal @tues.id, report.context[:pickup_day_id]
+        assert report.context[:user_id].present?
+        assert report.handled?
+      end
+    end
+  end
+
+  test "loads orders for the day in a fixed number of queries, however many members ordered" do
+    travel_to_day_time(:tues, "7:00 AM") { SendDayOfReminderJob.perform_now }
+    Ahoy::Message.where(mailer: "ReminderMailer#day_of_email").delete_all
+
+    order_queries = ->(&block) {
+      count = 0
+      counter = ->(*, payload) { count += 1 if payload[:sql].match?(/FROM "(orders|order_items)"/) }
+      ActiveSupport::Notifications.subscribed(counter, "sql.active_record", &block)
+      count
+    }
+    before = order_queries.call { travel_to_day_time(:tues, "7:00 AM") { SendDayOfReminderJob.perform_now } }
+
+    3.times do |i|
+      user = User.create!(first_name: "Extra#{i}", last_name: "Member", email: "extra#{i}@example.com", receive_day_of_reminder: true)
+      user.orders.create!(menu: @menu).order_items.create!(item: items(:classic), pickup_day: @tues)
+    end
+    Ahoy::Message.where(mailer: "ReminderMailer#day_of_email").delete_all
+    after = order_queries.call { travel_to_day_time(:tues, "7:00 AM") { SendDayOfReminderJob.perform_now } }
+
+    assert_equal before, after, "order queries grew with the number of members"
+  end
+
   private
 
   def order_item(user, item)

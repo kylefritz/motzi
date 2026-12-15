@@ -10,7 +10,6 @@ class ActivityFeed
     "SendWeeklyMenuJob" => "Weekly menu email",
     "AnalyzeAnomaliesJob" => "Anomaly analysis",
     "TrimAnalyticsJob" => "Analytics trim",
-    "CaptureDynoMetricsJob" => "Dyno metrics capture",
     "SampleProcessMemoryJob" => "Memory sample (in-process)",
     "CaptureDbBackupJob" => "DB backup",
     "ArchiveEmailMessagesJob" => "Email log archive (monthly, on the 2nd)",
@@ -22,7 +21,15 @@ class ActivityFeed
     "ReminderMailer#havent_ordered_email" => "Haven't-ordered email",
     "ConfirmationMailer#order_email" => "Order email",
     "ReminderMailer#day_of_email" => "Day-of reminder email",
-    "ConfirmationMailer#credit_email" => "Credit purchase email"
+    "ConfirmationMailer#credit_email" => "Credit purchase email",
+    "ConfirmationMailer#credits_added_email" => "Credits added email",
+    "ConfirmationMailer#claim_order_email" => "Claim order email",
+    "ReminderMailer#credit_balance_email" => "Credit balance reminder email",
+    "ContactMailer#notify_bakery" => "Contact form email",
+    "FeedbackMailer#feedback_received" => "Feedback email (to Kyle)",
+    "ChangeRequestMailer#new_request" => "Request for Kyle email",
+    "AnomalyMailer#anomaly_report" => "Anomaly report email",
+    "BackupAlertMailer#backup_failed" => "Backup failure alert email"
   }.freeze
 
   def initialize(week_id)

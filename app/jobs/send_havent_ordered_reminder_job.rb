@@ -33,6 +33,9 @@ class SendHaventOrderedReminderJob < ApplicationJob
         num_reminded += 1
       rescue => e
         Rails.logger.error "Failed to send haven't ordered email to user #{user.id}: #{e.message}"
+        Rails.error.report(e, handled: true, severity: :warning,
+                              context: { job: self.class.name, job_id: job_id, user_id: user.id,
+                                         menu_id: menu.id, pickup_day_id: pickup_day.id })
       end
     end
 

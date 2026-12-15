@@ -1,7 +1,8 @@
 # Records the RSS of the process tree that runs Solid Queue (ProcessMemory) as
 # a `source: "process"` row in dyno_metrics. Works on any host: on Railway that
-# tree is Puma with the jobs inside it; on Heroku it's the worker dyno, next to
-# the log-based rows CaptureDynoMetricsJob still writes there.
+# tree is Puma with the jobs inside it. (Rows from before the Railway move
+# measured Heroku's worker dyno; the old `heroku_log` rows beside them came from
+# Heroku's log-runtime-metrics and are kept as history.)
 #
 # When RSS stays above ProcessMemory.warn_mb for warn_samples samples in a row,
 # it reports one HighMemory warning for that episode. Memory has to come back

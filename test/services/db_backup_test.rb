@@ -24,6 +24,42 @@ class DbBackupTest < ActiveSupport::TestCase
     end
   end
 
+  # run! refuses outside production unless DB_BACKUP_ALLOW=1.
+  setup do
+    @previous_allow = ENV["DB_BACKUP_ALLOW"]
+    ENV["DB_BACKUP_ALLOW"] = "1"
+  end
+
+  teardown do
+    ENV["DB_BACKUP_ALLOW"] = @previous_allow
+  end
+
+  test "refuses to run outside production without DB_BACKUP_ALLOW=1" do
+    ENV.delete("DB_BACKUP_ALLOW")
+    client = s3_client(existing_keys: [ "backups/postgres/2026-11-01.dump" ])
+    runner = FakePgDump.new
+
+    error = assert_raises(DbBackup::NotAllowed) { backup(client: client, runner: runner).run! }
+
+    assert_match(/only runs in production/, error.message)
+    assert_empty runner.commands, "pg_dump must not run"
+    assert_empty client.api_requests, "nothing may be uploaded or pruned"
+  end
+
+  test "DB_BACKUP_ALLOW must be exactly 1" do
+    ENV["DB_BACKUP_ALLOW"] = "true"
+    assert_not DbBackup.allowed?
+    ENV["DB_BACKUP_ALLOW"] = "1"
+    assert DbBackup.allowed?
+  end
+
+  test "always allowed in production" do
+    ENV.delete("DB_BACKUP_ALLOW")
+    Rails.stub(:env, ActiveSupport::EnvironmentInquirer.new("production")) do
+      assert DbBackup.allowed?
+    end
+  end
+
   def s3_client(existing_keys: [], uploaded_size: DUMP_BYTES.bytesize)
     Aws::S3::Client.new(stub_responses: true).tap do |client|
       client.stub_responses(:list_objects_v2, contents: existing_keys.map { |key| { key: key } })

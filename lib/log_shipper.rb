@@ -1,6 +1,6 @@
 # Ships this process's Rails log to the log drain worker
-# (cloudflare/workers/log-drain, POST /<app>/ingest), so LogDrain.fetch and
-# bin/prod-logs keep working where the platform has no log drain (Railway).
+# (cloudflare/workers/log-drain, POST /<app>/ingest), so bin/prod-logs keeps
+# working where the platform has no log drain (Railway).
 # Heroku has its own drain, so this never runs there.
 #
 # config/environments/production.rb builds the stdout logger on

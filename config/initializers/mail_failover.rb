@@ -10,11 +10,7 @@ if Rails.env.production?
   require "https_mail_delivery"
 
   ActiveSupport.on_load(:action_mailer) do
-    add_delivery_method :https_api, HttpsMailDelivery,
-                        primary: ENV["MAIL_PRIMARY"] == "cloudflare" ? :cloudflare : :sendgrid,
-                        sendgrid_api_key: ENV["SENDGRID_PASSWORD"],
-                        cloudflare_api_token: ENV["CLOUDFLARE_EMAIL_TOKEN"],
-                        cloudflare_account_id: ENV["CLOUDFLARE_ACCOUNT_ID"]
+    add_delivery_method :https_api, HttpsMailDelivery, **HttpsMailDelivery.settings_from_env
     self.delivery_method = :https_api
   end
 end

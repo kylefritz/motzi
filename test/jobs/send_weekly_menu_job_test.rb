@@ -20,6 +20,18 @@ class SendWeeklyMenuJobTest < ActiveJob::TestCase
     assert_menu_emailed(before - 1, :sun, "10:00 AM")
   end
 
+  test "a failed send is reported to error tracking" do
+    failing = ->(**_) { raise ArgumentError, "could not build the email" }
+
+    MenuMailer.stub(:with, failing) do
+      report = assert_error_reported(ArgumentError) { SendWeeklyMenuJob.perform_now }
+      assert_equal "SendWeeklyMenuJob", report.context[:job]
+      assert_equal menus(:week2).id, report.context[:menu_id]
+      assert report.context[:user_id].present?
+      assert report.handled?
+    end
+  end
+
   def assert_menu_emailed(num_emails, day, time, msg = nil)
     travel_to_day_time(day, time) do
       assert_email_sent(num_emails) do

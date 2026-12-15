@@ -44,7 +44,7 @@ describe("parseLogplex", () => {
     ]);
   });
 
-  test("keeps the memory sample format CaptureDynoMetricsJob parses", () => {
+  test("keeps Heroku's memory sample lines intact", () => {
     const line = syslogToLine(
       "<45>1 2026-10-19T20:03:00+00:00 host heroku web.1 - source=web.1 dyno=heroku.1 sample#memory_total=310.5MB sample#memory_quota=512.00MB"
     );
