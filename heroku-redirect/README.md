@@ -10,7 +10,9 @@ Each redirect logs a `redirect status=… method=… path=… ua=… ref=…` li
 
 ## Deploy
 
-Heroku builds this folder, not the repo root. Without the heroku-builds plugin, use the Platform API:
+Heroku builds this folder, not the repo root. **GitHub auto-deploy must stay off** (Heroku dashboard → Deploy): when it was left on, every merge to `master` rebuilt the repo root, which has no Procfile and no `start` script, so the dyno ran `npm start`, crashed, and the redirect served 503s from v658 to v665 (fixed 2026-12-15). Check it with `curl -s https://kolkrabbi.heroku.com/apps/6f1f0c37-2520-4412-960b-22460db9fab9/github -H "Authorization: Bearer $(heroku auth:token)" | jq .auto_deploy` (expect `false`).
+
+Without the heroku-builds plugin, use the Platform API:
 
 ```sh
 tar -czf /tmp/redirect.tgz -C heroku-redirect .
