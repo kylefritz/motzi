@@ -17,6 +17,18 @@
 #   screenshots: optional; webp files in config/whats_new/screenshots/<title-key>/, each with alt
 
 entries:
+  - date: 2026-12-15
+    title: "Pizza tab: the description is in the purple box"
+    body: >-
+      The week's "Note for customers" now shows inside the purple Pizza Mazone box on the Pizza tab,
+      under the pickup days, in white. Links in it still work.
+    audience: chefs
+    href: /menu#pizza
+    highlight: pizza-note-in-band
+    screenshots:
+      - file: band.webp
+        alt: "The Pizza tab on a phone: the purple Pizza Mazone box with the pickup day and, under a thin line, the week's description in white"
+
   - date: 2026-12-14
     title: Switching menu tabs keeps your cart
     body: >-
