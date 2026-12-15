@@ -57,4 +57,18 @@ class MarketingHelperTest < ActionView::TestCase
     assert_equal "$91 for 13 credits ($7.00 per loaf). This is one loaf of bread every week for three months.",
                  strip_tags(subscription_option(three_month))
   end
+
+  test "count_in_words spells one to twelve and leaves other numbers as digits" do
+    assert_equal "one", count_in_words(1)
+    assert_equal "twelve", count_in_words(12)
+    assert_equal "0", count_in_words(0)
+    assert_equal "13", count_in_words(13)
+  end
+
+  test "subscription_option doesn't divide by zero for a bundle saved before the checks" do
+    bundle = CreditBundle.new(credits: 0, price: 10, breads_per_week: 0)
+    assert_equal "$10 for 0 credits", strip_tags(subscription_option(bundle))
+    bundle = CreditBundle.new(credits: 10, price: 10, breads_per_week: 0)
+    assert_equal "$10 for 10 credits", strip_tags(subscription_option(bundle))
+  end
 end

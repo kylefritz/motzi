@@ -34,7 +34,8 @@ class User < ApplicationRecord
     self.password = SecureRandom.base64(16) if self.password.blank?
   end
   before_validation do
-    self.email = self.email.strip.downcase
+    # nil becomes "", which the email validation then rejects
+    self.email = email.to_s.strip.downcase
   end
   # Sticky per-admin "preview the new marketing site" mode. The flag only
   # counts for admins; a non-admin with it set sees nothing different.
@@ -48,6 +49,9 @@ class User < ApplicationRecord
   end
 
   def credits
+    # an unsaved user has bought and spent nothing
+    return 0 if new_record?
+
     SqlQuery.new(:user_credits, user_ids: [ self.id ]).execute.first["credit_balance"]
   end
 

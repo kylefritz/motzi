@@ -17,4 +17,10 @@ class ItemCountsTest < ActiveSupport::TestCase
     order.order_items.create!(item: items(:classic), quantity: 2, pickup_day: day2)
     assert_equal [ 100, 2 ], menu.item_counts.values.first.values
   end
+
+  test "the menu id is cast to an integer" do
+    menu = menus(:week2)
+    expected = SqlQuery.new(:ordered_items_counts, menu_id: menu.id).execute.to_a
+    assert_equal expected, SqlQuery.new(:ordered_items_counts, menu_id: "#{menu.id} or 1=1").execute.to_a
+  end
 end
