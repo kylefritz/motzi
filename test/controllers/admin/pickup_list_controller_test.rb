@@ -81,4 +81,51 @@ class Admin::PickupListControllerTest < ActionDispatch::IntegrationTest
     get "/admin/pickup_lists/not-a-date"
     assert_response :bad_request
   end
+
+  # #608: a member or two a week asks to come the next day
+  test "each row offers to move the member to the next pickup day" do
+    menus(:week1).make_current!
+    get "/admin/pickup_days/#{pickup_days(:w1_d1_thurs).id}"
+    assert_response :success
+
+    assert_select ".ap-pickup-row .ap-move", count: 2, text: "Move to Sat 1/5"
+    assert_select "[data-whats-new='pickup-move']", count: 1
+    assert_select "form[action='/admin/pickup_days/#{pickup_days(:w1_d1_thurs).id}/move_to_next_day?user_id=#{users(:kyle).id}']"
+  end
+
+  test "no move on the last pickup day of the week" do
+    menus(:week1).make_current!
+    get "/admin/pickup_days/#{pickup_days(:w1_d2_sat).id}"
+    assert_response :success
+
+    assert_select ".ap-pickup-row", count: 1
+    assert_select ".ap-move", count: 0
+  end
+
+  test "moving a member puts them on the next day's list and notes it on their page" do
+    menus(:week1).make_current!
+    thu = pickup_days(:w1_d1_thurs)
+    sat = pickup_days(:w1_d2_sat)
+
+    assert_difference -> { ActiveAdmin::Comment.where(resource: users(:kyle)).count }, 1 do
+      post "/admin/pickup_days/#{thu.id}/move_to_next_day", params: { user_id: users(:kyle).id }
+    end
+    assert_redirected_to "/admin/pickup_days/#{thu.id}"
+    assert_match "Moved #{users(:kyle).name} to Sat 1/5", flash[:notice]
+    assert_equal sat, order_items(:k_w1_pumpkin_day1).reload.pickup_day
+
+    follow_redirect!
+    assert_select "#pickup-list tbody tr", count: 1, message: "only adrian is left on Thursday"
+
+    get "/admin/pickup_days/#{sat.id}"
+    assert_select "#pickup-list tbody tr", count: 2, message: "kyle joins ljf on Saturday"
+  end
+
+  test "moving from the last day of the week says why it can't" do
+    sat = pickup_days(:w1_d2_sat)
+    post "/admin/pickup_days/#{sat.id}/move_to_next_day", params: { user_id: users(:ljf).id }
+    assert_redirected_to "/admin/pickup_days/#{sat.id}"
+    assert_match "nothing to move", flash[:alert]
+    assert_equal sat, order_items(:ljf_w1_classic_day2).reload.pickup_day
+  end
 end

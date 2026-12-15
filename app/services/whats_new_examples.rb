@@ -8,12 +8,13 @@
 #   stocked_item     an item whose stock is counted (its admin page has the Stock panel)
 #   movable_order    a recent bread order whose items can move to another pickup day
 #   current_menu     the menu builder for this week's menu (Setting.menu_id)
+#   movable_pickup_list  a pickup list whose rows offer "Move to <next day>" (not a menu's last day)
 #   mixed_order      the newest holiday order paid partly with credits, partly by card
 #   own_member_page  the reader's own member page in admin (every member page has the Credits panel)
 #   whats_new_page   the reader's own What's New page (the pizza kitchen's tab for a chef)
 #   own_user_edit    the reader's own account form in admin (where Free pizza is)
 class WhatsNewExamples
-  KINDS = %w[stocked_item movable_order current_menu pickup_list mixed_order own_member_page whats_new_page
+  KINDS = %w[stocked_item movable_order current_menu pickup_list movable_pickup_list mixed_order own_member_page whats_new_page
              own_user_edit].freeze
 
   def initialize(user)
@@ -28,6 +29,7 @@ class WhatsNewExamples
     when "movable_order" then (order = movable_order) && "/admin/orders/#{order.id}"
     when "current_menu" then (menu = current_menu) && "/admin/menus/#{menu.id}"
     when "pickup_list" then (day = pickup_list) && "/admin/pickup_days/#{day.id}"
+    when "movable_pickup_list" then (day = movable_pickup_list) && "/admin/pickup_days/#{day.id}"
     when "mixed_order" then (order = mixed_order) && "/admin/orders/#{order.id}"
     when "own_member_page" then @user && "/admin/users/#{@user.id}"
     when "whats_new_page" then @user&.is_admin? ? "/admin/whats_new" : "/admin/pizza/whats_new"
@@ -59,6 +61,15 @@ class WhatsNewExamples
     with_orders = PickupDay.unscoped.where(id: OrderItem.select(:pickup_day_id))
     with_orders.where(pickup_at: Time.zone.now.beginning_of_day..).order(:pickup_at).first ||
       with_orders.order(pickup_at: :desc).first
+  end
+
+  # A pickup list with people on it and a later day to move them to (#608):
+  # the next such day, else the latest
+  def movable_pickup_list
+    with_orders = PickupDay.unscoped.includes(:menu).where(id: OrderItem.select(:pickup_day_id))
+    upcoming = with_orders.where(pickup_at: Time.zone.now.beginning_of_day..).order(:pickup_at).limit(10)
+    past = with_orders.where(pickup_at: ...Time.zone.now.beginning_of_day).order(pickup_at: :desc).limit(10)
+    (upcoming.to_a + past.to_a).find { |day| PickupMove.next_day(day) }
   end
 
   # A card order with credit-paid lines ("Apply credits" on a holiday menu)
