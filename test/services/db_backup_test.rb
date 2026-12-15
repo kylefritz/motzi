@@ -1,4 +1,6 @@
 require "test_helper"
+require "minitest/mock"
+require "aws-sdk-s3"
 
 class DbBackupTest < ActiveSupport::TestCase
   DUMP_BYTES = "PGDMP#{'x' * 2048}".b

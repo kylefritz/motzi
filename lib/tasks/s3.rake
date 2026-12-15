@@ -1,5 +1,3 @@
-require Rails.root.join("lib/s3_blob_download").to_s
-
 namespace :s3 do
   desc "Download Active Storage images from s3 into storage/"
   task download: :environment do

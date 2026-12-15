@@ -1,4 +1,5 @@
 require "test_helper"
+require "minitest/mock"
 
 class SendWeeklyMenuJobTest < ActiveJob::TestCase
   include ActiveJob::TestHelper

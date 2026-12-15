@@ -1,5 +1,5 @@
 require "test_helper"
-require "s3_blob_download"
+require "aws-sdk-s3"
 
 # bin/seed_local runs `rails s3:download`. The bucket holds more than Active
 # Storage blobs now (pg_dump backups, the Parquet email archive), and the old
