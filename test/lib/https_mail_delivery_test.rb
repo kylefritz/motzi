@@ -164,4 +164,24 @@ class HttpsMailDeliveryTest < ActiveSupport::TestCase
 
     assert_equal [ { type: "text/html", value: "<b>x</b>" } ], HttpsMailDelivery.sendgrid_payload(mail)[:content]
   end
+
+  # production.rb turns deliveries on with this. It used to check
+  # SENDGRID_USERNAME alone, so the Cloudflare backup on its own sent nothing.
+  test "any_provider? is true when either provider alone is configured" do
+    assert HttpsMailDelivery.any_provider?("SENDGRID_USERNAME" => "apikey", "SENDGRID_PASSWORD" => "SG.x")
+    assert HttpsMailDelivery.any_provider?("SENDGRID_PASSWORD" => "SG.x")
+    assert HttpsMailDelivery.any_provider?("CLOUDFLARE_EMAIL_TOKEN" => "cf", "CLOUDFLARE_ACCOUNT_ID" => "acct")
+    assert_not HttpsMailDelivery.any_provider?("CLOUDFLARE_EMAIL_TOKEN" => "cf")
+    assert_not HttpsMailDelivery.any_provider?("SENDGRID_USERNAME" => "apikey")
+    assert_not HttpsMailDelivery.any_provider?({})
+  end
+
+  test "settings_from_env reads both providers and the primary" do
+    settings = HttpsMailDelivery.settings_from_env(
+      "MAIL_PRIMARY" => "cloudflare", "SENDGRID_PASSWORD" => "SG.x",
+      "CLOUDFLARE_EMAIL_TOKEN" => "cf", "CLOUDFLARE_ACCOUNT_ID" => "acct"
+    )
+    assert_equal({ primary: :cloudflare, sendgrid_api_key: "SG.x", cloudflare_api_token: "cf", cloudflare_account_id: "acct" }, settings)
+    assert_equal :sendgrid, HttpsMailDelivery.settings_from_env({})[:primary]
+  end
 end

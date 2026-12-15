@@ -29,6 +29,15 @@ class ContactControllerTest < ActionDispatch::IntegrationTest
     assert_match /Tues\s*[-–]\s*Sat/i, @response.body
   end
 
+  test "an edited address shows in the footer and the page description" do
+    MarketingCopy.update!("contact_address" => "1 New St\nBaltimore, MD 21201")
+
+    get "/contact"
+    assert_select "footer.marketing-footer address", text: "1 New St Baltimore, MD 21201"
+    assert_select "meta[name=description][content*=?]", "visit us at 1 New St, Baltimore, MD 21201."
+    assert_no_match(/Guilford/, @response.body)
+  end
+
   test "show renders the form" do
     get "/contact"
     assert_select "form[action=?][method=?]", "/contact", "post"

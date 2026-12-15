@@ -4,10 +4,12 @@
 
   <form id="feedback-form" onsubmit="return submitFeedback(event)">
     <div class="form-group">
-      <textarea id="feedback-message" class="form-control" rows="3" placeholder="What were you trying to do?" required></textarea>
+      <label for="feedback-message" class="sr-only">What were you trying to do?</label>
+      <textarea id="feedback-message" name="message" class="form-control" rows="3" placeholder="What were you trying to do?" required></textarea>
     </div>
     <div class="form-group">
-      <input id="feedback-email" type="email" class="form-control" placeholder="Your email (optional, if you'd like a follow-up)">
+      <label for="feedback-email" class="sr-only">Your email (optional)</label>
+      <input id="feedback-email" name="email" type="email" autocomplete="email" class="form-control" placeholder="Your email (optional, if you'd like a follow-up)">
     </div>
     <div id="turnstile-widget" class="mb-3"></div>
     <button type="submit" class="btn btn-primary btn-block" id="feedback-submit">Send Feedback</button>

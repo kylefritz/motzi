@@ -51,7 +51,7 @@ The following recurring jobs are configured in Solid Queue. Their frequencies ar
 
 %{recurring_jobs}
 
-The reminder jobs (`send_day_of_reminder`, `send_havent_ordered_reminder`) run every hour by design. They check internally whether it's the right time and day to actually send — most hourly runs are no-ops. Multiple runs per day is normal.
+The reminder jobs run several times a day by design: `send_havent_ordered_reminder` every hour, `send_day_of_reminder` every hour from 7 to 11am ET. They check internally whether it's the right time and day to actually send — most runs are no-ops. Multiple runs per day is normal.
 
 The `analyze_anomalies` job is the job generating this report. The feed marks it "(plus the run writing this report)"; if it ever appears as "incomplete" or "in progress" during the current run, that's expected — it's the job you're running inside of.
 

@@ -17,6 +17,18 @@
 #   screenshots: optional; webp files in config/whats_new/screenshots/<title-key>/, each with alt
 
 entries:
+  - date: 2026-12-14
+    title: Switching menu tabs keeps your cart
+    body: >-
+      Peek at the Holiday or Pizza tab and come back: what you put in your Weekly cart (and your
+      comments) is still there. A week with nothing on the menu now says so, under its note,
+      instead of showing an empty order form.
+    audience: members
+    href: /menu
+    highlight: menu-tabs
+    prs: [ 595 ]
+    landed_by: [ kylefritz ]
+
   - date: 2026-12-12
     title: Comp a pizza order
     body: >-

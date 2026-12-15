@@ -13,22 +13,24 @@
 # solid_queue 1.5; before that they ran in the dyno's UTC. So "4:15am" below
 # is 4:15am ET, the quietest part of the night for the bakery.
 
-production: &default
+production:
   # 35 days: the activity feed and anomaly report read finished jobs for this
   # week and the four weeks before it.
-  clear_solid_queue_finished_jobs:
+  clear_solid_queue_finished_jobs: &clear_solid_queue_finished_jobs
     command: "SolidQueue::Job.clear_finished_in_batches(finished_before: 35.days.ago, sleep_between_batches: 0.3)"
     schedule: every day at 4:15am
 
-  send_day_of_reminder:
+  # Only 7–11am ET (the job also checks the hour), the window members get
+  # their pickup-day reminder in.
+  send_day_of_reminder: &send_day_of_reminder
     class: SendDayOfReminderJob
-    schedule: every hour at minute 5
+    schedule: "5 7-11 * * *"
 
-  send_havent_ordered_reminder:
+  send_havent_ordered_reminder: &send_havent_ordered_reminder
     class: SendHaventOrderedReminderJob
     schedule: every hour at minute 15
 
-  trim_analytics:
+  trim_analytics: &trim_analytics
     class: TrimAnalyticsJob
     schedule: every day at 4:30am
 
@@ -44,15 +46,9 @@ production: &default
     class: AnalyzeAnomaliesJob
     schedule: every day at 9:21pm America/New_York
 
-  # Heroku only: reads log-runtime-metrics from the log drain (skips itself
-  # off Heroku). SampleProcessMemoryJob below works on any host.
-  capture_dyno_metrics:
-    class: CaptureDynoMetricsJob
-    schedule: "3,33 * * * *"
-
   # RSS of the process tree running the jobs (Puma + Solid Queue on Railway).
   # Every 10 minutes, off the :x0/:x5 uptime probes.
-  sample_process_memory:
+  sample_process_memory: &sample_process_memory
     class: SampleProcessMemoryJob
     schedule: "1,11,21,31,41,51 * * * *"
 
@@ -67,5 +63,15 @@ production: &default
     class: CaptureDbBackupJob
     schedule: every day at 3:07am America/New_York
 
+# `bin/dev` runs `bin/jobs start`, so everything here runs on a laptop. Only
+# jobs that touch nothing but the local database and local mail. Never add
+# capture_db_backup (it would upload the local db over today's production
+# backup and prune real ones, with the AWS keys in .env), analyze_anomalies
+# (Claude API spend), uptime_check (probes production) or
+# archive_email_messages (writes the email archive).
 development:
-  <<: *default
+  clear_solid_queue_finished_jobs: *clear_solid_queue_finished_jobs
+  send_day_of_reminder: *send_day_of_reminder
+  send_havent_ordered_reminder: *send_havent_ordered_reminder
+  trim_analytics: *trim_analytics
+  sample_process_memory: *sample_process_memory

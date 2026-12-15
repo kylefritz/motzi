@@ -27,9 +27,10 @@ module Motzi
 
     config.time_zone = "Eastern Time (US & Canada)"
 
-    # Keep finished jobs visible for two weeks in Mission Control before
-    # recurring Solid Queue cleanup removes them.
-    config.solid_queue.clear_finished_jobs_after = 14.days
+    # Keep finished jobs for 35 days: the activity feed and anomaly report read
+    # them for this week and the four before it. Matches the
+    # clear_solid_queue_finished_jobs task in config/recurring.yml.
+    config.solid_queue.clear_finished_jobs_after = 35.days
 
     # Route errors to ErrorsController instead of static pages
     config.exceptions_app = self.routes

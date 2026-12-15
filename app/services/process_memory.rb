@@ -1,7 +1,7 @@
 # Resident memory (RSS) of this app's process tree: the current process plus
 # every process descended from it. With SOLID_QUEUE_IN_PUMA (Railway) the job
-# that calls this runs inside Puma, so the tree is Puma and any forked workers;
-# on Heroku the job runs on the worker dyno and measures just `bin/jobs`.
+# that calls this runs inside Puma, so the tree is Puma and any forked workers.
+# Run under `bin/jobs` (development) it measures just that process tree.
 #
 # Linux reads /proc/<pid>/status (VmRSS, PPid). Elsewhere (macOS dev) it falls
 # back to `ps`. Returns nil when neither is available, so callers skip the
@@ -24,8 +24,8 @@ class ProcessMemory
     [ ENV.fetch("MEMORY_WARN_SAMPLES", DEFAULT_WARN_SAMPLES).to_i, 1 ].max
   end
 
-  # Name for the series: the Heroku dyno ("worker.1"), the Railway service, or
-  # a generic "app".
+  # Name for the series: the Railway service ("web"), or a generic "app".
+  # DYNO comes first only so old Heroku series keep their names.
   def self.label
     ENV["DYNO"].presence || ENV["RAILWAY_SERVICE_NAME"].presence || "app"
   end
