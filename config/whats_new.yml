@@ -25,6 +25,8 @@ entries:
     audience: chefs
     href: /menu#pizza
     highlight: pizza-note-in-band
+    prs: [ 614 ]
+    landed_by: [ kylefritz ]
     screenshots:
       - file: band.webp
         alt: "The Pizza tab on a phone: the purple Pizza Mazone box with the pickup day and, under a thin line, the week's description in white"
