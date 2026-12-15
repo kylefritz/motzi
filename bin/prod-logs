@@ -7,7 +7,7 @@
 #   bin/prod-logs                         # last 30 minutes
 #   bin/prod-logs --since 6h              # 30m, 6h, 2d, or an ISO time
 #   bin/prod-logs --since 2026-10-19T20:00Z --until 2026-10-19T21:00Z
-#   bin/prod-logs --since 1d -q status=500
+#   bin/prod-logs --since 1d -q "Completed 5"   # 5xx responses
 #
 # Reads LOG_DRAIN_URL and LOG_DRAIN_READ_TOKEN from the environment, or from
 # the Railway `web` service (`railway variables`). Without them it falls back

@@ -4,12 +4,14 @@ Neighborhood bakery's CSA site
 
 ## Development
 
-Requires Postgres and mise (manages Ruby/Bun). Add to `.env`:
+Requires Postgres and mise (manages Ruby/Bun). Optional keys in `.env`:
 
 ```
-AWS_ACCESS_KEY_ID=...
+AWS_ACCESS_KEY_ID=...        # bin/seed_local --images (item images from S3)
 AWS_SECRET_ACCESS_KEY=...
-STRIPE_PUBLISHABLE_KEY=...
+STRIPE_PUBLISHABLE_KEY=...   # card payments; without it the card form doesn't load, ordering with credits still works
+STRIPE_SECRET_KEY=...
+ANTHROPIC_API_KEY=...        # the LLM evals (visual tests, rake ai:eval) and the spam scan
 ```
 
 Real data from prod: `bin/seed_local` (dumps Railway Postgres into the local `motzi` db; needs `railway login` and `brew install postgresql@18`)
@@ -20,13 +22,7 @@ To also download item images from S3 (requires AWS credentials):
 bin/seed_local --images
 ```
 
-Start everything: `bin/dev`
-
-Background jobs use Solid Queue. Run workers with:
-
-```
-bin/jobs start
-```
+Start everything: `bin/dev` (Rails, Vite and Solid Queue in async mode, from `Procfile.dev`). Development runs only the local-only recurring jobs in `config/recurring.yml`.
 
 Mission Control Jobs UI is mounted at `/jobs` (admin access required).
 
@@ -81,20 +77,8 @@ The old Heroku app `motzibread` is retired: it only redirects motzibread.herokua
 
 ### Recurring jobs
 
-All recurring jobs run via Solid Queue (`config/recurring.yml`):
-
-| Job | Frequency |
-|-----|-----------|
-| `SendDayOfReminderJob` | Hourly at :05 |
-| `SendHaventOrderedReminderJob` | Hourly at :15 |
-| `UptimeCheckJob` | Every 5 minutes |
-| `SampleProcessMemoryJob` | Every 10 minutes (:01, :11, …) |
-| `CaptureDynoMetricsJob` | Twice an hour (:03, :33), Heroku only |
-| `AnalyzeAnomaliesJob` | Daily at 9:21pm ET |
-| `clear_solid_queue_finished_jobs` | Daily at 4:15am ET |
-| `TrimAnalyticsJob` | Daily at 4:30am ET |
-| `CaptureDbBackupJob` | Daily at 3:07am ET (pg_dump → S3) |
+Solid Queue runs them; the schedule is `config/recurring.yml` (production and development lists).
 
 ### Email
 
-SendGrid via `SENDGRID_USERNAME` / `SENDGRID_PASSWORD`.
+Sent over HTTPS, not SMTP: SendGrid's Web API (`SENDGRID_PASSWORD` is the API key), with Cloudflare Email Sending as the fallback (`HttpsMailDelivery`). Details in the `production-ops` skill (`.claude/skills/production-ops/SKILL.md`).

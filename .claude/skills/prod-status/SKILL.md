@@ -23,7 +23,6 @@ The log drain keeps **30 days** of production logs. Use it to look further back 
 
 ```bash
 bin/prod-logs --since 2d -q "Completed 5"         # 5xx responses, last 2 days
-bin/prod-logs --since 1d -q "HighMemory"          # high-memory episodes
 bin/prod-logs --since 2026-10-19T20:00Z --until 2026-10-19T21:00Z   # one hour
 ```
 
@@ -48,7 +47,8 @@ Production logs at `info` (no SQL). If a problem needs SQL-level detail, suggest
 Focus on problems — don't report things that are working normally.
 
 ### Memory pressure
-- **`SampleProcessMemoryJob::HighMemory`** — memory stayed above the warning line (`MEMORY_WARN_MB`) for several samples in a row. Worth a Warning.
+- **`SampleProcessMemoryJob::HighMemory`** — memory stayed above the warning line (`MEMORY_WARN_MB`) for several samples in a row. It goes to error tracking, so query error_events rather than grepping logs (worth a Warning if any are recent):
+  `bin/prod-psql -c "select id, left(message, 120), occurred_at from error_events where error_class = 'SampleProcessMemoryJob::HighMemory' and occurred_at > now() - interval '7 days' order by id desc"`
 - **Restarts** — a new process boot time without a matching deploy in `railway deployment list` means the container restarted on its own (crash or OOM). Flag it.
 - Railway has no hard memory quota like Heroku's 512MB. R14/R15 belong to the retired Heroku app; ignore them.
 
