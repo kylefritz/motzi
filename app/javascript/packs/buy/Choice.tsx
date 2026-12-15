@@ -1,5 +1,5 @@
 import React from "react";
-import { formatMoney } from "accounting";
+import { formatMoney } from "../../lib/money";
 import type { CreditBundle } from "../../types/api";
 
 type ChoiceTextProps = Pick<CreditBundle, "description" | "credits" | "price">;

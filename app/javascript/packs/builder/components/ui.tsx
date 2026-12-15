@@ -386,6 +386,8 @@ const ToggleLabel = styled.label<{
     line-height: 1.2;
     white-space: nowrap;
     cursor: pointer;
+    /* styled-components 6 no longer adds vendor prefixes; Safari needs this one */
+    -webkit-user-select: none;
     user-select: none;
     float: none;
     width: ${({ $block }) => ($block ? "100%" : "auto")};
