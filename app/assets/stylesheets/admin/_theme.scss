@@ -525,7 +525,7 @@ body {
     }
 
     &.warning,
-    &[color="orange"] {
+    &.orange {
       background: $crust;
       color: #fff;
     }

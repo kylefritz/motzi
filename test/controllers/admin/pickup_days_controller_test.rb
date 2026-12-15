@@ -31,4 +31,16 @@ class Admin::PickupDaysControllerTest < ActionDispatch::IntegrationTest
 
     assert_response :no_content
   end
+
+  # Nothing linked to an index of every pickup day (~270 queries on production
+  # data); the pickup list and edit pages lead back to the menu instead.
+  test "no index; the pickup list's breadcrumb goes to the menu" do
+    assert_no_route :get, "/admin/pickup_days"
+
+    pickup_day = pickup_days(:w1_d1_thurs)
+    get "/admin/pickup_days/#{pickup_day.id}"
+    assert_response :success
+    assert_select ".breadcrumb a[href=?]", "/admin/menus/#{pickup_day.menu_id}"
+    assert_select ".breadcrumb a[href=?]", "/admin/pickup_days", count: 0
+  end
 end

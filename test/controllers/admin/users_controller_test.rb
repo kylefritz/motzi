@@ -14,6 +14,19 @@ class Admin::UsersControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
   end
 
+  # users.json had no caller (the picker uses search.json) and ran a credits
+  # query per member; without its template ActiveAdmin would have served every
+  # column, so the index downloads only CSV.
+  test "member list downloads CSV only" do
+    get "/admin/users.csv"
+    assert_response :success
+
+    get "/admin/users.json"
+    assert_response :unauthorized
+    get "/admin/users/search.json", params: { q: "jess" }
+    assert_response :success
+  end
+
   test "get show" do
     obj = users(:kyle)
     get "/admin/users/#{obj.id}"
@@ -127,6 +140,18 @@ class Admin::UsersControllerTest < ActionDispatch::IntegrationTest
       post "/admin/users/#{obj.id}/resend_menu"
     end
     assert_response :redirect
+  end
+
+  # It sent in the request, noted it on the menu and dropped you on the
+  # member list; now it's queued, noted on the member, and you stay put.
+  test "resend menu queues the email, notes it on the member and returns to them" do
+    jess = users(:jess)
+    assert_enqueued_email_with MenuMailer, :weekly_menu_email, params: { menu: Menu.current, user: jess } do
+      post "/admin/users/#{jess.id}/resend_menu"
+    end
+    assert_redirected_to "/admin/users/#{jess.id}"
+    assert_equal 1, ActiveAdmin::Comment.where(resource: jess).where("body LIKE ?", "Emailed menu%").count
+    assert_equal 0, ActiveAdmin::Comment.where(resource: Menu.current).count
   end
 
   test "delete user with orders is blocked" do

@@ -206,9 +206,11 @@ class Order < ApplicationRecord
 
   # Days this order has something to pick up (pay it forward isn't picked up).
   def pickup_days_with_items
-    PickupDay.where(id: order_items.map(&:pickup_day_id).uniq)
-             .sort_by(&:pickup_at)
-             .reject { |pickup_day| items_for_pickup(pickup_day).empty? }
+    # Built from the loaded lines (no query when order_items: :pickup_day is
+    # preloaded), so a list of orders doesn't run one query per order.
+    order_items.map(&:pickup_day).uniq
+               .sort_by(&:pickup_at)
+               .reject { |pickup_day| items_for_pickup(pickup_day).empty? }
   end
 
   # "Thu: Classic; 6x Pumpkin". long_days labels each day with its weekday

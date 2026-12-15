@@ -41,45 +41,6 @@
   }
 }
 
-.cache-add-section {
-  margin-bottom: 16px;
-  padding: 10px 12px;
-  background: #fcfcfb;
-  border: 1px solid #e8e2da;
-  border-radius: 3px;
-}
-
-.cache-add-form {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.cache-input {
-  padding: 6px 10px;
-  border: 1px solid #d6d6d6;
-  border-radius: 3px;
-  font-size: 0.9em;
-  font-family: $font-family;
-  background: #fff;
-
-  &:focus {
-    outline: none;
-    border-color: lighten($primary, 20%);
-    box-shadow: 0 0 0 2px rgba($primary, 0.1);
-  }
-}
-
-.cache-input-key { flex: 1 1 200px; min-width: 150px; }
-.cache-input-value { flex: 2 1 300px; min-width: 150px; }
-
-.cache-add-btn {
-  flex: 0 0 auto;
-  font-size: 0.85em !important;
-  padding: 6px 16px !important;
-}
-
 .cache-table {
   width: 100%;
   border-collapse: collapse;

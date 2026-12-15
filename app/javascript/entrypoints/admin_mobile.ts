@@ -7,6 +7,11 @@ import { filtersActive, isDeleteLink, stampTables } from "../lib/adminMobile";
 import { setupNavDrawer, setupNestedMenus } from "../lib/adminNavDrawer";
 import { setupOrderItemsEditor } from "../lib/orderItemsEditor";
 import { setupWhatsNewHighlight } from "../lib/whatsNewHighlight";
+import { installGlobalErrorReporter } from "../lib/errorReporter";
+
+// Browser errors on admin pages go to /admin/error_events like the member
+// site's (application.ts). Safe to call twice: it installs once per page.
+installGlobalErrorReporter();
 
 // What's New "Show me" links (?whats_new=<key>) on every admin page
 setupWhatsNewHighlight();

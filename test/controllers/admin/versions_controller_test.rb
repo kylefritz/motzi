@@ -18,6 +18,12 @@ class Admin::VersionsControllerTest < ActionDispatch::IntegrationTest
 
     # 2x menu.make_current! (signing in records no version: VersionPolicy::USER_SKIP)
     assert_select "tbody tr", 2, "num_versions=#{PaperTrail::Version.count}"
+
+    # Plain columns: no per-row item lookup and no object YAML
+    assert_select "th.col-item_type"
+    assert_select "th.col-whodunnit"
+    assert_select "th.col-item", 0
+    assert_select "th.col-object", 0
   end
 
   test "get show" do

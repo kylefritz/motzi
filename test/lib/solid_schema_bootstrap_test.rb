@@ -49,7 +49,7 @@ class SolidSchemaBootstrapTest < ActiveSupport::TestCase
 
   test "rake solid:bootstrap and its solid_queue alias leave queued jobs in place" do
     Rails.application.load_tasks unless Rake::Task.task_defined?("solid:bootstrap")
-    job = SolidQueue::Job.create!(queue_name: "default", class_name: "QueueDemoJob", arguments: "{}")
+    job = SolidQueue::Job.create!(queue_name: "default", class_name: "EmailTestJob", arguments: "{}")
 
     %w[solid:bootstrap solid_queue:bootstrap].each do |task|
       Rake::Task["solid:bootstrap"].reenable

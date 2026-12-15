@@ -46,7 +46,7 @@ ActiveAdmin.register_page "Spam Users" do
     candidates = User.where.missing(:orders, :credit_items)
                      .where("sign_in_count <= 1")
                      .where.not(id: 0)
-                     .order(:created_at)
+                     .reorder(:created_at) # not after User's name default_scope
 
     # Parse scan results from cache
     scan_results = begin

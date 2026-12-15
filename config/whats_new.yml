@@ -29,6 +29,16 @@ entries:
     prs: [ 595 ]
     landed_by: [ kylefritz ]
 
+  - date: 2026-12-14
+    title: A menu's latest emails
+    body: >-
+      A menu's page now lists only the 10 most recent emails it sent, so it opens much faster. "Show
+      all" takes you to every email for that menu on the Emails page, where you can search them.
+    audience: admins
+    href: /admin/menus
+    example: current_menu
+    highlight: menu-emails-recent
+
   - date: 2026-12-12
     title: Comp a pizza order
     body: >-
