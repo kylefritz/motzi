@@ -6,20 +6,22 @@ require "openssl"
 #
 # Railway blocks outbound SMTP below its Pro plan, so the SMTP setup we had on
 # Heroku (FailoverSmtpDelivery) timed out on every message after the move.
-# This sends through SendGrid's v3 Web API and, if SendGrid is down or refuses
-# the message, retries it once through Cloudflare Email Sending's send_raw API.
-# Both sign as motzibread.com, so DMARC passes whichever one sends.
-#
-# MAIL_PRIMARY=cloudflare swaps the order (config/initializers/mail_failover.rb).
+# This sends through one of three HTTPS mail APIs: SendGrid's v3 Web API,
+# Cloudflare Email Sending's send_raw API, and Resend's /emails API. The one
+# named by MAIL_PRIMARY (sendgrid, cloudflare or resend; default sendgrid) goes
+# first; if it's down or refuses the message, each configured backup is tried
+# once, in BACKUP_ORDER (Resend, Cloudflare, SendGrid). A provider is in the
+# chain only when its key is set (config/initializers/mail_failover.rb). All of
+# them sign as motzibread.com, so DMARC passes whichever one sends.
 #
 # Cloudflare's send_raw takes the exact MIME message Rails built, headers and
-# all. SendGrid's API takes JSON, so the message is translated: recipients,
-# subject, text/html bodies, Reply-To, attachments and the extra headers we set
-# (List-Unsubscribe, and Message-ID for the anomaly reports, which reply-ingress
-# matches on).
+# all. SendGrid's and Resend's APIs take JSON, so the message is translated:
+# recipients, subject, text/html bodies, Reply-To, attachments and the extra
+# headers we set (List-Unsubscribe, and Message-ID for the anomaly reports,
+# which reply-ingress matches on).
 #
-# Every failover is reported to error tracking (warning, handled). If the backup
-# fails too, its error is raised to the caller: deliver_now raises, and a
+# Every failover is reported to error tracking (warning, handled). If the last
+# backup fails too, its error is raised to the caller: deliver_now raises, and a
 # deliver_later job (ActionMailer::MailDeliveryJob) fails without retrying,
 # since nothing sets retry_on for it. That's on purpose: a retry after a
 # provider accepted the message but timed out would send it twice.
@@ -41,6 +43,11 @@ class HttpsMailDelivery
 
   SENDGRID_URL = "https://api.sendgrid.com/v3/mail/send".freeze
   CLOUDFLARE_URL = "https://api.cloudflare.com/client/v4/accounts/%s/email/sending/send_raw".freeze
+  RESEND_URL = "https://api.resend.com/emails".freeze
+
+  PROVIDERS = %i[sendgrid cloudflare resend].freeze
+  # After the primary, the configured backups are tried in this order.
+  BACKUP_ORDER = %i[resend cloudflare sendgrid].freeze
 
   # Headers SendGrid sets itself or takes from dedicated fields; everything else
   # we put on a message is passed through in "headers".
@@ -57,39 +64,46 @@ class HttpsMailDelivery
 
   # Settings from the environment (config/initializers/mail_failover.rb).
   def self.settings_from_env(env = ENV)
+    primary = env["MAIL_PRIMARY"].to_s.strip.downcase.to_sym
     {
-      primary: env["MAIL_PRIMARY"] == "cloudflare" ? :cloudflare : :sendgrid,
+      primary: PROVIDERS.include?(primary) ? primary : :sendgrid,
       sendgrid_api_key: env["SENDGRID_PASSWORD"],
       cloudflare_api_token: env["CLOUDFLARE_EMAIL_TOKEN"],
-      cloudflare_account_id: env["CLOUDFLARE_ACCOUNT_ID"]
+      cloudflare_account_id: env["CLOUDFLARE_ACCOUNT_ID"],
+      resend_api_key: env["RESEND_API_KEY"]
     }
   end
 
-  # True when at least one provider is configured; either alone works.
+  # True when at least one provider is configured; any one alone works.
   # config/environments/production.rb turns deliveries on only then.
   def self.any_provider?(env = ENV)
     new(settings_from_env(env)).any_provider?
   end
 
   def any_provider?
-    configured?(:sendgrid) || configured?(:cloudflare)
+    PROVIDERS.any? { |provider| configured?(provider) }
+  end
+
+  # The configured providers in the order they're tried: the primary, then the
+  # backups in BACKUP_ORDER.
+  def chain
+    ([ settings[:primary] ] + BACKUP_ORDER).uniq.select { |provider| configured?(provider) }
   end
 
   def deliver!(mail)
-    order = settings[:primary] == :cloudflare ? %i[cloudflare sendgrid] : %i[sendgrid cloudflare]
-    primary, backup = order.select { |provider| configured?(provider) }
-    raise Error, "no mail provider configured" if primary.nil?
+    providers = chain
+    raise Error, "no mail provider configured" if providers.empty?
 
-    begin
-      send_with(primary, mail)
+    providers.each_with_index do |provider, i|
+      return send_with(provider, mail)
     rescue *FAILOVER_ERRORS => e
+      backup = providers[i + 1]
       raise if backup.nil?
 
       Rails.error.report(e, handled: true, severity: :warning,
-                            context: { mail_failover: "primary mail API failed, sending through backup",
-                                       primary: primary, backup: backup,
+                            context: { mail_failover: "mail API failed, sending through the next one",
+                                       primary: provider, backup: backup,
                                        message_id: mail.message_id, subject: mail.subject })
-      send_with(backup, mail)
     end
   end
 
@@ -124,6 +138,45 @@ class HttpsMailDelivery
     payload[:attachments] = attachments if attachments.any?
     payload
   end
+
+  # Resend /emails body for a Mail::Message. Addresses are "Name <email>"
+  # strings; the same extra headers as SendGrid ride along in "headers".
+  def self.resend_payload(mail)
+    to = formatted(mail[:to])
+    taken = to.map { |a| bare(a) }
+    cc = formatted(mail[:cc]).reject { |a| taken.include?(bare(a)) }
+    taken += cc.map { |a| bare(a) }
+    bcc = formatted(mail[:bcc]).reject { |a| taken.include?(bare(a)) }
+
+    payload = { from: formatted(mail[:from]).first, to: to, subject: mail.subject.to_s }
+    payload[:cc] = cc if cc.any?
+    payload[:bcc] = bcc if bcc.any?
+    reply_to = formatted(mail[:reply_to])
+    payload[:reply_to] = reply_to if reply_to.any?
+    contents(mail).each { |c| payload[c[:type] == "text/html" ? :html : :text] ||= c[:value] }
+
+    headers = extra_headers(mail)
+    payload[:headers] = headers if headers.any?
+
+    attachments = mail.attachments.map do |a|
+      attachment = { content: [ a.decoded ].pack("m0"), filename: a.filename, content_type: a.mime_type }
+      attachment[:content_id] = a.content_id.to_s.delete("<>") if a.inline? && a.content_id.present?
+      attachment
+    end
+    payload[:attachments] = attachments if attachments.any?
+    payload
+  end
+
+  def self.formatted(field)
+    return [] if field.nil?
+
+    field.field.addrs.map(&:format)
+  end
+
+  def self.bare(formatted_address)
+    Mail::Address.new(formatted_address).address.downcase
+  end
+  private_class_method :formatted, :bare
 
   def self.addresses(field)
     return [] if field.nil?
@@ -162,14 +215,23 @@ class HttpsMailDelivery
     case provider
     when :sendgrid then settings[:sendgrid_api_key].present?
     when :cloudflare then settings[:cloudflare_api_token].present? && settings[:cloudflare_account_id].present?
+    when :resend then settings[:resend_api_key].present?
     end
   end
 
   # Records the provider that took the message on mail.delivery_provider, which
   # config/initializers/ahoy_email.rb saves as Ahoy::Message#provider.
   def send_with(provider, mail)
-    provider == :sendgrid ? send_sendgrid(mail) : send_cloudflare(mail)
+    case provider
+    when :sendgrid then send_sendgrid(mail)
+    when :cloudflare then send_cloudflare(mail)
+    when :resend then send_resend(mail)
+    end
     mail.delivery_provider = provider.to_s if mail.respond_to?(:delivery_provider=)
+  end
+
+  def send_resend(mail)
+    post(RESEND_URL, self.class.resend_payload(mail), settings[:resend_api_key], "Resend")
   end
 
   def send_sendgrid(mail)

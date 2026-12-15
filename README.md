@@ -81,4 +81,4 @@ Solid Queue runs them; the schedule is `config/recurring.yml` (production and de
 
 ### Email
 
-Sent over HTTPS, not SMTP: SendGrid's Web API (`SENDGRID_PASSWORD` is the API key), with Cloudflare Email Sending as the fallback (`HttpsMailDelivery`). Details in the `production-ops` skill (`.claude/skills/production-ops/SKILL.md`).
+Sent over HTTPS, not SMTP (`HttpsMailDelivery`): Cloudflare Email Sending first (`MAIL_PRIMARY`), then Resend (`RESEND_API_KEY`) and SendGrid (`SENDGRID_PASSWORD`) as backups, each only when its key is set. Details in the `production-ops` skill (`.claude/skills/production-ops/SKILL.md`).

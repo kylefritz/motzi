@@ -7,6 +7,7 @@ require "https_mail_delivery"
 class HttpsMailDeliveryTest < ActiveSupport::TestCase
   SENDGRID = "https://api.sendgrid.com/v3/mail/send".freeze
   CLOUDFLARE = "https://api.cloudflare.com/client/v4/accounts/acct123/email/sending/send_raw".freeze
+  RESEND = "https://api.resend.com/emails".freeze
   SETTINGS = { primary: :sendgrid, sendgrid_api_key: "SG.test", cloudflare_api_token: "cf-token",
                cloudflare_account_id: "acct123" }.freeze
 
@@ -176,12 +177,86 @@ class HttpsMailDeliveryTest < ActiveSupport::TestCase
     assert_not HttpsMailDelivery.any_provider?({})
   end
 
-  test "settings_from_env reads both providers and the primary" do
+  test "settings_from_env reads every provider and the primary" do
     settings = HttpsMailDelivery.settings_from_env(
       "MAIL_PRIMARY" => "cloudflare", "SENDGRID_PASSWORD" => "SG.x",
-      "CLOUDFLARE_EMAIL_TOKEN" => "cf", "CLOUDFLARE_ACCOUNT_ID" => "acct"
+      "CLOUDFLARE_EMAIL_TOKEN" => "cf", "CLOUDFLARE_ACCOUNT_ID" => "acct", "RESEND_API_KEY" => "re_x"
     )
-    assert_equal({ primary: :cloudflare, sendgrid_api_key: "SG.x", cloudflare_api_token: "cf", cloudflare_account_id: "acct" }, settings)
+    assert_equal({ primary: :cloudflare, sendgrid_api_key: "SG.x", cloudflare_api_token: "cf",
+                   cloudflare_account_id: "acct", resend_api_key: "re_x" }, settings)
     assert_equal :sendgrid, HttpsMailDelivery.settings_from_env({})[:primary]
+    assert_equal :resend, HttpsMailDelivery.settings_from_env("MAIL_PRIMARY" => "Resend")[:primary]
+    assert_equal :sendgrid, HttpsMailDelivery.settings_from_env("MAIL_PRIMARY" => "mailgun")[:primary]
+    assert HttpsMailDelivery.any_provider?("RESEND_API_KEY" => "re_x")
+  end
+
+  RESEND_SETTINGS = SETTINGS.merge(primary: :cloudflare, resend_api_key: "re_test").freeze
+
+  test "the chain is the primary, then Resend, Cloudflare, SendGrid, skipping unconfigured ones" do
+    assert_equal %i[cloudflare resend sendgrid], HttpsMailDelivery.new(RESEND_SETTINGS).chain
+    assert_equal %i[sendgrid resend cloudflare], HttpsMailDelivery.new(RESEND_SETTINGS.merge(primary: :sendgrid)).chain
+    assert_equal %i[cloudflare resend], HttpsMailDelivery.new(RESEND_SETTINGS.merge(sendgrid_api_key: nil)).chain
+    assert_equal %i[cloudflare sendgrid], HttpsMailDelivery.new(SETTINGS.merge(primary: :cloudflare)).chain
+  end
+
+  test "with Cloudflare primary and Resend set, a Cloudflare 429 goes out through Resend" do
+    stub_request(:post, CLOUDFLARE).to_return(status: 429, body: "throttled")
+    stub_request(:post, RESEND).with(headers: { "Authorization" => "Bearer re_test" }).to_return(status: 200, body: '{"id":"x"}')
+    reported = []
+
+    Rails.error.stub(:report, ->(error, **opts) { reported << [ error, opts ] }) { deliver(RESEND_SETTINGS) }
+
+    assert_not_requested :post, SENDGRID
+    assert_equal "resend", @mail.delivery_provider
+    _, opts = reported.sole
+    assert_equal :cloudflare, opts[:context][:primary]
+    assert_equal :resend, opts[:context][:backup]
+  end
+
+  test "when Cloudflare and Resend both fail, SendGrid sends it and both failures are reported" do
+    stub_request(:post, CLOUDFLARE).to_return(status: 429, body: "throttled")
+    stub_request(:post, RESEND).to_timeout
+    stub_request(:post, SENDGRID).to_return(status: 202)
+    reported = []
+
+    Rails.error.stub(:report, ->(error, **opts) { reported << [ error, opts ] }) { deliver(RESEND_SETTINGS) }
+
+    assert_equal "sendgrid", @mail.delivery_provider
+    assert_equal [ %i[cloudflare resend], %i[resend sendgrid] ],
+                 reported.map { |_, opts| opts[:context].values_at(:primary, :backup) }
+  end
+
+  test "raises the last provider's error when every one fails" do
+    stub_request(:post, CLOUDFLARE).to_return(status: 429)
+    stub_request(:post, RESEND).to_return(status: 500)
+    stub_request(:post, SENDGRID).to_return(status: 503, body: "down")
+
+    Rails.error.stub(:report, ->(*, **) { }) do
+      error = assert_raises(HttpsMailDelivery::Error) { deliver(RESEND_SETTINGS) }
+      assert_match "SendGrid returned 503", error.message
+    end
+  end
+
+  test "Resend gets the message translated to its JSON" do
+    @mail.attachments["menu.pdf"] = { mime_type: "application/pdf", content: "%PDF-1" }
+    payload = HttpsMailDelivery.resend_payload(@mail)
+
+    assert_equal "Motzi <no-reply@motzibread.com>", payload[:from]
+    assert_equal [ "Member One <member@example.com>" ], payload[:to]
+    assert_equal [ "partner@example.com" ], payload[:cc], "cc drops an address already in to"
+    assert_equal [ "hello@motzibread.com" ], payload[:reply_to]
+    assert_equal "Your order", payload[:subject]
+    assert_equal "plain hi", payload[:text]
+    assert_equal "<p>hi</p>", payload[:html]
+    assert_equal "<analysis-42@motzibread.com>", payload[:headers]["Message-ID"], "reply-ingress matches on this"
+    assert_equal "<https://motzibread.com/unsubscribe/x>", payload[:headers]["List-Unsubscribe"]
+    attachment = payload[:attachments].sole
+    assert_equal "menu.pdf", attachment[:filename]
+    assert_equal "application/pdf", attachment[:content_type]
+    assert_equal "%PDF-1", attachment[:content].unpack1("m0")
+  end
+
+  test "an email sent through Resend is recorded as resend on its ahoy message" do
+    assert Ahoy::Message.new(provider: :resend).sent_via_resend?
   end
 end
