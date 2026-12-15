@@ -1,8 +1,9 @@
 class Menu < ApplicationRecord
+  # first, so a menu with orders is refused before its days and items go
+  has_many :orders, dependent: :restrict_with_error
   has_many :menu_items, dependent: :destroy
   has_many :pickup_days, dependent: :destroy
   has_many :items, through: :menu_items
-  has_many :orders
   has_many :order_items, through: :orders
   has_many :messages, class_name: "Ahoy::Message"
   has_many :modifiers, dependent: :destroy
@@ -115,8 +116,17 @@ class Menu < ApplicationRecord
   end
 
   # The regular menu for the week a pre-order menu is picked up in.
+  # not_open_yet?, emails_on_its_own? and preorder_publish_error all ask, often
+  # several times a page, so which menu it is gets looked up once per instance
+  # (until reload); the menu itself is read fresh, so its emailed_at is current.
   def weekly_menu
-    Menu.for_pickup_week(pickup_week_id || week_id).regular.first
+    @weekly_menu_id = Menu.for_pickup_week(pickup_week_id || week_id).regular.pick(:id) unless defined?(@weekly_menu_id)
+    @weekly_menu_id && Menu.find_by(id: @weekly_menu_id)
+  end
+
+  def reload(*)
+    remove_instance_variable(:@weekly_menu_id) if defined?(@weekly_menu_id)
+    super
   end
 
   # A pre-order menu opens for orders once the same week's regular menu has
@@ -296,8 +306,10 @@ class Menu < ApplicationRecord
     notice
   end
 
+  # A menu with no pickup days has nothing to order for, so it's closed.
   def ordering_closed?
-    Time.zone.now > self.latest_deadline
+    deadline = latest_deadline
+    deadline.nil? || Time.zone.now > deadline
   end
 
   # A pizza night past its deadline that is still taking orders during

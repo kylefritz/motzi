@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect } from "react";
 
 type TipBtnProps = {
   text: string;
@@ -34,9 +34,19 @@ type TipProps = {
   onTip: (tip: string | null) => void;
 };
 
+// Dollar tips under $10, percentages from $10 up
+export function tipOptions(price: number | null): string[] {
+  return price && price < 10 ? ["$1", "$3", "$5"] : ["5%", "10%", "15%"];
+}
+
 export default function Tip({ price, tip, onTip }: TipProps) {
-  const quantities =
-    price && price < 10 ? ["$1", "$3", "$5"] : ["5%", "10%", "15%"];
+  const quantities = tipOptions(price);
+  // When the total crosses $10 the choices change, and a tip picked from the
+  // old ones would stay applied with no button showing it: back to No tip.
+  const stale = !!tip && !quantities.includes(tip);
+  useEffect(() => {
+    if (stale) onTip(null);
+  }, [stale, onTip]);
   return (
     <div style={style} className="mb-3">
       Add a tip:

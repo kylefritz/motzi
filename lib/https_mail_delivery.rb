@@ -19,7 +19,10 @@ require "openssl"
 # matches on).
 #
 # Every failover is reported to error tracking (warning, handled). If the backup
-# fails too, its error is raised and the job retries as before.
+# fails too, its error is raised to the caller: deliver_now raises, and a
+# deliver_later job (ActionMailer::MailDeliveryJob) fails without retrying,
+# since nothing sets retry_on for it. That's on purpose: a retry after a
+# provider accepted the message but timed out would send it twice.
 class HttpsMailDelivery
   class Error < StandardError; end
 
@@ -50,6 +53,26 @@ class HttpsMailDelivery
 
   def initialize(settings)
     @settings = settings
+  end
+
+  # Settings from the environment (config/initializers/mail_failover.rb).
+  def self.settings_from_env(env = ENV)
+    {
+      primary: env["MAIL_PRIMARY"] == "cloudflare" ? :cloudflare : :sendgrid,
+      sendgrid_api_key: env["SENDGRID_PASSWORD"],
+      cloudflare_api_token: env["CLOUDFLARE_EMAIL_TOKEN"],
+      cloudflare_account_id: env["CLOUDFLARE_ACCOUNT_ID"]
+    }
+  end
+
+  # True when at least one provider is configured; either alone works.
+  # config/environments/production.rb turns deliveries on only then.
+  def self.any_provider?(env = ENV)
+    new(settings_from_env(env)).any_provider?
+  end
+
+  def any_provider?
+    configured?(:sendgrid) || configured?(:cloudflare)
   end
 
   def deliver!(mail)

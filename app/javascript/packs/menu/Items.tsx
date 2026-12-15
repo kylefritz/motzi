@@ -377,7 +377,9 @@ export default function Items({
               }
             />
           ))}
-          {shown.length === 0 && (
+          {/* only a chosen day can leave nothing to show; an empty menu is
+              said by the page around it (Menu, Marketplace) */}
+          {selected !== null && shown.length === 0 && (
             <p className="col-12 text-muted">Nothing for that day this week.</p>
           )}
         </div>

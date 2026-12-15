@@ -255,10 +255,31 @@ test("an order line whose pickup day was trimmed from the item is dropped, not t
 test("cart total is rounded to cents", () => {
   const items = [buildItem({ id: 1, price: 0.6 })];
   const { result } = renderHook(() => useCart({ items }));
-  let price: number | null = null;
+  let price = null as number | null;
   act(() => {
     price = result.current.addToCart({ id: 1, quantity: 3, pickupDayId: thur });
   });
   expect(price as number | null).toBe(1.8); // 3 × 0.6 is 1.7999999999999998 as a float
   expect(result.current.total.price).toBe(1.8);
+});
+
+// A second tap on the same × (or a line that already left) finds nothing;
+// splice(-1, 1) used to drop the cart's last line instead.
+test("removing a line that isn't in the cart leaves the cart alone", () => {
+  const { result } = renderHook(() => useCart({ items }));
+  act(() => {
+    result.current.addToCart({ id: 2, quantity: 1, pickupDayId: thur });
+  });
+  act(() => {
+    result.current.addToCart({ id: 3, quantity: 1, pickupDayId: sat });
+  });
+
+  let price = null as number | null;
+  act(() => {
+    price = result.current.rmCartItem(1, 1, thur);
+  });
+
+  expect(result.current.cart).toHaveLength(2);
+  expect(result.current.total).toStrictEqual({ credits: 11, price: 110 });
+  expect(price).toBe(110);
 });

@@ -1,7 +1,8 @@
 // Ezra's pizza kitchen (/admin/pizza, #489): its own small stylesheet, no
 // Bootstrap. Colors, fonts and radii follow the Motzi Design System (see
 // CLAUDE.md "Design system"); phone first, 44px touch targets.
-@import url("https://fonts.googleapis.com/css2?family=Raleway:wght@400;600;700&family=Oswald:wght@400;500&display=swap");
+// Fonts (Raleway 400/600/700, Oswald 400/500) load from a <link> in the
+// pizza_kitchen and pizza_labels layouts (layouts/_google_fonts).
 
 $purple: #352c63;
 $purple-dark: #251f45;

@@ -1,0 +1,62 @@
+#!/usr/bin/env ruby
+# How many requests the retired Heroku app (heroku-redirect/) still redirects,
+# per day, so we know when old motzibread.herokuapp.com links have stopped
+# mattering and the app can be cancelled ($7/mo). Reads the `redirect ...`
+# lines it logs, through bin/prod-logs (the log drain keeps 30 days).
+#
+#   bin/heroku-redirects               # last 30 days
+#   bin/heroku-redirects --since 7d
+#
+# "people" are requests with a browser user agent. "bots" are crawlers,
+# scanners and scripts. "no UA" are requests with no user agent at all,
+# mostly a monitor that GETs /menu about once a minute.
+require "json"
+require "optparse"
+
+since = "30d"
+OptionParser.new do |o|
+  o.banner = "Usage: bin/heroku-redirects [--since 30d]"
+  o.on("--since TIME", "30m, 6h, 7d or an ISO time (default 30d)") { |v| since = v }
+end.parse!
+
+BOT = /bot|crawl|spider|slurp|curl|wget|python|go-http|java\/|okhttp|ruby|node|axios|headless|preview|monitor|uptime|scan|fetch|http-client|libwww|zgrab|masscan/i
+PROBE = %r{\A/(wp-|\.git|\.env|alfa|ALFA|cgi-bin|xmlrpc|vendor/|\.well-known/security)}
+
+lines = IO.popen([ File.expand_path("prod-logs", __dir__), "--since", since, "-q", "redirect status=" ], &:read)
+abort "bin/prod-logs failed" unless $?.success?
+
+days = Hash.new { |h, k| h[k] = Hash.new(0) }
+people_paths = Hash.new(0)
+referrers = Hash.new(0)
+
+lines.each_line do |line|
+  next unless (m = line.match(/\A(\d{4}-\d\d-\d\d)T\S+ app\[web\.\d+\]: redirect status=\d+ method=(\S+) path=(".*?") ua=(".*?") ref=(".*?")\s*\z/))
+
+  day, _method, path, ua, ref = m[1], m[2], *m.captures[2..].map { |s| JSON.parse(s) rescue s }
+  kind = if ua.empty? then :no_ua
+  elsif ua.match?(BOT) || path.match?(PROBE) then :bots
+  else :people
+  end
+  days[day][kind] += 1
+  next unless kind == :people
+
+  people_paths[path.sub(/\?.*/, "")] += 1
+  referrers[ref.empty? ? "(none: email, bookmark or typed)" : ref[%r{\Ahttps?://[^/]+}] || ref] += 1
+end
+
+if days.empty?
+  puts "No redirects logged since #{since}. (Logging started 2026-12-14; check the drain if that's unexpected.)"
+  exit
+end
+
+puts format("%-10s %7s %7s %7s", "day", "people", "bots", "no UA")
+days.sort.each { |day, c| puts format("%-10s %7d %7d %7d", day, c[:people], c[:bots], c[:no_ua]) }
+total = days.values.sum { |c| c[:people] }
+puts format("%-10s %7d", "total", total)
+
+[ [ "People: paths", people_paths ], [ "People: referrers", referrers ] ].each do |title, counts|
+  next if counts.empty?
+
+  puts "\n#{title}"
+  counts.sort_by { |_, n| -n }.first(10).each { |key, n| puts format("%6d  %s", n, key) }
+end

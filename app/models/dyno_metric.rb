@@ -1,7 +1,8 @@
 # Memory samples. Two sources share the table:
-#   heroku_log: CaptureDynoMetricsJob, from Heroku log-runtime-metrics lines
-#               (per dyno: total/RSS/swap vs the 512MB quota, R14/R15 counts).
-#               Only written while the app runs on Heroku.
+#   heroku_log: history only. Read from Heroku log-runtime-metrics lines by
+#               the old CaptureDynoMetricsJob (per dyno: total/RSS/swap vs the
+#               512MB quota, R14/R15 counts) until the Railway move (#487).
+#               Nothing writes these anymore.
 #   process:    SampleProcessMemoryJob, RSS of the app's own process tree read
 #               in-process (any host), with the warning threshold it was judged
 #               against and the process boot time (restarts).

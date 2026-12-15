@@ -11,7 +11,12 @@ import userEvent from "@testing-library/user-event";
 
 import { SettingsContext } from "menu/Contexts";
 import mockMenuJson from "../menu/mockMenuJson";
-import stripeMock, { elementsMock, elementsOptions } from "../menu/stripeMock";
+import stripeMock, {
+  elementsMock,
+  elementsOptions,
+  expressCheckout,
+} from "../menu/stripeMock";
+import { PAYMENT_FAILED_MESSAGE } from "buy/Card";
 import type { CreditPurchaseRequest } from "../../../app/javascript/types/api";
 
 const menuResponse = mockMenuJson();
@@ -77,8 +82,11 @@ async function chooseBundleAndFillCard() {
 
 // Three levels up — test/javascript/buy → repo root. The previous 2-up path
 // resolved to a nonexistent file, so this mock silently never intercepted.
+const reportExceptionMock = mock(
+  (_error: unknown, _context?: Record<string, unknown>) => {}
+);
 mock.module("../../../app/javascript/lib/errorReporter", () => ({
-  reportException: () => {},
+  reportException: reportExceptionMock,
   reportError: () => {},
   installGlobalErrorReporter: () => {},
 }));
@@ -236,6 +244,51 @@ test("card errors from Stripe.js are shown without posting", async () => {
     expect(screen.getByText("Your card number is incomplete.")).toBeTruthy()
   );
   expect(stripeMock.createConfirmationToken).not.toHaveBeenCalled();
+  expect(postMock).not.toHaveBeenCalled();
+});
+
+// A Stripe.js call that throws (network, a closed sheet) instead of answering
+// with an error used to end the payment with nothing on screen.
+test("a card payment that throws says so, reports it, and can be tried again", async () => {
+  postMock.mockClear();
+  reportExceptionMock.mockClear();
+  stripeMock.createConfirmationToken.mockImplementation(() =>
+    Promise.reject(new Error("network down"))
+  );
+  const { pay } = await chooseBundleAndFillCard();
+  await pay();
+
+  await waitFor(() =>
+    expect(screen.getByText(PAYMENT_FAILED_MESSAGE)).toBeTruthy()
+  );
+  expect(reportExceptionMock).toHaveBeenCalledTimes(1);
+  expect(reportExceptionMock.mock.calls[0][1]).toEqual({
+    kind: "card_payment",
+  });
+  expect(postMock).not.toHaveBeenCalled();
+  const button = screen.getByRole("button", { name: /Charge credit card/ });
+  expect((button as HTMLButtonElement).disabled).toBe(false);
+});
+
+test("a wallet payment that throws closes the sheet and says so", async () => {
+  postMock.mockClear();
+  reportExceptionMock.mockClear();
+  elementsMock.submit.mockImplementation(() =>
+    Promise.reject(new Error("sheet gone"))
+  );
+  await chooseBundleAndFillCard();
+  await act(async () => {
+    fireEvent.click(screen.getByTestId("express-checkout"));
+    await flushPromises();
+  });
+
+  await waitFor(() =>
+    expect(screen.getByText(PAYMENT_FAILED_MESSAGE)).toBeTruthy()
+  );
+  expect(expressCheckout.paymentFailed).toHaveBeenCalled();
+  expect(reportExceptionMock.mock.calls[0][1]).toEqual({
+    kind: "wallet_payment",
+  });
   expect(postMock).not.toHaveBeenCalled();
 });
 

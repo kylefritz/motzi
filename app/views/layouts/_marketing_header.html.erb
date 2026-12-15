@@ -7,7 +7,7 @@
     <% marketing_nav_pages(:nav).each do |nav_page| %>
       <a href="<%= nav_page.path %>"><%= nav_page.title %></a>
     <% end %>
-    <a href="https://www.instagram.com/motzi.bread" target="_blank" rel="noopener"><img src="https://motzi.s3.us-east-1.amazonaws.com/public/marketing/40898a93cfff4578b1779073137eb1b4.png" alt="Follow Motzi on Instagram"></a>
+    <a class="marketing-nav-ig" href="https://www.instagram.com/motzi.bread" target="_blank" rel="noopener"><img src="https://motzi.s3.us-east-1.amazonaws.com/public/marketing/40898a93cfff4578b1779073137eb1b4.png" alt="Follow Motzi on Instagram"></a>
     <% if user_signed_in? %>
       <a href="/menu">Account</a>
       <% if current_user.is_admin? %>

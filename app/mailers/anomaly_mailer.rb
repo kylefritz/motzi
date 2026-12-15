@@ -4,8 +4,9 @@ class AnomalyMailer < OpsMailer
   # Reply-To is a shared address, not per-analysis.
   def anomaly_report
     @analysis = params[:analysis]
+    return unless (to = OpsMailer.kyle_email)
 
-    mail(to: User.kyle.email,
+    mail(to: to,
          reply_to: "motzi-analysis-replies@thepuff.co",
          subject: subject_for(@analysis, params[:reason]),
          message_id: "analysis-#{@analysis.id}@motzibread.com") do |format|

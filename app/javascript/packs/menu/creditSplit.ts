@@ -7,7 +7,8 @@ import type { CartItem, MenuItem } from "../../types/api";
 // order, until the balance runs out; everything else goes on the card. A line
 // the balance only partly covers is split between the two.
 
-const PAY_IT_FORWARD_ID = -1;
+// The pay-it-forward "item" the menu sends alongside the real ones
+export const PAY_IT_FORWARD_ID = -1;
 
 export function isCreditEligible(item: MenuItem | undefined): boolean {
   return (

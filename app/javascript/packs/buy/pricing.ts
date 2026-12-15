@@ -31,7 +31,8 @@ function isPayWhatYouCan(
   return enablePayWhatYouCan && (item?.payWhatYouCan ?? true);
 }
 
-const roundCents = (amount: number) => Math.round(amount * 100) / 100;
+// whole cents: 4.35 + 2.10 is 6.449999999999999 as floats
+export const roundCents = (amount: number) => Math.round(amount * 100) / 100;
 
 export function cartPricing({
   cart,

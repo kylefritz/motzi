@@ -9,8 +9,12 @@ require "aws-sdk-s3"
 # Restore: download a dump, then
 #   pg_restore --clean --if-exists --no-owner --no-acl -d <DATABASE_URL> <file>.dump
 #
-# Runs the same on Heroku (the heroku-24 stack ships pg_dump 18, matching the
-# server) and Railway (the Dockerfile installs postgresql-client-18).
+# On Railway the Dockerfile installs postgresql-client-18 (matching the server).
+#
+# Production only: anywhere else run! refuses unless DB_BACKUP_ALLOW=1. A
+# development box has the real AWS keys in .env, so a stray run would upload a
+# dump of the local database as today's production backup and then prune real
+# backups.
 class DbBackup
   BUCKET = "motzi".freeze
   PREFIX = "backups/postgres".freeze
@@ -30,6 +34,8 @@ class DbBackup
   DUMP_MAGIC = "PGDMP".b
 
   class Error < StandardError; end
+  # Raised outside production unless DB_BACKUP_ALLOW=1.
+  class NotAllowed < Error; end
 
   Result = Data.define(:key, :bytes, :pruned)
 
@@ -41,7 +47,13 @@ class DbBackup
     @today = today
   end
 
+  def self.allowed?
+    Rails.env.production? || ENV["DB_BACKUP_ALLOW"] == "1"
+  end
+
   def run!
+    raise NotAllowed, "DbBackup only runs in production (set DB_BACKUP_ALLOW=1 to run it in #{Rails.env})" unless self.class.allowed?
+
     key = "#{PREFIX}/#{@today.iso8601}.dump"
     bytes = Dir.mktmpdir("db_backup") do |dir|
       path = File.join(dir, "backup.dump")

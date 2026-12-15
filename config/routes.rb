@@ -168,5 +168,5 @@ Rails.application.routes.draw do
   # Marketing pages an admin added (/holiday-hours). Last, and only for a slug
   # that is a page, so it can never shadow another route (#544).
   get "/:slug", to: "pages#show", format: false,
-                constraints: ->(req) { MarketingPage.custom.exists?(slug: req.params[:slug]) }
+                constraints: ->(req) { MarketingPage.custom_slug?(req.params[:slug]) }
 end

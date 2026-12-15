@@ -1,6 +1,6 @@
 import React from "react";
 import { afterEach, expect, mock, test } from "bun:test";
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import MenuTabs, {
@@ -309,4 +309,29 @@ test("tabDates lists every day, writing each month once", () => {
   expect(tabDates([at("2026-12-31"), at("2027-01-02"), at("2026-12-30")])).toBe(
     "12/30, 31, 1/2"
   );
+});
+
+// Every panel stays mounted (hidden when not open), so a cart in progress
+// survives a look at another tab.
+test("switching tabs keeps the weekly cart", async () => {
+  const user = userEvent.setup();
+  renderMenuTabs({ pizza: true });
+  const weekly = within(document.getElementById("panel-regular")!);
+
+  await user.click(weekly.getByTestId("pickup-day-3-1"));
+  await user.click(weekly.getByTestId("add-to-cart-3"));
+  expect(weekly.queryByText("No items")).toBeNull();
+
+  await user.click(screen.getByRole("tab", { name: /^Pizza$/ }));
+  expect(document.getElementById("panel-regular")!.hidden).toBe(true);
+  await user.click(screen.getByRole("tab", { name: /^Holiday/ }));
+  await user.click(screen.getByRole("tab", { name: /^Weekly$/ }));
+
+  const back = document.getElementById("panel-regular")!;
+  expect(back.hidden).toBe(false);
+  expect(within(back).queryByText("No items")).toBeNull();
+  const cartTotal = within(back)
+    .getByText("Your order")
+    .nextElementSibling?.querySelector(".price");
+  expect(cartTotal?.textContent).toContain("1 credit");
 });

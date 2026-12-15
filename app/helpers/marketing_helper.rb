@@ -65,14 +65,17 @@ module MarketingHelper
   # Nav and footer links: the built-in pages that aren't hidden, then added
   # pages that asked to be there
   def marketing_nav_pages(where)
-    where == :footer ? MarketingPage.in_footer : MarketingPage.in_nav
+    @marketing_all_pages ||= MarketingPage.all_pages # once per request, for nav and footer
+    where == :footer ? MarketingPage.in_footer(@marketing_all_pages) : MarketingPage.in_nav(@marketing_all_pages)
   end
 
   NUMBERS_IN_WORDS = %w[one two three four five six seven eight nine ten eleven twelve].freeze
   WEEKS_PER_MONTH = 4.345
 
+  # "three"; numbers outside one to twelve stay digits (NUMBERS_IN_WORDS[-1]
+  # would make 0 "twelve")
   def count_in_words(n)
-    NUMBERS_IN_WORDS[n - 1] || n.to_s
+    n.between?(1, NUMBERS_IN_WORDS.size) ? NUMBERS_IN_WORDS[n - 1] : n.to_s
   end
 
   # Link to the currently-open holiday menu, or nil when none is active or
@@ -92,15 +95,20 @@ module MarketingHelper
 
   # Subscription blurb derived from the same CreditBundle rows the sign-up
   # purchase flow charges, so marketing copy can't drift from checkout.
+  # A bundle saved before credits and breads per week had to be positive
+  # gets just its price, rather than dividing by zero on the public page.
   def subscription_option(bundle)
     price = number_to_currency(bundle.price, precision: (bundle.price % 1).zero? ? 0 : 2)
+    headline = tag.strong("#{price} for #{pluralize(bundle.credits, 'credit')}")
+    return headline unless bundle.credits.to_i.positive? && bundle.breads_per_week.to_d.positive?
+
     per_loaf = number_to_currency(bundle.price / bundle.credits)
     cadence = bundle.breads_per_week >= 1 ? "every week" : "every other week"
     months = (bundle.credits / bundle.breads_per_week / WEEKS_PER_MONTH).round
     duration = count_in_words(months)
 
     safe_join([
-      tag.strong("#{price} for #{pluralize(bundle.credits, 'credit')}"),
+      headline,
       " (#{per_loaf} per loaf). This is one loaf of bread #{cadence} for #{duration} months."
     ])
   end

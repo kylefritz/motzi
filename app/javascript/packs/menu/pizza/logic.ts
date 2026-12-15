@@ -3,6 +3,7 @@
 // pie costs in dollars or credits. The server checks all of it again under
 // its locks (OrdersController); this is only so nobody picks what's gone.
 import { parse, shortTime } from "../../../lib/dates";
+import { roundCents } from "../../buy/pricing";
 import type {
   MyPreorder,
   PreorderItem,
@@ -97,7 +98,9 @@ export function capReason(
 const toppingsFor = (pie: Pie, modifiers: PreorderModifier[]) =>
   modifiers.filter((m) => pie.modifierIds.includes(m.id));
 
-// A pie's dollars: the pizza plus its toppings
+// A pie's dollars: the pizza plus its toppings, in whole cents. As floats
+// 4.35 + 2.10 is 6.449999999999999 (sent to the server as the price), and
+// 1.10 + 2.20 is 3.3000000000000003, more than the $3.30 paid for it.
 export function pieDollars(
   pie: Pie,
   items: PreorderItem[],
@@ -105,7 +108,7 @@ export function pieDollars(
 ) {
   const item = items.find((i) => i.id === pie.itemId);
   const toppings = toppingsFor(pie, modifiers).reduce((s, m) => s + m.price, 0);
-  return (item?.price ?? 0) + toppings;
+  return roundCents((item?.price ?? 0) + toppings);
 }
 
 // A pie's credits (OrderPricing.preorder_credits): the pizza's credits plus
@@ -135,7 +138,9 @@ export function orderTotals(
   items: PreorderItem[],
   modifiers: PreorderModifier[]
 ) {
-  const dollars = pies.reduce((s, p) => s + pieDollars(p, items, modifiers), 0);
+  const dollars = roundCents(
+    pies.reduce((s, p) => s + pieDollars(p, items, modifiers), 0)
+  );
   const perPie = pies.map((p) => pieCredits(p, items, modifiers));
   const credits = perPie.every((c) => c !== null)
     ? perPie.reduce<number>((s, c) => s + (c ?? 0), 0)
@@ -163,12 +168,14 @@ export function editTotal(
   const paid = new Map(
     paidFor.map((line) => [pieKey(line.itemId, line.modifierIds), line.price])
   );
-  return pies.reduce(
-    (s, p) =>
-      s +
-      (paid.get(pieKey(p.itemId, p.modifierIds)) ??
-        pieDollars(p, items, modifiers)),
-    0
+  return roundCents(
+    pies.reduce(
+      (s, p) =>
+        s +
+        (paid.get(pieKey(p.itemId, p.modifierIds)) ??
+          pieDollars(p, items, modifiers)),
+      0
+    )
   );
 }
 

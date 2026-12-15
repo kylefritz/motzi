@@ -119,4 +119,33 @@ class MarketingPageTest < ActiveSupport::TestCase
     assert_nil page.photo_for("image" => "garbage")
     assert_nil page.photo_for({})
   end
+
+  test "a page with several photos reads its attachments once, not every blob per section" do
+    page = MarketingPage.create!(title: "Holiday Hours", slug: "holiday-hours")
+    blobs = 3.times.map do |i|
+      ActiveStorage::Blob.create_and_upload!(io: file_fixture("pizza.jpg").open, filename: "p#{i}.jpg", content_type: "image/jpeg")
+    end
+    page.photos.attach(blobs)
+    page = MarketingPage.find(page.id)
+
+    assert_queries_match(/active_storage_attachments/, count: 1) do
+      blobs.each { |blob| assert_equal blob, page.photo_for("image" => blob.signed_id) }
+    end
+  end
+
+  test "the /:slug route's list of added pages is kept in memory and cleared when a page changes" do
+    store = MarketingPage.custom_slugs_store
+    MarketingPage.custom_slugs_store = ActiveSupport::Cache::MemoryStore.new
+    refute MarketingPage.custom_slug?("holiday-hours")
+    assert_no_queries { refute MarketingPage.custom_slug?("wp-login.php") }
+
+    page = MarketingPage.create!(title: "Holiday Hours", slug: "holiday-hours")
+    assert MarketingPage.custom_slug?("holiday-hours")
+    refute MarketingPage.custom_slug?("about"), "built-in pages have their own routes"
+
+    page.destroy!
+    refute MarketingPage.custom_slug?("holiday-hours")
+  ensure
+    MarketingPage.custom_slugs_store = store
+  end
 end
