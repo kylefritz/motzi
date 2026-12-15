@@ -1,5 +1,4 @@
 type Gon = {
-  jsTracking?: boolean;
   stripeApiKey?: string;
   [key: string]: unknown;
 };

@@ -3,6 +3,9 @@
 # (entrypoints/feedback.ts). Anyone else gets a 404. A chef sees only their
 # own requests; admins see everyone's.
 class ChangeRequestsController < ApplicationController
+  # ApplicationController skips the CSRF check for the member site; staff
+  # writes check it. askKyle.ts sends X-CSRF-Token from csrf_meta_tags.
+  protect_from_forgery with: :exception, prepend: true
   skip_before_action :push_gon
   before_action :require_sender
 

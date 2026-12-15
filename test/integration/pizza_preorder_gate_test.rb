@@ -117,6 +117,30 @@ class PizzaPreorderGateTest < ActionDispatch::IntegrationTest
     assert_equal chef.id, Order.last.user_id
   end
 
+  # A chef's or admin's menu-email link (?uid=) can be forwarded: it orders as
+  # them, but staff powers come only from signing in.
+  test "a staff member's ?uid= link doesn't make whoever holds it staff" do
+    @weekly.update!(emailed_at: nil) # not open yet
+    chef = pizza_chef
+
+    [ chef, users(:russell) ].each do |staff|
+      get "/pizza.json", params: { uid: staff.hashid }
+      assert_response :not_found
+
+      get "/menu", params: { uid: staff.hashid }
+      assert_response :success
+      assert_select "#react-menu[data-pizza-menu-id]", 0
+      assert_no_match "Admin Site", response.body
+      assert_no_match "Pizza kitchen", response.body
+      assert_select "script[src*=ask_kyle]", 0
+
+      assert_no_difference "Order.count" do
+        post "/orders.json", params: order_params.except(:email, :first_name, :last_name, :phone).merge(uid: staff.hashid), as: :json
+      end
+      assert_response :unprocessable_content
+    end
+  end
+
   test "a pizza chef can't order after ordering closes" do
     chef = pizza_chef
     sign_in chef

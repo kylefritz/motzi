@@ -36,12 +36,28 @@ strong {
 }
 .motzi {
   #background {
-    background-position-y: -720px;
+    // motzi-background.jpg is already cropped to the band that shows
+    // (rows 720-955 of the 1600×956 original, which sat at -720px).
+    background-position-y: 0;
   }
   #logo {
     height: 100px;
     margin-bottom: 3rem;
   }
+}
+
+// Flash messages (layouts/application). Design system: red only for errors;
+// a notice is a calm Wheat fill with Ink text.
+.alert.flash-notice {
+  background: #f7e4c6; // Wheat
+  border-color: #e9dcc6; // Line
+  color: #2e2927; // Ink
+}
+.alert.flash-alert {
+  background: #fff;
+  border: 2px solid $secondary;
+  color: darken($secondary, 15%);
+  font-weight: 500;
 }
 
 #logo-wrapper {

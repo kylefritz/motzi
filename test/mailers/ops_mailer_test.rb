@@ -46,6 +46,30 @@ class OpsMailerTest < ActionMailer::TestCase
     assert_equal [ OPS_FROM ], FeedbackMailer.with(feedback: feedback).feedback_received.from
   end
 
+  test "kyle_email is Kyle's address, or nil without a Kyle user" do
+    assert_equal User::KYLE_EMAIL, OpsMailer.kyle_email
+    users(:kyle).update_columns(email: "someone-else@example.com")
+    assert_nil OpsMailer.kyle_email
+  end
+
+  test "with no Kyle user, mail to Kyle is skipped instead of raising" do
+    users(:kyle).update_columns(email: "someone-else@example.com")
+    analysis = anomaly_analyses(:week1_analysis)
+    feedback = Feedback.create!(source: "menu", message: "hi")
+
+    assert_no_emails do
+      BackupAlertMailer.backup_failed("RuntimeError", "boom").deliver_now
+      AnomalyMailer.with(analysis: analysis, reason: :requested).anomaly_report.deliver_now
+      FeedbackMailer.with(feedback: feedback).feedback_received.deliver_now
+      ChangeRequestMailer.new_request(change_requests(:bigger_search)).deliver_now
+    end
+  end
+
+  test "requests for Kyle come from the ops address" do
+    email = ChangeRequestMailer.new_request(change_requests(:bigger_search))
+    assert_equal [ OPS_FROM ], email.from
+  end
+
   test "customer menu email still comes from the customer address" do
     email = MenuMailer.with(menu: menus(:week1), user: users(:kyle)).weekly_menu_email
     assert_equal [ CUSTOMER_FROM ], email.from

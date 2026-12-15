@@ -34,7 +34,8 @@ class User < ApplicationRecord
     self.password = SecureRandom.base64(16) if self.password.blank?
   end
   before_validation do
-    self.email = self.email.strip.downcase
+    # nil becomes "", which the email validation then rejects
+    self.email = email.to_s.strip.downcase
   end
   # Sticky per-admin "preview the new marketing site" mode. The flag only
   # counts for admins; a non-admin with it set sees nothing different.
@@ -48,6 +49,9 @@ class User < ApplicationRecord
   end
 
   def credits
+    # an unsaved user has bought and spent nothing
+    return 0 if new_record?
+
     SqlQuery.new(:user_credits, user_ids: [ self.id ]).execute.first["credit_balance"]
   end
 
@@ -63,7 +67,7 @@ class User < ApplicationRecord
   def credit_ledger
     # quantity is nullable on old rows; SUM skips NULLs, so count them as 0
     purchases = credit_items.map { |ci| { at: ci.created_at, change: ci.quantity.to_i, source: ci } }
-    deductions = orders.spent_credits.includes(:menu, order_items: :item)
+    deductions = orders.spent_credits.includes(:menu, order_items: [ :item, :pickup_day ])
                        .map { |o| { at: o.created_at, change: -o.credits_used, source: o } }
     entries = purchases + deductions
     creators = record_creators(entries.map { |e| e[:source] })
@@ -87,10 +91,6 @@ class User < ApplicationRecord
 
   def sort_key
     [ last_name, email ].compact.join(" ").downcase
-  end
-
-  def current_order
-    order_for_menu(Menu.current)
   end
 
   def order_for_menu(menu_id)

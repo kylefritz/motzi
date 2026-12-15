@@ -51,15 +51,15 @@ class Setting < RailsSettings::Base
   end
 
   def self.pickup_instructions_html
-    Menu::MARKDOWN.render(Setting.pickup_instructions || "").html_safe
+    Menu.markdown_html(Setting.pickup_instructions)
   end
 
   def self.credit_purchase_note_html
-    Menu::MARKDOWN.render(Setting.credit_purchase_note || "").html_safe
+    Menu.markdown_html(Setting.credit_purchase_note)
   end
 
   def self.signup_form_note_html
-    Menu::MARKDOWN.render(Setting.signup_form_note || "").html_safe
+    Menu.markdown_html(Setting.signup_form_note)
   end
 
   def self.shop

@@ -119,6 +119,74 @@ class RackAttackTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "throttles sign-in attempts per IP" do
+    with_throttle_store do
+      params = { user: { email: "nobody@example.com", password: "wrong" } }
+      10.times do
+        post "/users/sign_in", params: params, env: { "REMOTE_ADDR" => "2.2.2.1" }
+        refute_equal 429, response.status
+      end
+      post "/users/sign_in", params: params, env: { "REMOTE_ADDR" => "2.2.2.1" }
+      assert_response :too_many_requests
+
+      post "/users/sign_in", params: params, env: { "REMOTE_ADDR" => "2.2.2.2" }
+      refute_equal 429, response.status, "another visitor is unaffected"
+    end
+  end
+
+  test "throttles sign-in attempts per email across IPs" do
+    with_throttle_store do
+      20.times do |i|
+        post "/users/sign_in", params: { user: { email: "Target@Example.com ", password: "x" } }, env: { "REMOTE_ADDR" => "2.3.0.#{i}" }
+        refute_equal 429, response.status
+      end
+      post "/users/sign_in", params: { user: { email: "target@example.com", password: "x" } }, env: { "REMOTE_ADDR" => "2.3.1.1" }
+      assert_response :too_many_requests
+
+      post "/users/sign_in", params: { user: { email: "someone.else@example.com", password: "x" } }, env: { "REMOTE_ADDR" => "2.3.1.2" }
+      refute_equal 429, response.status
+    end
+  end
+
+  test "throttles password reset requests per IP" do
+    with_throttle_store do
+      5.times do
+        post "/users/password", params: { user: { email: "x@example.com" } }, env: { "REMOTE_ADDR" => "2.4.0.1" }
+        refute_equal 429, response.status
+      end
+      post "/users/password", params: { user: { email: "x@example.com" } }, env: { "REMOTE_ADDR" => "2.4.0.1" }
+      assert_response :too_many_requests
+    end
+  end
+
+  test "throttles sign-ups per IP" do
+    with_throttle_store do
+      10.times do |i|
+        post "/users", params: { user: { email: "new#{i}@example.com" } }, env: { "REMOTE_ADDR" => "2.5.0.1" }
+        refute_equal 429, response.status
+      end
+      post "/users", params: { user: { email: "new@example.com" } }, env: { "REMOTE_ADDR" => "2.5.0.1" }
+      assert_response :too_many_requests
+    end
+  end
+
+  test "throttles guest orders (with an email) per IP, JSON or form; members aren't counted" do
+    with_throttle_store do
+      10.times do |i|
+        post "/orders.json", params: { email: "guest#{i}@example.com", cart: [] }, as: :json, env: { "REMOTE_ADDR" => "2.6.0.1" }
+        refute_equal 429, response.status
+      end
+      post "/orders.json", params: { email: "guest@example.com", cart: [] }, as: :json, env: { "REMOTE_ADDR" => "2.6.0.1" }
+      assert_response :too_many_requests
+      post "/orders", params: { email: "guest@example.com" }, env: { "REMOTE_ADDR" => "2.6.0.1" }
+      assert_response :too_many_requests
+
+      # an order without an email (a signed-in member or a ?uid= link) isn't a guest checkout
+      post "/orders.json", params: { uid: users(:ljf).hashid, cart: [] }, as: :json, env: { "REMOTE_ADDR" => "2.6.0.1" }
+      refute_equal 429, response.status
+    end
+  end
+
   private
 
   # The test env uses NullStore, so swap in a real MemoryStore for counting.

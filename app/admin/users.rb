@@ -59,8 +59,9 @@ ActiveAdmin.register User do
   # One row per member: who they are, how to reach them, their balance and
   # when they last ordered. Credits and last order are one grouped query each
   # for the page, not one per row. Delete and "Resend menu" are on the
-  # member's page.
-  index do
+  # member's page. Downloads are CSV only: nothing reads /admin/users.json
+  # (the picker uses search.json), and it ran a credits query per member.
+  index download_links: [ :csv ] do
     ids = collection.map(&:id)
     credits = if ids.any?
       SqlQuery.new(:user_credits, user_ids: ids).execute.to_h { |r| [ r["user_id"], r["credit_balance"] ] }
@@ -339,15 +340,14 @@ ActiveAdmin.register User do
   member_action :resend_menu, method: :post do
     user = resource
     menu = Menu.current
-    MenuMailer.with(menu: menu, user: user).weekly_menu_email.deliver_now
+    # Sent by the job queue (like the credit reminder), not in the request;
+    # the note goes on the member, where the email shows up.
+    MenuMailer.with(menu: menu, user: user).weekly_menu_email.deliver_later
 
-    notice = "Menu '#{menu.name}' was emailed to #{user.name}"
-    ActiveAdmin::Comment.create(body: notice,
-                                namespace: "admin",
-                                resource: menu,
-                                author: current_admin_user)
+    notice = "Emailed menu '#{menu.name}' to #{user.name}"
+    ActiveAdmin::Comment.create(body: notice, namespace: "admin", resource: user, author: current_admin_user)
 
-    redirect_to collection_path, notice: notice
+    redirect_to admin_user_path(user), notice: notice
   end
 
   # The "Email … a credit reminder" button in the Credits panel. The email

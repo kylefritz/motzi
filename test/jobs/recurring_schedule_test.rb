@@ -20,7 +20,6 @@ class RecurringScheduleTest < ActiveSupport::TestCase
       send_havent_ordered_reminder
       trim_analytics
       analyze_anomalies
-      capture_dyno_metrics
       sample_process_memory
       capture_db_backup
       uptime_check
@@ -30,6 +29,33 @@ class RecurringScheduleTest < ActiveSupport::TestCase
     expected_jobs.each do |job|
       assert @production.key?(job), "Missing expected job: #{job}"
     end
+  end
+
+  # bin/dev runs bin/jobs, so the development list runs on a laptop that has
+  # the production AWS keys and Anthropic key in .env.
+  test "development never schedules jobs that reach production or spend money" do
+    development = @config.fetch("development")
+
+    %w[capture_db_backup analyze_anomalies uptime_check archive_email_messages].each do |job|
+      assert_not development.key?(job), "#{job} must not be scheduled in development"
+    end
+    classes = development.values.filter_map { |config| config["class"] }
+    assert_empty classes & %w[CaptureDbBackupJob AnalyzeAnomaliesJob UptimeCheckJob ArchiveEmailMessagesJob]
+    assert_equal %w[clear_solid_queue_finished_jobs send_day_of_reminder send_havent_ordered_reminder
+                    trim_analytics sample_process_memory].sort, development.keys.sort
+  end
+
+  test "development jobs share production's definitions" do
+    development = @config.fetch("development")
+    development.each do |name, config|
+      assert_equal @production.fetch(name), config, "#{name} differs from production"
+    end
+  end
+
+  test "the day-of reminder is only scheduled in its 7-11am window" do
+    cron = Fugit.parse(@production.fetch("send_day_of_reminder").fetch("schedule"), multi: :fail)
+    assert_equal (7..11).to_a, cron.hours
+    assert_equal [ 5 ], cron.minutes
   end
 
   # The activity feed and anomaly report read Solid Queue's finished jobs for

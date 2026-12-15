@@ -75,6 +75,23 @@ export default function Menu({
     }).finally(() => setIsSubmitting(false));
   };
 
+  // A week left blank on purpose (the holiday menu covers it): the note says
+  // where to order instead, like the guests' menu (Marketplace)
+  if (!subscriberItems.length && !order) {
+    return (
+      <>
+        {showSubscription && (
+          <Subscription user={user} onShowEmailSettings={onShowEmailSettings} />
+        )}
+        <Title menu={menu} />
+        <BakersNote note={menu.subscriberNote} />
+        <p className="text-center my-5" data-testid="nothing-on-menu">
+          Nothing&apos;s on the menu right now. Check back soon!
+        </p>
+      </>
+    );
+  }
+
   // if editing an order, "give back" credits from the order
   const userCredits = user.credits + orderCredits({ order, items: menu.items });
   if (userCredits < 1) {

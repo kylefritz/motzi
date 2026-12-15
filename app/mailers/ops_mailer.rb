@@ -11,4 +11,11 @@ class OpsMailer < ApplicationMailer
     ENV["OPS_MAIL_FROM"].presence ||
       "#{Setting.shop.short_name} Ops <ops@#{Setting.shop.marketing_domain}>"
   end
+
+  # Where operator mail goes: Kyle's own address alone (never email_list: his
+  # additional_email is Meg's). nil when there is no Kyle user, and then the
+  # actions below return without calling mail, so nothing is sent.
+  def self.kyle_email
+    User.kyle&.email.presence
+  end
 end

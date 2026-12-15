@@ -55,16 +55,6 @@ class Order < ApplicationRecord
     Zlib.crc32("#{database}:order:#{user_id}:#{menu_id}")
   end
 
-  def self.for_current_menu
-    self.for_menu_id(Menu.current.id)
-  end
-
-  def self.for_holiday_menu
-    holiday_menu = Menu.current_holiday
-    return none unless holiday_menu
-    self.for_menu_id(holiday_menu.id)
-  end
-
   def self.for_menu_id(menu_id)
     self.includes(:user, :items).where(menu_id: menu_id).where("user_id is not null")
   end
@@ -216,9 +206,11 @@ class Order < ApplicationRecord
 
   # Days this order has something to pick up (pay it forward isn't picked up).
   def pickup_days_with_items
-    PickupDay.where(id: order_items.map(&:pickup_day_id).uniq)
-             .sort_by(&:pickup_at)
-             .reject { |pickup_day| items_for_pickup(pickup_day).empty? }
+    # Built from the loaded lines (no query when order_items: :pickup_day is
+    # preloaded), so a list of orders doesn't run one query per order.
+    order_items.map(&:pickup_day).uniq
+               .sort_by(&:pickup_at)
+               .reject { |pickup_day| items_for_pickup(pickup_day).empty? }
   end
 
   # "Thu: Classic; 6x Pumpkin". long_days labels each day with its weekday

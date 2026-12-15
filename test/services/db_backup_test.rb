@@ -1,4 +1,6 @@
 require "test_helper"
+require "minitest/mock"
+require "aws-sdk-s3"
 
 class DbBackupTest < ActiveSupport::TestCase
   DUMP_BYTES = "PGDMP#{'x' * 2048}".b
@@ -21,6 +23,42 @@ class DbBackupTest < ActiveSupport::TestCase
       path = command.find { |arg| arg.start_with?("--file=") }.delete_prefix("--file=")
       File.binwrite(path, @bytes) if @bytes
       [ "", @stderr, Struct.new(:exitstatus) { def success? = exitstatus.zero? }.new(@exit_status) ]
+    end
+  end
+
+  # run! refuses outside production unless DB_BACKUP_ALLOW=1.
+  setup do
+    @previous_allow = ENV["DB_BACKUP_ALLOW"]
+    ENV["DB_BACKUP_ALLOW"] = "1"
+  end
+
+  teardown do
+    ENV["DB_BACKUP_ALLOW"] = @previous_allow
+  end
+
+  test "refuses to run outside production without DB_BACKUP_ALLOW=1" do
+    ENV.delete("DB_BACKUP_ALLOW")
+    client = s3_client(existing_keys: [ "backups/postgres/2026-11-01.dump" ])
+    runner = FakePgDump.new
+
+    error = assert_raises(DbBackup::NotAllowed) { backup(client: client, runner: runner).run! }
+
+    assert_match(/only runs in production/, error.message)
+    assert_empty runner.commands, "pg_dump must not run"
+    assert_empty client.api_requests, "nothing may be uploaded or pruned"
+  end
+
+  test "DB_BACKUP_ALLOW must be exactly 1" do
+    ENV["DB_BACKUP_ALLOW"] = "true"
+    assert_not DbBackup.allowed?
+    ENV["DB_BACKUP_ALLOW"] = "1"
+    assert DbBackup.allowed?
+  end
+
+  test "always allowed in production" do
+    ENV.delete("DB_BACKUP_ALLOW")
+    Rails.stub(:env, ActiveSupport::EnvironmentInquirer.new("production")) do
+      assert DbBackup.allowed?
     end
   end
 

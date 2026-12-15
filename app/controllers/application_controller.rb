@@ -37,10 +37,19 @@ class ApplicationController < ActionController::Base
   end
 
   def current_admin_user
-    if current_user&.is_admin?
-      current_user
+    if session_user&.is_admin?
+      session_user
     end
   end
+
+  # Whoever signed in with a password. In UserHashidable controllers
+  # (menu, orders, preorders...) current_user can be the member whose ?uid=
+  # link was opened, and a menu-email link can be forwarded, so staff powers
+  # (pizza previews, the marketing editor, Ask Kyle) come only from this.
+  def session_user
+    warden.authenticate(scope: :user)
+  end
+  helper_method :session_user
 
   # Ezra's pizza kitchen at /admin/pizza (#489): pizza chefs and admins. A
   # pizza chef never gets ActiveAdmin.
@@ -55,7 +64,7 @@ class ApplicationController < ActionController::Base
   # any pizza week, and can order from one before its menu goes out. Only
   # admins get the other overrides (closed days, card cancels).
   def pizza_previewer?
-    current_user&.pizza_kitchen_access? || false
+    session_user&.pizza_kitchen_access? || false
   end
 
   # Pizza pre-orders (#449) are hidden until Setting.preorders_public, except
@@ -68,26 +77,23 @@ class ApplicationController < ActionController::Base
   # The dot on the What's new menu item (admin tabs, the kitchen's tabs): an
   # entry this user can read is newer than their last visit.
   def whats_new_unseen?
-    WhatsNew.unseen?(current_user)
+    WhatsNew.unseen?(session_user)
   end
   helper_method :whats_new_unseen?
 
   # Admins edit the marketing pages on the page itself (#544)
   def marketing_editor?
-    current_user&.is_admin? || false
+    session_user&.is_admin? || false
   end
 
   # Admins and pizza chefs get the "Ask Kyle" button (ChangeRequest, #544)
   def change_request_sender?
-    ChangeRequest.sender?(current_user)
+    ChangeRequest.sender?(session_user)
   end
   helper_method :marketing_editor?, :change_request_sender?
 
   def push_gon
-    gon.push({
-      stripe_api_key: ENV["STRIPE_PUBLISHABLE_KEY"],
-      js_tracking: Setting.shop.js_tracking
-    })
+    gon.push({ stripe_api_key: ENV["STRIPE_PUBLISHABLE_KEY"] })
   end
 
   def configure_permitted_parameters

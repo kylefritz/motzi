@@ -291,7 +291,7 @@ class HolidayApplyCreditsTest < ActionDispatch::IntegrationTest
     menu_item = menus(:week2).menu_items.includes(:item, menu_item_pickup_days: :pickup_day).find { |mi| mi.menu_item_pickup_days.any? }
     day = menu_item.menu_item_pickup_days.first.pickup_day
 
-    travel_to(menus(:week2).earliest_deadline - 2.hours) do
+    travel_to(earliest_deadline(menus(:week2)) - 2.hours) do
       post "/orders.json", params: {
         cart: [ { item_id: menu_item.item_id, quantity: 1, pickup_day_id: day.id } ], apply_credits: true, credits_applied: 99
       }, as: :json

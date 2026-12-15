@@ -109,6 +109,26 @@ class OrderTest < ActiveSupport::TestCase
     end
   end
 
+  test "item_list runs no queries when lines and their days are preloaded" do
+    thu, sat = menus(:week1).pickup_days
+    order = orders(:ljf_week1)
+    order.order_items.create!(item: items(:classic), quantity: 1, pickup_day: thu)
+    expected = order.reload.item_list
+    expected_days = order.pickup_days_with_items
+    assert_equal [ thu, sat ], expected_days
+
+    # /admin/orders.csv and the member page's credit ledger call item_list on
+    # every order; it used to look the days up again (one query per order).
+    preloaded = Order.includes(order_items: [ :item, :pickup_day ]).find(order.id)
+    sqls = []
+    counter = ->(*, payload) { sqls << payload[:sql] unless payload[:name] == "SCHEMA" }
+    ActiveSupport::Notifications.subscribed(counter, "sql.active_record") do
+      assert_equal expected, preloaded.item_list
+      assert_equal expected_days, preloaded.pickup_days_with_items
+    end
+    assert_empty sqls
+  end
+
   test "marketplace" do
     assert_equal 0, Order.marketplace.count
     Order.update_all(stripe_charge_amount: 6.0)

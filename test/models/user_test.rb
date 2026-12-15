@@ -118,7 +118,7 @@ class UserTest < ActiveSupport::TestCase
     pickup_day = menu.pickup_days.first
     kyle = users(:kyle)
     assert_difference "kyle.credits", -1, "added an item" do
-      kyle.current_order.order_items.create!(item: items(:classic), pickup_day: pickup_day)
+      current_order_of(kyle).order_items.create!(item: items(:classic), pickup_day: pickup_day)
     end
   end
 
@@ -127,7 +127,7 @@ class UserTest < ActiveSupport::TestCase
     menu.make_current!
     pickup_day = menu.pickup_days.first
     kyle = users(:kyle)
-    order = kyle.current_order
+    order = current_order_of(kyle)
     # a paid order records the charge and its amount together (StripeCheckout::Payment)
     order.update!(stripe_charge_id: "fake-value", stripe_charge_amount: 11)
     assert_difference "kyle.credits", 0, "added an item" do
@@ -137,8 +137,8 @@ class UserTest < ActiveSupport::TestCase
 
   test "current order" do
     menus(:week2).make_current!
-    assert_nil users(:ljf).current_order, "shouldnt have an order"
-    assert_equal orders(:kyle_week2), users(:kyle).current_order, "has already ordered"
+    assert_nil current_order_of(users(:ljf)), "shouldnt have an order"
+    assert_equal orders(:kyle_week2), current_order_of(users(:kyle)), "has already ordered"
   end
 
   test "blank name" do
@@ -201,5 +201,11 @@ class UserTest < ActiveSupport::TestCase
     assert_equal "laura@example.com", users(:ljf).email_list
     assert_equal "kyle.p.fritz@gmail.com, meg@example.com", users(:kyle).email_list
     assert_equal "jess@example.com", users(:jess).email_list
+  end
+
+  test "a user with no email is invalid rather than raising" do
+    user = User.new(first_name: "No", last_name: "Email", email: nil)
+    refute user.valid?
+    assert user.errors[:email].any?
   end
 end

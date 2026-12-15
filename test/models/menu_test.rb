@@ -318,7 +318,7 @@ class MenuTest < ActiveSupport::TestCase
 
   test "can_publish? for holiday allows months ahead" do
     holiday = menus(:passover_2026)
-    travel_to(holiday.earliest_deadline - 60.days)
+    travel_to(earliest_deadline(holiday) - 60.days)
     assert holiday.can_publish?, "can publish holiday with future deadline"
   end
 
@@ -336,7 +336,7 @@ class MenuTest < ActiveSupport::TestCase
 
   test "open_for_orders! makes holiday menu current without sending email" do
     holiday = menus(:passover_2026)
-    travel_to(holiday.earliest_deadline - 1.day)
+    travel_to(earliest_deadline(holiday) - 1.day)
     assert_no_enqueued_jobs do
       holiday.open_for_orders!
     end
@@ -458,6 +458,28 @@ class MenuTest < ActiveSupport::TestCase
     assert_equal "19w09", menu.reload.week_id
   end
 
+  test "a menu with no pickup days is closed for ordering instead of raising" do
+    menu = Menu.create!(name: "no days yet", week_id: "19w30")
+    assert menu.ordering_closed?
+  end
+
+  test "a menu with orders can't be destroyed, even outside the admin" do
+    menu = menus(:week2)
+    assert menu.orders.any?
+
+    assert_no_difference -> { Menu.unscoped.count } do
+      refute menu.destroy
+    end
+    assert menu.errors[:base].any?
+    assert menu.pickup_days.reload.any?, "its days are left alone"
+  end
+
+  test "a menu without orders can still be destroyed" do
+    menu = Menu.create!(name: "spare", week_id: "19w31")
+    menu.pickup_days.create!(pickup_at: 1.week.from_now, order_deadline_at: 5.days.from_now)
+    assert menu.destroy
+  end
+
   # Copies a menu's pickup days into a new menu filed under week_id, keeping
   # the real dates, to build a menu whose label is off from its pickups.
   def misfiled_copy_of(menu, week_id)
@@ -513,5 +535,44 @@ class MenuTest < ActiveSupport::TestCase
                  target.pickup_days.order(:pickup_at).map(&:pickup_at),
                  "one week after the source's real pickups"
     refute target.reload.week_mismatch?
+  end
+
+  test "notes render markdown but strip scripts, handlers and javascript: links" do
+    note = "**Fresh** [menu](/menu)\n\n<script>alert(1)</script><img src=x onerror=alert(2)> " \
+           "[click](javascript:alert(3)) <iframe src=\"https://evil.example\"></iframe>\n\n" \
+           "| a | b |\n|---|---|\n| 1 | 2 |"
+    menu = Menu.new(menu_note: note, subscriber_note: note, day_of_note: note)
+
+    [ menu.menu_note_html, menu.subscriber_note_html, menu.day_of_note_html ].each do |html|
+      assert html.html_safe?
+      assert_includes html, "<strong>Fresh</strong>"
+      assert_includes html, %(<a href="/menu">menu</a>)
+      assert_includes html, "<td>1</td>"
+      assert_not_includes html, "<script"
+      assert_not_includes html, "onerror"
+      assert_not_includes html, "javascript:"
+      assert_not_includes html, "<iframe"
+    end
+  end
+
+  test "a pizza menu works out its week's bread menu once, and reads it fresh" do
+    pizza = menus(:pizza_night)
+    bread = email_pizza_week_menu!(emailed_at: nil)
+    grouped = /GROUP BY "pickup_days"."menu_id"/
+
+    assert_queries_match(grouped, count: 1) do
+      assert pizza.not_open_yet?
+      refute pizza.emails_on_its_own?
+      assert_match(/Send that menu instead/, pizza.preorder_publish_error)
+    end
+    assert_equal bread, pizza.weekly_menu
+
+    # the bread menu's emailed_at is read each time, so the pizza opens with it
+    bread.update!(emailed_at: Time.zone.parse("2026-12-07 10:00"))
+    refute pizza.not_open_yet?
+
+    # reload forgets which menu it was
+    bread.destroy!
+    assert_queries_match(grouped, count: 1) { assert pizza.reload.emails_on_its_own? }
   end
 end

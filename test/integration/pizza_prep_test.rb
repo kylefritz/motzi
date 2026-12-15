@@ -46,7 +46,7 @@ class PizzaPrepTest < ActionDispatch::IntegrationTest
     place_order!(user: users(:ljf), lines: [ [ :plain_red, [ :pepperoni ], 2 ], [ :sweet_spicy, [], 1 ] ])
     place_order!(user: users(:adrian), lines: [ [ :plain_red, [ :pepperoni, :basil ], 1 ] ])
 
-    prep = PizzaKitchen.prep_for(@thu)
+    prep = PizzaKitchen.prep_for_days([ @thu ]).first
     assert_equal 4, prep.pies
     assert_equal PizzaKitchen.day_room(@thu), prep.room
     assert_equal [ [ "Plain Red Pizza", 3 ], [ "Sweet & Spicy Pizza", 1 ] ].sort, prep.pizzas.map { |p| [ p.name, p.count ] }.sort

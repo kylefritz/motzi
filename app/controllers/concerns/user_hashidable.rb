@@ -27,12 +27,11 @@ module UserHashidable
     end
 
     def require_hashid_user_or_devise_user!
-      if hashid_user
-        logger.info "found user {#{hashid_user.name}} for hashid=#{hashid}"
-      end
+      # the hashid is a login token (filtered as uid), so only the id is logged
+      logger.info "found user_id=#{hashid_user.id} by hashid" if hashid_user
 
       unless current_user
-        logger.info "womp no hashid; redirecting to login. params=#{params}"
+        logger.info "womp no hashid; redirecting to login"
         authenticate_user!
       end
     end
@@ -41,10 +40,12 @@ module UserHashidable
       params[:uid]
     end
 
+    # Memoized, a miss too, so a request sees one record: EmailPreferencesController#update
+    # reads the errors off the user it just updated.
     def hashid_user
-      if hashid
-        User.find_by_hashid(hashid)
-      end
+      return @hashid_user if defined?(@hashid_user)
+
+      @hashid_user = (User.find_by_hashid(hashid) if hashid)
     end
   end
 end

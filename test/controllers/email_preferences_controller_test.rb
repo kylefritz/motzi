@@ -26,6 +26,35 @@ class EmailPreferencesControllerTest < ActionDispatch::IntegrationTest
     assert_equal true, json["receiveDayOfReminder"]
   end
 
+  test "a failed update reports the errors of the user it tried to save" do
+    user = users(:kyle)
+    # stored before the checks; saving it again normalizes it, so it is checked
+    user.update_column(:email, " NOT AN EMAIL")
+
+    patch email_preferences_path, params: { uid: user.hashid, receive_weekly_menu: false }, as: :json
+
+    assert_response :unprocessable_entity
+    assert_includes JSON.parse(response.body)["errors"], "Email is invalid"
+  end
+
+  test "the hashid and the member's name stay out of the log" do
+    user = users(:kyle)
+    log = StringIO.new
+    capture = ActiveSupport::Logger.new(log)
+    Rails.logger.broadcast_to(capture)
+    begin
+      patch email_preferences_path, params: { uid: user.hashid, receive_weekly_menu: false }, as: :json
+      patch email_preferences_path, params: { receive_weekly_menu: false, secret: "s3cret" }, as: :json
+    ensure
+      Rails.logger.stop_broadcasting_to(capture)
+    end
+
+    assert_includes log.string, "found user_id=#{user.id} by hashid"
+    refute_includes log.string, "found user {#{user.name}}"
+    refute_match(/hashid=#{Regexp.escape(user.hashid)}/, log.string)
+    refute_includes log.string, "s3cret"
+  end
+
   test "rejects update without uid" do
     patch email_preferences_path, params: {
       receive_weekly_menu: false

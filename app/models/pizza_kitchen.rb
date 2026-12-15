@@ -206,10 +206,6 @@ module PizzaKitchen
     end
   end
 
-  def prep_for(day)
-    prep_for_days([ day ]).first
-  end
-
   # Prep for several nights at once, a few queries per pizza week however
   # many nights: menu items with their items, toppings, topping counts by
   # night (also what weekly limits count) and pies by night and pizza.

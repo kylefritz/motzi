@@ -1,4 +1,5 @@
 require "test_helper"
+require "minitest/mock"
 
 class SendHaventOrderedReminderJobTest < ActiveJob::TestCase
   include ActiveJob::TestHelper
@@ -67,6 +68,20 @@ class SendHaventOrderedReminderJobTest < ActiveJob::TestCase
     users(:ljf).update!(receive_weekly_menu: false)
     assert_commented do
       assert_reminders_emailed(@num_to_remind - 1, :sun, "7:00 PM", "ljf off weekly menu")
+    end
+  end
+
+  test "a failed send is reported to error tracking" do
+    failing = ->(**_) { raise Net::ReadTimeout, "mail provider timed out" }
+
+    travel_to_day_time(:sun, "7:00 PM") do
+      ReminderMailer.stub(:with, failing) do
+        report = assert_error_reported(Net::ReadTimeout) { SendHaventOrderedReminderJob.perform_now }
+        assert_equal "SendHaventOrderedReminderJob", report.context[:job]
+        assert_equal @menu.id, report.context[:menu_id]
+        assert_includes @user_ids_to_remind, report.context[:user_id]
+        assert report.handled?
+      end
     end
   end
 

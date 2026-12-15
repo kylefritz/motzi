@@ -28,7 +28,7 @@ div class: "what-to-bake-grid", style: "--bake-cols: #{grid_cols}" do
         div class: "what-to-bake-card-title" do
           span first_day.pickup_at.strftime("%a %-m/%-d"), class: "what-to-bake-date"
           if bake_day.holiday?
-            status_tag "Holiday", color: "orange", class: "holiday-tag"
+            status_tag "Holiday", class: "orange holiday-tag"
           end
         end
         a("Pickup List", href: admin_pickup_list_path(date: date), class: "what-to-bake-pickup-link")

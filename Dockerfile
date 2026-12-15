@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
-# Production image for Railway (#487). The retired Heroku app (a redirect
-# only, see Procfile) still builds from buildpacks and ignores this file.
+# Production image for Railway (#487). The retired Heroku app is a separate
+# redirect app (heroku-redirect/) and ignores this file.
 
 ARG RUBY_VERSION=3.3.13
 FROM docker.io/library/ruby:$RUBY_VERSION-slim AS base
@@ -23,8 +23,7 @@ ENV RAILS_ENV="production" \
     BUNDLE_PATH="/usr/local/bundle" \
     BUNDLE_WITHOUT="development:test" \
     LD_PRELOAD="/usr/local/lib/libjemalloc.so" \
-    RAILS_SERVE_STATIC_FILES="1" \
-    RAILS_LOG_TO_STDOUT="1"
+    RAILS_SERVE_STATIC_FILES="1"
 
 FROM base AS build
 
@@ -68,7 +67,10 @@ RUN bundle exec bootsnap precompile app/ lib/
 # Builds the Vite bundle into public/vite. No database or real secrets needed.
 RUN SECRET_KEY_BASE_DUMMY=1 ./bin/rails assets:precompile
 
-RUN rm -rf node_modules tmp/cache
+# Keep tmp/cache/bootsnap (written by the two bootsnap precompiles above) so
+# the app boots warm; drop the rest of the build cache (Sprockets, Vite).
+RUN rm -rf node_modules && \
+    find tmp/cache -mindepth 1 -maxdepth 1 ! -name bootsnap -exec rm -rf {} +
 
 FROM base
 

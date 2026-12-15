@@ -66,7 +66,7 @@ class OrdersControllerTest < ActionDispatch::IntegrationTest
     before_deadline do
       assert_order_placed users(:ljf).hashid
 
-      put_order users(:ljf).current_order.id, different_order_attrs(users(:ljf).hashid)
+      put_order current_order_of(users(:ljf)).id, different_order_attrs(users(:ljf).hashid)
     end
     assert_success_and_validate
   end
@@ -74,7 +74,7 @@ class OrdersControllerTest < ActionDispatch::IntegrationTest
   test "hashid_user cannot update someone else's order" do
     before_deadline do
       assert_order_placed users(:ljf).hashid
-      order = users(:ljf).current_order
+      order = current_order_of(users(:ljf))
       order.update(user: users(:jess))
 
       put_order order.id, different_order_attrs(users(:ljf).hashid)
@@ -85,7 +85,7 @@ class OrdersControllerTest < ActionDispatch::IntegrationTest
   test "a visitor with no uid or session cannot update an order" do
     before_deadline do
       assert_order_placed users(:ljf).hashid
-      order = users(:ljf).current_order
+      order = current_order_of(users(:ljf))
 
       put_order order.id, different_order_attrs(nil)
     end
@@ -98,7 +98,7 @@ class OrdersControllerTest < ActionDispatch::IntegrationTest
     end
 
     after_deadline do
-      put_order users(:ljf).current_order.id, different_order_attrs(users(:ljf).hashid)
+      put_order current_order_of(users(:ljf)).id, different_order_attrs(users(:ljf).hashid)
     end
     assert_response :unprocessable_content
   end
@@ -109,7 +109,7 @@ class OrdersControllerTest < ActionDispatch::IntegrationTest
       credits_before = user.credits
       assert_order_placed user.hashid
       assert_operator user.credits, :<, credits_before
-      order = user.current_order
+      order = current_order_of(user)
 
       assert_difference "Order.count", -1 do
         put_order order.id, { uid: user.hashid, cart: [] }
@@ -127,7 +127,7 @@ class OrdersControllerTest < ActionDispatch::IntegrationTest
     user = users(:ljf)
     before_deadline do
       assert_order_placed user.hashid
-      order = user.current_order
+      order = current_order_of(user)
       order.update!(stripe_charge_amount: 8)
 
       assert_no_difference "Order.count" do
@@ -148,7 +148,7 @@ class OrdersControllerTest < ActionDispatch::IntegrationTest
     before_deadline do
       post "/orders.json", params: { uid: user.hashid, cart: [ { item_id: menu.items.first.id, pickup_day_id: first_day.id } ] }, as: :json
       assert_success_and_validate
-      order = user.current_order
+      order = current_order_of(user)
     end
 
     travel_to(first_day.order_deadline_at + 1.minute) do
@@ -277,7 +277,7 @@ class OrdersControllerTest < ActionDispatch::IntegrationTest
 
   test "creating holiday order returns regular menu as primary menu" do
     holiday_menu = menus(:passover_2026)
-    travel_to(holiday_menu.earliest_deadline - 1.day)
+    travel_to(earliest_deadline(holiday_menu) - 1.day)
     holiday_menu.open_for_orders!
 
     sign_in users(:jess)
@@ -285,7 +285,7 @@ class OrdersControllerTest < ActionDispatch::IntegrationTest
     item_id = holiday_menu.items.first.id
     pickup_day_id = holiday_menu.pickup_days.first.id
 
-    travel_to(holiday_menu.earliest_deadline - 2.hours) do
+    travel_to(earliest_deadline(holiday_menu) - 2.hours) do
       assert_ordered do
         post "/orders.json", params: {
           menu_id: holiday_menu.id,
@@ -307,13 +307,13 @@ class OrdersControllerTest < ActionDispatch::IntegrationTest
 
   test "creating marketplace holiday order returns it in the holidayOrder slot" do
     holiday_menu = menus(:passover_2026)
-    travel_to(holiday_menu.earliest_deadline - 1.day)
+    travel_to(earliest_deadline(holiday_menu) - 1.day)
     holiday_menu.open_for_orders!
 
     item_id = holiday_menu.items.first.id
     pickup_day_id = holiday_menu.pickup_days.first.id
 
-    travel_to(holiday_menu.earliest_deadline - 2.hours) do
+    travel_to(earliest_deadline(holiday_menu) - 2.hours) do
       assert_ordered do
         assert_email_sent do
           post "/orders.json", params: {
@@ -341,7 +341,7 @@ class OrdersControllerTest < ActionDispatch::IntegrationTest
 
   test "updating holiday order keeps it in the holidayOrder slot" do
     holiday_menu = menus(:passover_2026)
-    travel_to(holiday_menu.earliest_deadline - 1.day)
+    travel_to(earliest_deadline(holiday_menu) - 1.day)
     holiday_menu.open_for_orders!
 
     sign_in users(:kyle)
@@ -351,7 +351,7 @@ class OrdersControllerTest < ActionDispatch::IntegrationTest
     new_item_id = items(:matzo_toffee).id
     pickup_day_id = holiday_menu.pickup_days.first.id
 
-    travel_to(holiday_menu.earliest_deadline - 2.hours) do
+    travel_to(earliest_deadline(holiday_menu) - 2.hours) do
       put "/orders/#{holiday_order.id}.json", params: {
         cart: [ { item_id: new_item_id, quantity: 2, pickup_day_id: pickup_day_id } ]
       }, as: :json
@@ -415,7 +415,7 @@ class OrdersControllerTest < ActionDispatch::IntegrationTest
 
   test "update rejects an item that isn't on the menu and leaves the order alone" do
     before_deadline { assert_order_placed users(:ljf).hashid }
-    order = users(:ljf).current_order
+    order = current_order_of(users(:ljf))
     order_items_before = order.order_items.pluck(:item_id, :pickup_day_id, :quantity)
 
     attrs = order_attrs(users(:ljf).hashid)
@@ -427,7 +427,7 @@ class OrdersControllerTest < ActionDispatch::IntegrationTest
 
   test "update rejects a pickup day from another menu and leaves the order alone" do
     before_deadline { assert_order_placed users(:ljf).hashid }
-    order = users(:ljf).current_order
+    order = current_order_of(users(:ljf))
     order_items_before = order.order_items.pluck(:item_id, :pickup_day_id, :quantity)
 
     attrs = order_attrs(users(:ljf).hashid)
@@ -439,7 +439,7 @@ class OrdersControllerTest < ActionDispatch::IntegrationTest
 
   test "update keeps lines already on the order after the menu drops them" do
     before_deadline { assert_order_placed users(:ljf).hashid }
-    order = users(:ljf).current_order
+    order = current_order_of(users(:ljf))
     order_item = order.order_items.sole
     MenuItemPickupDay.joins(:menu_item)
                      .where(menu_items: { menu_id: order.menu_id, item_id: order_item.item_id },
@@ -518,7 +518,7 @@ class OrdersControllerTest < ActionDispatch::IntegrationTest
     before_deadline do
       assert_ordered { post "/orders.json", params: rye_thursday_order(users(:ljf).hashid, quantity: 1), as: :json }
     end
-    order = users(:ljf).current_order
+    order = current_order_of(users(:ljf))
     menu_item_pickup_days(:w2_rye_thurs).update!(limit: 3)
 
     assert_cart_rejected("Only 2 Rye Five Ways left for Thursday. Please update your cart") do
@@ -531,7 +531,7 @@ class OrdersControllerTest < ActionDispatch::IntegrationTest
     before_deadline do
       assert_ordered { post "/orders.json", params: rye_thursday_order(users(:ljf).hashid, quantity: 1), as: :json }
     end
-    order = users(:ljf).current_order
+    order = current_order_of(users(:ljf))
     menu_item_pickup_days(:w2_rye_thurs).update!(limit: 4)
 
     before_deadline { put_order order.id, rye_thursday_order(users(:ljf).hashid, quantity: 3) }
@@ -631,7 +631,7 @@ class OrdersControllerTest < ActionDispatch::IntegrationTest
     before_deadline do
       assert_ordered { post "/orders.json", params: rye_thursday_order(users(:ljf).hashid, quantity: 1), as: :json }
     end
-    order = users(:ljf).current_order
+    order = current_order_of(users(:ljf))
     menu_items(:w2_rye).update!(limit_type: "week", weekly_limit: 4) # 1 kyle + 1 ljf ordered
 
     before_deadline { put_order order.id, rye_week_order(users(:ljf).hashid, thursday: 1, saturday: 2) }
@@ -750,6 +750,161 @@ class OrdersControllerTest < ActionDispatch::IntegrationTest
     assert_equal 3, order.order_items.sum(:quantity)
   end
 
+  # A negative quantity minted credits (the balance sums quantity * credits)
+  # and slipped under every limit; a huge one overflowed the column (a 500).
+  [ -2, 0, "abc", "1.5", "0x10", 2**31 ].each do |quantity|
+    test "create rejects a quantity of #{quantity.inspect}" do
+      user = users(:ljf)
+      credits_before = user.credits
+      assert_cart_rejected(/Quantities go from 1 to 99/) do
+        post "/orders.json", params: rye_thursday_order(user.hashid, quantity: quantity), as: :json
+      end
+      assert_equal credits_before, user.credits
+    end
+  end
+
+  test "a quantity sent as a string of digits still works" do
+    before_deadline do
+      post "/orders.json", params: rye_thursday_order(users(:ljf).hashid, quantity: "2"), as: :json
+    end
+    assert_success_and_validate
+    assert_equal 2, current_order_of(users(:ljf)).order_items.sum(:quantity)
+  end
+
+  test "update rejects a negative quantity and leaves the order and credits alone" do
+    user = users(:ljf)
+    order = nil
+    before_deadline do
+      post "/orders.json", params: rye_thursday_order(user.hashid, quantity: 2), as: :json
+      order = current_order_of(user)
+    end
+    credits_before = user.credits
+
+    assert_cart_rejected(/Quantities go from 1 to 99/) do
+      put_order order.id, rye_thursday_order(user.hashid, quantity: -5)
+    end
+    assert_equal 2, order.order_items.sum(:quantity)
+    assert_equal credits_before, user.credits
+  end
+
+  test "update of a card-paid order rejects a negative quantity" do
+    user = users(:ljf)
+    order = card_paid_rye_order(user, quantity: 2)
+
+    assert_cart_rejected(/Quantities go from 1 to 99/) do
+      put_order order.id, { uid: user.hashid, cart: [
+        { item_id: items(:rye).id, quantity: 4, pickup_day_id: pickup_days(:w2_d1_thurs).id },
+        { item_id: items(:rye).id, quantity: -3, pickup_day_id: pickup_days(:w2_d2_sat).id }
+      ] }
+    end
+    assert_equal 2, order.order_items.sum(:quantity)
+  end
+
+  test "the database refuses a quantity below 1" do
+    order = orders(:kyle_week2)
+    assert_raises(ActiveRecord::StatementInvalid) do
+      OrderItem.insert_all!([ { order_id: order.id, item_id: items(:rye).id, pickup_day_id: pickup_days(:w2_d1_thurs).id,
+                                quantity: -1, created_at: Time.current, updated_at: Time.current } ])
+    end
+  end
+
+  # A cart that isn't a list of lines was a NoMethodError or TypeError (a 500)
+  [ "x", [ 1 ], [ "x" ], { item_id: 1 } ].each do |cart|
+    test "create rejects a cart shaped like #{cart.inspect}" do
+      assert_cart_rejected(/couldn't read your cart/) do
+        post "/orders.json", params: { uid: users(:ljf).hashid, cart: cart }, as: :json
+      end
+    end
+  end
+
+  test "update rejects a cart that isn't a list of lines" do
+    before_deadline { assert_order_placed users(:ljf).hashid }
+    order = current_order_of(users(:ljf))
+
+    assert_cart_rejected(/couldn't read your cart/) do
+      put_order order.id, { uid: users(:ljf).hashid, cart: "x" }
+    end
+    assert Order.exists?(order.id)
+  end
+
+  # Thursday has closed, Saturday is still open
+  def between_deadlines(&block)
+    travel_to(pickup_days(:w2_d1_thurs).order_deadline_at + 1.hour, &block)
+  end
+
+  def rye_order(hashid, thursday:, saturday:)
+    cart = []
+    cart << { item_id: items(:rye).id, quantity: thursday, pickup_day_id: pickup_days(:w2_d1_thurs).id } if thursday
+    cart << { item_id: items(:rye).id, quantity: saturday, pickup_day_id: pickup_days(:w2_d2_sat).id } if saturday
+    { comment: "rye", uid: hashid, cart: cart }
+  end
+
+  test "create rejects a line for a day whose ordering has closed" do
+    between_deadlines do
+      refute_ordered do
+        post "/orders.json", params: rye_order(users(:ljf).hashid, thursday: 1, saturday: 1), as: :json
+      end
+    end
+    assert_response :unprocessable_content
+    assert_match(/Ordering for .* has closed. Please remove it from your cart/, JSON.parse(response.body)["message"])
+  end
+
+  test "create still takes a day that's open, and pay it forward, after another day closes" do
+    between_deadlines do
+      post "/orders.json", params: { uid: users(:ljf).hashid, cart: [
+        { item_id: items(:rye).id, quantity: 1, pickup_day_id: pickup_days(:w2_d2_sat).id },
+        { item_id: Item::PAY_IT_FORWARD_ID, quantity: 1 }
+      ] }, as: :json
+    end
+    assert_success_and_validate
+  end
+
+  test "an admin may order for a day whose ordering has closed" do
+    sign_in users(:maya)
+    between_deadlines do
+      post "/orders.json", params: rye_order(users(:ljf).hashid, thursday: 1, saturday: nil), as: :json
+    end
+    assert_success_and_validate
+  end
+
+  test "update keeps a closed day's lines as they were and changes an open day" do
+    user = users(:ljf)
+    before_deadline { post "/orders.json", params: rye_order(user.hashid, thursday: 2, saturday: 1), as: :json }
+    order = current_order_of(user)
+
+    between_deadlines { put_order order.id, rye_order(user.hashid, thursday: 2, saturday: 3) }
+
+    assert_success_and_validate
+    assert_equal({ pickup_days(:w2_d1_thurs).id => 2, pickup_days(:w2_d2_sat).id => 3 },
+                 order.order_items.group(:pickup_day_id).sum(:quantity))
+  end
+
+  test "update rejects changing, adding to or dropping a closed day" do
+    user = users(:ljf)
+    before_deadline { post "/orders.json", params: rye_order(user.hashid, thursday: 2, saturday: 1), as: :json }
+    order = current_order_of(user)
+
+    [ rye_order(user.hashid, thursday: 3, saturday: 1),
+      rye_order(user.hashid, thursday: 1, saturday: 1),
+      rye_order(user.hashid, thursday: nil, saturday: 3) ].each do |attrs|
+      between_deadlines { put_order order.id, attrs }
+      assert_response :unprocessable_content
+      assert_match(/has closed, so what's on it can't be changed/, JSON.parse(response.body)["message"])
+    end
+    assert_equal({ pickup_days(:w2_d1_thurs).id => 2, pickup_days(:w2_d2_sat).id => 1 },
+                 order.order_items.group(:pickup_day_id).sum(:quantity))
+  end
+
+  test "update rejects adding a closed day to an order that didn't have it" do
+    user = users(:ljf)
+    before_deadline { post "/orders.json", params: rye_order(user.hashid, thursday: nil, saturday: 1), as: :json }
+    order = current_order_of(user)
+
+    between_deadlines { put_order order.id, rye_order(user.hashid, thursday: 1, saturday: 1) }
+    assert_response :unprocessable_content
+    assert_equal 1, order.order_items.count
+  end
+
   private
 
   def card_paid_rye_order(user, quantity:, payment: nil)
@@ -817,7 +972,7 @@ class OrdersControllerTest < ActionDispatch::IntegrationTest
   end
 
   def before_deadline(&block)
-    travel_to(Menu.current.earliest_deadline - 2.hours) do
+    travel_to(earliest_deadline(Menu.current) - 2.hours) do
       block.call
     end
   end

@@ -63,7 +63,9 @@ class Admin::DashboardControllerTest < ActionDispatch::IntegrationTest
     ], rows
 
     assert_select "#what-to-bake-Fri .what-to-bake-date", text: "Fri 9/25"
-    assert_select "#what-to-bake-Fri .holiday-tag", 1
+    assert_select "#what-to-bake-Fri .status_tag.orange.holiday-tag", 1
+    assert_select ".status_tag[color]", 0, "status_tag color: is not an HTML attribute; use class: \"orange\""
+    assert_select "#tabs a[href=\"/jobs\"][target=\"_blank\"]" # was target="blank" (a window named blank)
     assert_select "#what-to-bake-Fri a.what-to-bake-pickup-link[href=?]", "/admin/pickup_lists/2026-09-25"
     assert_select "#what-to-bake-Sat .what-to-bake-date", text: "Sat 9/26"
   end
@@ -427,13 +429,22 @@ class Admin::DashboardControllerTest < ActionDispatch::IntegrationTest
     assert users(:maya).reload.preview_marketing?, "another admin's flag is untouched"
   end
 
-  test "dashboard can enqueue queue demo job" do
-    assert_enqueued_with(job: QueueDemoJob) do
-      post "/admin/dashboard/enqueue_queue_demo"
+  # The demo job slept 20s on one of Puma's 3 Solid Queue threads; it's gone.
+  test "no queue demo job button" do
+    get "/admin/dashboard"
+    assert_select "form[action='/admin/dashboard/enqueue_queue_demo']", 0
+    assert_no_route :post, "/admin/dashboard/enqueue_queue_demo"
+  end
+
+  # The notice said "Check letter_opener" while production sent real mail.
+  test "send test emails says where the emails go" do
+    assert_enqueued_with(job: EmailTestJob) do
+      post "/admin/dashboard/send_test_emails"
     end
 
     assert_redirected_to "/admin/dashboard"
     follow_redirect!
-    assert_select ".flash_notice", text: /Queued demo job/
+    assert_select ".flash_notice", text: "Sending test emails to #{User.kyle.email}."
+    assert_select ".flash_notice", text: /letter_opener/, count: 0
   end
 end

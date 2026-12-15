@@ -1,6 +1,6 @@
 # Decides which uptime targets are due at a given moment. Cadences are
 # weighted by real usage (180 days of Ahoy visits + orders, see
-# docs/superpowers/specs/2026-06-11-uptime-monitoring.md):
+# https://github.com/kylefritz/motzi/pull/344):
 #
 #   menu  (/menu.json — anonymous, exercises Rails + Postgres + serialization)
 #     Wed 5–10pm ET   every 5 min   weekly menu email lands Wed ~6pm; that

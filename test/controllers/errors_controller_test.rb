@@ -27,8 +27,8 @@ class ErrorsControllerTest < ActionDispatch::IntegrationTest
     env_config["action_dispatch.show_detailed_exceptions"] = false
     menus(:week2).make_current!
 
-    # ApplicationController#push_gon reads Setting.shop on every page. Fail
-    # that once; the error page's own layout reads it again and must work.
+    # The page reads Setting.shop (the layout's title, for one). Fail that once; the
+    # error page's own layout reads it again and must work.
     shop = Setting.shop
     failed = false
     fail_once = lambda do

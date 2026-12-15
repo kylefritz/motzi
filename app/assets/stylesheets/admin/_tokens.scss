@@ -1,8 +1,7 @@
 // Motzi design-system tokens for /admin.
 //
-// Purple and red come from _shop.scss.erb ($primary / $secondary differ per
-// SHOP_ID). The SCSS variables are for use inside this stylesheet (lighten(),
-// mix()); the --motzi-* custom properties are the contract other admin CSS
+// Purple and red come from _shop.scss ($primary / $secondary). The SCSS
+// variables are for use inside this stylesheet (lighten(), mix()); the --motzi-* custom properties are the contract other admin CSS
 // and the React islands read, always with a fallback:
 //   color: var(--motzi-purple, #352C63);
 $purple: $primary;
@@ -14,8 +13,7 @@ $wheat: #f7e4c6;
 $line: #e9dcc6;
 $crust: #b8793a;
 $card: #ffffff;
-// Errors and destructive actions stay red in every shop ($red is the shop's
-// secondary color, which is black for one of them).
+// Errors and destructive actions always use this red.
 $danger: #d5482c;
 $tap: 44px;
 $radius: 4px;

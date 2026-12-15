@@ -26,7 +26,7 @@ gem "mission_control-jobs" # job UI for ActiveJob backends
 gem "mjml-rails" # responsive email templates with MJML
 gem "mrml" # Rust MJML binary (no Node dependency)
 gem "naturalsort", require: "natural_sort_kernel" # implements a natural, human-friendly alphanumeric sort
-gem "octokit", "~> 10.0" # GitHub API for git commit history in anomaly detection
+gem "octokit", "~> 10.0", require: false # GitHub API for git commit history in anomaly detection; required in ActivityFeed#github_commits
 gem "olive_branch" # convert snake_case to camelCase for json
 gem "paper_trail" # audits
 gem "pg", ">= 0.18", "< 2.0"

@@ -1,11 +1,15 @@
-# RailsSettings Model
+# The bakery's fixed settings from config/shop.yml (name, domains, reply-to
+# address, pay-what-you-can). Read once per process: ~50 call sites read it,
+# several per request.
 class ShopConfig
-  def self.shop_id
-    ENV.fetch("SHOP_ID", "motzi")
-  end
-
   def self.shop
-    load_config_for_shop_id!(self.shop_id) # perf: reading from disk multiple times per request
+    @shop ||= begin
+      shop_hash = Rails.application.config_for(:shop, env: "motzi")
+      # config_for returns nil (not {}) when shop.yml has no motzi entry
+      raise "No shop settings in config/shop.yml" if shop_hash.blank?
+
+      shop_hash.freeze
+    end
   end
 
   # Host the app is served from, for absolute URLs (asset host, mailer links,
@@ -18,13 +22,5 @@ class ShopConfig
     return env["RAILWAY_PUBLIC_DOMAIN"] if env["RAILWAY_PUBLIC_DOMAIN"].present?
 
     shop.app_domain
-  end
-
-  def self.load_config_for_shop_id!(shop_id)
-    shop_hash = Rails.application.config_for(:shop, env: shop_id)
-    # config_for returns nil (not {}) when shop.yml has no entry for the id
-    raise "No shop settings for #{shop_id}" if shop_hash.blank?
-
-    shop_hash.tap { |hash| hash[:id] = shop_id }
   end
 end

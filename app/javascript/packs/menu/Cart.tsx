@@ -5,6 +5,7 @@ import { dayLabel, needsDates, weekday } from "../../lib/dates";
 
 import Price from "./Price";
 import { useDeadlineContext, usePriceContext } from "./Contexts";
+import { PAY_IT_FORWARD_ID } from "./creditSplit";
 import type {
   CartItem as CartItemType,
   Menu as MenuType,
@@ -12,8 +13,6 @@ import type {
   MenuOrder,
   MenuOrderItem,
 } from "../../types/api";
-
-const PAY_IT_FORWARD_ID = -1;
 
 type CartItemProps = {
   itemId: number;
@@ -334,6 +333,10 @@ export function useCart({ order = null, items }: UseCartInput) {
         ci.pickupDayId === pickupDayId
     );
     console.log("rmCartItem", { itemId, quantity, pickupDayId }, "@", index);
+    if (index === -1) {
+      // not in the cart (a double tap): splice(-1) would drop the last line
+      return calcTotal(cart).price;
+    }
     const nextCart = [...cart];
     nextCart.splice(index, 1);
     setCart([...nextCart, ...removedItems]);

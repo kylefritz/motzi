@@ -62,6 +62,20 @@ class MarketingCopyTest < ActiveSupport::TestCase
                  MarketingCopy.html(:banner_cta)
   end
 
+  test "a link to javascript:, data: or another host by // shows its words without a link" do
+    Setting.marketing_copy = { "banner_cta" => "[x](javascript:alert(1)) [y](JavaScript:alert(1)) [z](data:text/html,hi) [w](//evil.example)" }
+    html = MarketingCopy.html(:banner_cta)
+    assert_not_includes html, "<a"
+    assert_equal "x y z w", html
+
+    Setting.marketing_copy = { "banner_cta" => "[a](/menu) [b](#faq) [c](mailto:info@example.com) [d](tel:+14432721515) [e](http://example.com)" }
+    html = MarketingCopy.html(:banner_cta)
+    %w[/menu #faq mailto:info@example.com tel:+14432721515 http://example.com].each do |href|
+      assert_includes html, %(href="#{href}")
+    end
+    assert_includes MarketingCopy.html(:contact_phone), %(href="tel:+14432721515")
+  end
+
   test "markdown makes paragraphs and lists; raw HTML is shown as text" do
     html = MarketingCopy.html(:home_find_us)
     assert_includes html, "<li>Thursday/Friday — noon to 6pm</li>"

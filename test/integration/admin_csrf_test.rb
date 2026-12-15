@@ -126,7 +126,7 @@ class AdminCsrfTest < ActionDispatch::IntegrationTest
 
     assert_response :success
     assert_select "meta[name='csrf-token'][content]"
-    assert_select "form.cache-add-form input[name='authenticity_token'][value]"
+    assert_select "form[action='/admin/cache/clear_all'] input[name='authenticity_token'][value]"
   end
 
   # Every admin controller, including ones added later, must check the token.
@@ -146,12 +146,90 @@ class AdminCsrfTest < ActionDispatch::IntegrationTest
     assert_empty unprotected, "admin controllers that skip the CSRF check"
   end
 
+  # --- admin writes outside /admin ---
+
+  test "Mission Control (/jobs) retry and discard without a token are rejected" do
+    sign_in users(:kyle)
+
+    post "/jobs/applications/motzi/jobs/1/retry"
+    assert_response :unprocessable_content
+    sign_in users(:kyle) # Devise signs out the session on a forged request
+    post "/jobs/applications/motzi/jobs/1/discard"
+    assert_response :unprocessable_content
+  end
+
+  test "every Mission Control controller verifies the CSRF token" do
+    assert_operator MissionControl::Jobs::ApplicationController, :<, MissionControlBaseController
+    [ MissionControl::Jobs::RetriesController, MissionControl::Jobs::DiscardsController,
+      MissionControl::Jobs::BulkRetriesController, MissionControl::Jobs::BulkDiscardsController,
+      MissionControl::Jobs::DispatchesController, MissionControl::Jobs::Queues::PausesController,
+      MissionControl::Jobs::RecurringTasksController ].each do |klass|
+      assert klass._process_action_callbacks.any? { |cb| cb.kind == :before && cb.filter == :verify_authenticity_token },
+             "#{klass} skips the CSRF check"
+    end
+  end
+
+  test "marketing editor saves and photo uploads without a token are rejected" do
+    sign_in users(:kyle)
+
+    assert_no_changes -> { Setting.marketing_copy } do
+      patch "/marketing_pages/home", params: { copy: { home_menu: "Forged" } }, as: :json
+    end
+    assert_response :unprocessable_content
+
+    sign_in users(:kyle) # Devise signs out the session on a forged request
+    post "/marketing_pages/home/photos", params: {}
+    assert_response :unprocessable_content
+  end
+
+  test "marketing editor save with the X-CSRF-Token header works" do
+    sign_in users(:kyle)
+    token = admin_csrf_token
+
+    patch "/marketing_pages/home", params: { copy: { home_menu: "Real edit" } }, headers: { "X-CSRF-Token" => token }, as: :json
+    assert_response :success
+    assert_equal "Real edit", MarketingCopy.text(:home_menu)
+  ensure
+    Setting.marketing_copy = {}
+  end
+
+  test "exit marketing preview without a token is rejected; with the pill's token it works" do
+    kyle = users(:kyle)
+    kyle.update!(preview_marketing: true)
+    sign_in kyle
+
+    delete "/marketing_preview"
+    assert_response :unprocessable_content
+    assert kyle.reload.preview_marketing
+
+    sign_in kyle # Devise signs out the session on a forged request
+    delete "/marketing_preview", params: { authenticity_token: admin_csrf_token }
+    assert_response :redirect
+    refute kyle.reload.preview_marketing
+  end
+
+  test "Ask Kyle requests without a token are rejected; with the header they work" do
+    sign_in users(:kyle)
+    params = { page: "/menu", body: "make the button bigger", link: "http://www.example.com/menu" }
+
+    assert_no_difference "ChangeRequest.count" do
+      post "/change_requests", params: params, as: :json
+    end
+    assert_response :unprocessable_content
+
+    sign_in users(:kyle) # Devise signs out the session on a forged request
+    assert_difference "ChangeRequest.count", 1 do
+      post "/change_requests", params: params, headers: { "X-CSRF-Token" => admin_csrf_token }, as: :json
+    end
+    assert_response :success
+  end
+
   # --- member site: unchanged, no token needed ---
 
   test "member order POST works without a token" do
     menus(:week2).make_current!
 
-    travel_to(Menu.current.earliest_deadline - 2.hours) do
+    travel_to(earliest_deadline(Menu.current) - 2.hours) do
       assert_difference "Order.count", 1 do
         post "/orders.json", params: member_order_params, as: :json
       end

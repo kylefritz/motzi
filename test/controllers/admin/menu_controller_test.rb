@@ -481,6 +481,31 @@ class Admin::MenuControllerTest < ActionDispatch::IntegrationTest
     assert_equal 1, rye["pickupDays"].size
   end
 
+  # A double click sent the second request for a day already removed:
+  # find_by returned nil and destroy! raised NoMethodError (a 500).
+  test "removing a pickup day twice is a 404, not a 500" do
+    menu = menus(:week2)
+    menu_item = menu.menu_items.joins(:menu_item_pickup_days).first
+    day_id = menu_item.menu_item_pickup_days.first.pickup_day_id
+    params = { menu_item_id: menu_item.id, pickup_day_id: day_id }
+
+    post "/admin/menus/#{menu.id}/remove_menu_item_pickup_day.json", params: params, as: :json
+    assert_response :success
+    post "/admin/menus/#{menu.id}/remove_menu_item_pickup_day.json", params: params, as: :json
+    assert_response :not_found
+  end
+
+  test "removing a pickup day only reaches this menu's items" do
+    other = menus(:week1).menu_items.joins(:menu_item_pickup_days).first
+    mipd = other.menu_item_pickup_days.first
+
+    assert_no_difference "MenuItemPickupDay.count" do
+      post "/admin/menus/#{menus(:week2).id}/remove_menu_item_pickup_day.json",
+           params: { menu_item_id: other.id, pickup_day_id: mipd.pickup_day_id }, as: :json
+    end
+    assert_response :not_found
+  end
+
   test "builder removes one item from the menu and leaves the rest" do
     menu = menus(:week2)
 
@@ -680,5 +705,24 @@ class Admin::MenuControllerTest < ActionDispatch::IntegrationTest
     end
     assert_redirected_to "/admin/menus/#{target.id}"
     assert_equal original.menu_items.pluck(:item_id).sort, target.menu_items.pluck(:item_id).sort
+  end
+
+  # A menu sends ~1,000 emails; listing them all made the page ~900 KB.
+  test "the Emails panel shows the 10 most recent and links to the rest" do
+    menu = menus(:week2)
+    user = users(:kyle)
+    12.times do |i|
+      Ahoy::Message.create!(user: user, to: user.email, mailer: "MenuMailer#weekly_menu_email",
+                            subject: "Menu #{i}", sent_at: (i + 1).hours.ago, menu_id: menu.id)
+    end
+
+    get "/admin/menus/#{menu.id}"
+    assert_response :success
+    assert_select "[data-whats-new=menu-emails-recent]" do
+      assert_select "tbody tr", 10
+      assert_select "td", text: "Menu 0"
+      assert_select "td", text: "Menu 11", count: 0
+      assert_select "a[href=?]", "/admin/emails?#{{ q: { menu_id_eq: menu.id } }.to_query}", text: "Show all 12 emails"
+    end
   end
 end

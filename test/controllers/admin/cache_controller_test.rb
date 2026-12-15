@@ -1,6 +1,6 @@
 require "test_helper"
 
-# The Advanced → Cache page's three buttons. The test environment's cache is a
+# The Advanced → Cache page's two buttons. The test environment's cache is a
 # null store, so each test swaps in a memory store to see the writes.
 class Admin::CacheControllerTest < ActionDispatch::IntegrationTest
   include Devise::Test::IntegrationHelpers
@@ -18,21 +18,13 @@ class Admin::CacheControllerTest < ActionDispatch::IntegrationTest
     Rails.cache = original
   end
 
-  test "create_entry writes the key and value" do
-    with_cache { post "/admin/cache/create_entry", params: { cache_key: " greeting ", cache_value: "hello" } }
-
-    assert_redirected_to "/admin/cache"
-    assert_equal "hello", @cache.read("greeting")
-    follow_redirect!
-    assert_select ".flash_notice", text: /Cached 'greeting'/
-  end
-
-  test "create_entry refuses a blank key" do
-    with_cache { post "/admin/cache/create_entry", params: { cache_key: "  ", cache_value: "hello" } }
-
-    assert_redirected_to "/admin/cache"
-    follow_redirect!
-    assert_select ".flash_alert", text: /Key cannot be blank/
+  # It wrote any key and value into the production cache, by hand; that's
+  # not something the cache is for, so the form and its route are gone.
+  test "no form to add a cache entry" do
+    assert_no_route :post, "/admin/cache/create_entry"
+    get "/admin/cache"
+    assert_response :success
+    assert_select "input[name=cache_value]", 0
   end
 
   test "delete_entry removes only that key" do

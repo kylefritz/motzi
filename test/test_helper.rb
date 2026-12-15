@@ -17,6 +17,7 @@ require_relative "support/vcr_setup"
 require_relative "support/stripe_stubs"
 require_relative "support/test_db_lock"
 require_relative "support/route_assertions"
+require_relative "support/model_helpers"
 
 # Held until the process (and its forked workers) exit.
 TEST_DB_LOCK = TestDbLock.acquire!(ActiveRecord::Base.connection_db_config.database)
@@ -53,6 +54,7 @@ class ActiveSupport::TestCase
 
   # Setup all fixtures in test/fixtures/*.yml for all tests in alphabetical order.
   fixtures :all
+  include ModelHelpers
 
   # Add more helper methods to be used by all tests here...
 

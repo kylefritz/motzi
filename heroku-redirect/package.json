@@ -1,0 +1,12 @@
+{
+  "name": "motzibread-heroku-redirect",
+  "private": true,
+  "description": "Redirects motzibread.herokuapp.com to motzibread.com",
+  "main": "index.js",
+  "engines": {
+    "node": "22.x"
+  },
+  "scripts": {
+    "start": "node index.js"
+  }
+}

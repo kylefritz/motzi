@@ -2,6 +2,7 @@ ActiveAdmin.register Ahoy::Visit, as: "Visit" do
   menu parent: "Advanced", priority: 9
 
   actions :index, :show
+  includes :user # the User column; without it, one query per row
 
   config.sort_order = "started_at_desc"
 
