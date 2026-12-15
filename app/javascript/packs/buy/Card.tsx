@@ -11,6 +11,8 @@ import type {
 } from "@stripe/stripe-js";
 import { formatMoney } from "accounting";
 
+import { reportException } from "../../lib/errorReporter";
+
 import type {
   PaymentSubmission,
   PendingResponse,
@@ -26,6 +28,9 @@ export const PAYMENT_RECEIVED_MESSAGE =
   "Payment received, we're finishing your order. Check your email or reload the page in a minute.";
 // Waits between retries of that post (tests shorten them).
 export const resumeRetry = { delaysMs: [1000, 2000, 4000] };
+// Stripe.js or the post threw instead of answering with an error
+export const PAYMENT_FAILED_MESSAGE =
+  "Something went wrong with your payment. Please try again, or reload the page.";
 
 // The server answers a card that needs 3D Secure with the intent's client
 // secret instead of the order; we finish it here and post again.
@@ -204,6 +209,10 @@ export default function Card({
     setWaitingOnStripe(true);
     try {
       showOutcome(await payWithElements());
+    } catch (err) {
+      console.error("card payment threw", err);
+      reportException(err, { kind: "card_payment" });
+      showOutcome({ error: PAYMENT_FAILED_MESSAGE });
     } finally {
       setWaitingOnStripe(false);
     }
@@ -233,6 +242,15 @@ export default function Card({
         event.paymentFailed({ reason: "fail" });
       }
       showOutcome(outcome);
+    } catch (err) {
+      console.error("wallet payment threw", err);
+      reportException(err, { kind: "wallet_payment" });
+      try {
+        event.paymentFailed({ reason: "fail" }); // close the sheet if open
+      } catch {
+        /* the sheet had already closed */
+      }
+      showOutcome({ error: PAYMENT_FAILED_MESSAGE });
     } finally {
       setWaitingOnStripe(false);
     }

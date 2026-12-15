@@ -1,4 +1,10 @@
-// Date helpers for pickup days and deadlines, in the browser's local zone.
+// Date helpers for pickup days and deadlines, in the bakery's own clock.
+//
+// The server sends every time with the shop's UTC offset
+// ("2026-12-17T15:00:00.000-05:00"). setZone keeps that offset, so a member
+// whose phone is set to another zone still reads "pickup after 3p" and the
+// right weekday, not their local time (the builder's shopTime does the same).
+// Comparisons with now go through toMillis, which the zone doesn't change.
 //
 // Locale is pinned to en-US: callers switch on English weekday names
 // (shortDay) and the UI copy is English, so a browser set to another
@@ -6,7 +12,7 @@
 import { DateTime } from "luxon";
 
 export function parse(iso: string): DateTime {
-  return DateTime.fromISO(iso, { locale: "en-US" });
+  return DateTime.fromISO(iso, { setZone: true, locale: "en-US" });
 }
 
 /** "Wednesday" */

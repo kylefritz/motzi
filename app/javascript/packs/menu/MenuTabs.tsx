@@ -245,8 +245,15 @@ export default function MenuTabs({
         />
       )}
 
-      {active === "regular" && regularMenu && (
-        <div role="tabpanel" id="panel-regular" aria-labelledby="tab-regular">
+      {/* Every panel stays mounted and the others are hidden, so switching
+          tabs keeps each one's cart, comments and price in progress. */}
+      {regularMenu && (
+        <div
+          role="tabpanel"
+          id="panel-regular"
+          aria-labelledby="tab-regular"
+          hidden={active !== "regular"}
+        >
           <Layout
             handleCreateOrder={handleCreateRegularOrder}
             isEditingOrder={isEditingOrder}
@@ -268,8 +275,13 @@ export default function MenuTabs({
         </div>
       )}
 
-      {active === "holiday" && holidayMenu && (
-        <div role="tabpanel" id="panel-holiday" aria-labelledby="tab-holiday">
+      {holidayMenu && (
+        <div
+          role="tabpanel"
+          id="panel-holiday"
+          aria-labelledby="tab-holiday"
+          hidden={active !== "holiday"}
+        >
           <HolidayMenuTab
             handleCreateOrder={handleCreateHolidayOrder}
             menu={holidayMenu}
@@ -279,7 +291,6 @@ export default function MenuTabs({
         </div>
       )}
 
-      {/* kept mounted, so switching tabs doesn't lose a pizza order in progress */}
       {pizza && (
         <div
           role="tabpanel"

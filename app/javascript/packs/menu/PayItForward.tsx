@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 
 import Price from "./Price";
+import { PAY_IT_FORWARD_ID } from "./creditSplit";
 
 type PayItForwardProps = {
   id?: number;
@@ -17,7 +18,7 @@ type PayItForwardProps = {
 };
 
 export default function PayItForward({
-  id = -1,
+  id = PAY_IT_FORWARD_ID,
   name = "Pay it forward",
   description = "This purchase supports someone else in need.",
   price = 5,

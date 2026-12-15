@@ -63,3 +63,26 @@ test("No tip is the selected choice until a tip is added", () => {
 test("applyTip keeps dollar tips in whole cents", () => {
   expect(applyTip(0.14, "$1")).toBe(1.14); // 0.14 + 1 is 1.1400000000000001
 });
+
+// $1/$3/$5 under $10, 5/10/15% from $10: a tip from the old set mustn't stay
+// on the total with no button showing it.
+test("a tip goes back to No tip when the total crosses $10", async () => {
+  const user = userEvent.setup();
+  let applied = null as string | null;
+  function Checkout({ price }: { price: number }) {
+    const [tip, setTip] = React.useState<string | null>(null);
+    applied = tip;
+    return <Tip price={price} tip={tip} onTip={setTip} />;
+  }
+
+  const { getByRole, rerender } = render(<Checkout price={5} />);
+  await user.click(getByRole("button", { name: "$3" }));
+  expect(applied).toBe("$3");
+
+  rerender(<Checkout price={12} />);
+  expect(applied).toBeNull();
+  expect(getByRole("button", { name: "No tip" }).className).toContain(
+    "btn-primary"
+  );
+  expect(applyTip(12, applied)).toBe(12);
+});

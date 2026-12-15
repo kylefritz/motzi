@@ -18,7 +18,9 @@ import {
   editTotal,
   joinAnd,
   numberWord,
+  orderTotals,
   pieCredits,
+  pieDollars,
 } from "menu/pizza/logic";
 
 // Pizza night, Thursday 12/10: 6:00–6:30 in 10-minute slots of 2 (#449, #489)
@@ -276,6 +278,28 @@ test("a card edit keeps what was paid for the pies it already had", () => {
   ).toBe(63);
   // nothing paid for: today's prices
   expect(editTotal([pie(1, 100, [1, 2])], risen, modifiers, [])).toBe(38);
+});
+
+// Dollars in floats pick up a stray fraction of a cent (4.35 + 2.10 is
+// 6.449999999999999), which went to the server as the price, and could make
+// an unchanged card edit read as more than was paid (1.10 + 2.20 > 3.30).
+test("pie and order dollars are whole cents", () => {
+  const { items, modifiers } = pizzaJson();
+  const priced = items.map((i) => (i.id === 100 ? { ...i, price: 4.35 } : i));
+  const topped = modifiers.map((m) => (m.id === 1 ? { ...m, price: 2.1 } : m));
+  const pie = { key: 1, itemId: 100, modifierIds: [1] };
+  expect(pieDollars(pie, priced, topped)).toBe(6.45);
+  expect(orderTotals([pie, { ...pie, key: 2 }], priced, topped).dollars).toBe(
+    12.9
+  );
+
+  const cheap = items.map((i) => (i.id === 100 ? { ...i, price: 1.1 } : i));
+  const cheapTop = modifiers.map((m) =>
+    m.id === 1 ? { ...m, price: 2.2 } : m
+  );
+  const total = editTotal([pie], cheap, cheapTop, []);
+  expect(total).toBe(3.3);
+  expect(total > 3.3).toBe(false); // OrderForm: overPaid is total > paid
 });
 
 test("shows the week's pies and the oven note", async () => {
