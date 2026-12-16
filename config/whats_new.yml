@@ -26,6 +26,8 @@ entries:
     audience: chefs
     href: /
     highlight: nav-pizza-orders
+    prs: [ 618 ]
+    landed_by: [ kylefritz ]
 
   - date: 2026-12-15
     title: Move someone's pickup to the next day
