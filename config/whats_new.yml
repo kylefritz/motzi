@@ -27,7 +27,7 @@ entries:
     href: /admin
     example: movable_pickup_list
     highlight: pickup-move
-    prs: [ ]
+    prs: [ 616 ]
     landed_by: [ kylefritz ]
 
   - date: 2026-12-15
