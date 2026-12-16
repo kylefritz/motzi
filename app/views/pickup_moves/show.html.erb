@@ -1,0 +1,29 @@
+<% content_for :title, "Move your pickup" %>
+<div class="text-center mt-4 mb-4" id="pickup-move">
+  <% if @to_label %>
+    <h1>Can't make it <%= @from.strftime("%A") %>?</h1>
+    <p class="mt-3" style="font-size: 1.1rem;">
+      We'll hold your order for <strong><%= @to_label %></strong> instead.
+    </p>
+    <ul class="list-unstyled mt-3" style="font-size: 1.05rem;">
+      <% @move.order_items.reject(&:pay_it_forward?).each do |oi| %>
+        <li><%= oi.quantity %>x <%= oi.display_name %></li>
+      <% end %>
+    </ul>
+    <%= button_to "Pick up #{@to_label} instead", pickup_move_path,
+                  params: { token: params[:token] }, class: "btn btn-primary mt-3" %>
+    <p class="mt-4"><a href="/menu">Never mind, I'll come <%= @from.strftime("%A") %></a></p>
+  <% elsif @move.order_items.empty? %>
+    <h1>Nothing to move</h1>
+    <p class="mt-3" style="font-size: 1.1rem;">
+      There's no pickup for you on <%= @from.strftime("%A %-m/%-d") %> anymore. If it's already moved, you're all set.
+    </p>
+    <a href="/menu" class="btn btn-primary mt-3">Go to the menu</a>
+  <% else %>
+    <h1>This is the last pickup of the week</h1>
+    <p class="mt-3" style="font-size: 1.1rem;">
+      There's no later pickup day to move to. Reply to your reminder email and we'll sort it out.
+    </p>
+    <a href="/menu" class="btn btn-primary mt-3">Go to the menu</a>
+  <% end %>
+</div>

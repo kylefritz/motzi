@@ -47,6 +47,16 @@
           <% end %>
         </mj-table>
 
+        <%# ── Can't make it today? (#608) ── %>
+        <% if @move_url %>
+        <mj-text padding="20px 0 8px 0" font-size="15px" line-height="1.6" color="#2E2927">
+          Can't make it today? We can hold your order for <strong><%= @move_label %></strong>.
+        </mj-text>
+        <mj-button href="<%= @move_url %>" align="left" padding="0" background-color="#ffffff" color="#352C63" border="1.5px solid #352C63" border-radius="4px" font-size="14px" inner-padding="10px 18px">
+          Pick up <%= @move_label %> instead
+        </mj-button>
+        <% end %>
+
         <mj-divider border-color="#FFECD6" border-width="1px" padding="20px 0 16px 0" />
 
         <%= render partial: "menu_mailer/credits_remaining", formats: [:html] %>

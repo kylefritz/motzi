@@ -7,6 +7,14 @@ class ReminderMailer < ApplicationMailer
     @user = params[:user]
     @order_items = params[:order_items]
 
+    # "Can't make it today?" (#608): a link to move the pickup to the next
+    # day, unless today is the menu's last pickup day of the week
+    pickup_day = params[:pickup_day]
+    if pickup_day && PickupMove.new(user: @user, date: pickup_day.pickup_at.to_date).possible?
+      @move_label = PickupMove.label([ PickupMove.next_day(pickup_day) ])
+      @move_url = pickup_move_url(token: PickupMove.token_for(@user, pickup_day))
+    end
+
     mail(to: %("#{@user.name}" <#{@user.email}>),
          cc: @user.additional_email,
          subject: "Pick up #{Setting.shop.name} today!") do |format|

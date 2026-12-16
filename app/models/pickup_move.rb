@@ -23,6 +23,33 @@ class PickupMove
     dates.one? ? dates.first.strftime("%a %-m/%-d") : "the next day"
   end
 
+  # The member's own link from the pickup reminder email (#608): "Can't make
+  # it today?" A signed token names the member and the date, and stops
+  # working when that date is over. It only opens a page that asks first, so
+  # a mail scanner following the link moves nothing.
+  TOKEN_PURPOSE = :pickup_move
+
+  def self.verifier
+    Rails.application.message_verifier(TOKEN_PURPOSE)
+  end
+
+  def self.token_for(user, pickup_day)
+    date = pickup_day.pickup_at.to_date
+    verifier.generate({ "u" => user.id, "d" => date.iso8601 },
+                      purpose: TOKEN_PURPOSE, expires_at: date.in_time_zone.end_of_day)
+  end
+
+  # The PickupMove a token names, or nil when it's bad or expired.
+  def self.from_token(token)
+    data = verifier.verified(token.to_s, purpose: TOKEN_PURPOSE)
+    return nil unless data.is_a?(Hash)
+
+    user = User.find_by(id: data["u"])
+    user && new(user: user, date: Date.iso8601(data["d"]))
+  rescue ArgumentError, Date::Error
+    nil
+  end
+
   attr_reader :user, :date
 
   def initialize(user:, date:)
