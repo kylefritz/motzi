@@ -334,6 +334,26 @@ test("the purple band holds the shared Title: name and pickup schedule", async (
   expect(document.getElementById("menu-name")).toBeNull();
   expect(band.contains(heading)).toBe(true);
   expect(band.contains(schedule)).toBe(true);
+  // no note, no empty note box
+  expect(screen.queryByTestId("pizza-note")).toBeNull();
+});
+
+test("the week's description sits inside the purple band, under the schedule (#611)", async () => {
+  await renderTab({
+    ...response,
+    menu: { ...response.menu!, menuNote: "Weekly pizza takeout by Ez." },
+  });
+  const band = screen.getByTestId("pizza-band");
+  const note = screen.getByTestId("pizza-note");
+  expect(band.contains(note)).toBe(true);
+  expect(note.textContent).toContain("Weekly pizza takeout by Ez.");
+  expect(note.getAttribute("data-whats-new")).toBe("pizza-note-in-band");
+  // once, and after the schedule
+  expect(document.querySelectorAll(".bakers-note")).toHaveLength(1);
+  const schedule = document.getElementById("pizza-deadline")!;
+  expect(
+    schedule.compareDocumentPosition(note) & Node.DOCUMENT_POSITION_FOLLOWING
+  ).toBeTruthy();
 });
 
 test("time first: pies stay locked until a time is picked", async () => {

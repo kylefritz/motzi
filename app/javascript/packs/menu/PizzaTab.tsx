@@ -1,6 +1,7 @@
 // The Pizza tab on /menu (#489), which replaced the standalone /pizza page
 // (#449). /pizza now redirects to /menu#pizza. In order: the menu title and
-// pickup schedule (the same Title as the Bread and Holiday tabs), this week's
+// pickup schedule (the same Title as the Bread and Holiday tabs) with the
+// week's description under it in the purple band, this week's
 // pies, the "hot from the oven" note, then ordering time first (see
 // pizza/OrderForm). Before the week's menu is emailed it shows the pies and
 // when orders open; admins can always order, to test. A booked order can be
@@ -126,9 +127,17 @@ export default function PizzaTab({ data, uid, onData }: Props) {
           variant="band"
           open={menu.inService}
         />
+        {/* the week's description sits in the band, under the schedule
+            (Maya & Russell, #611) */}
+        {menu.menuNote && (
+          <S.BandNote
+            data-testid="pizza-note"
+            data-whats-new="pizza-note-in-band"
+          >
+            <BakersNote note={menu.menuNote} />
+          </S.BandNote>
+        )}
       </S.Band>
-
-      {menu.menuNote && <BakersNote note={menu.menuNote} />}
 
       {/* ordering during service: the chef's note (menus.service_note) */}
       {menu.inService && (

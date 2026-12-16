@@ -48,6 +48,28 @@ export const Band = styled.div`
   }
 `;
 
+// The week's description (the menu note) inside the purple band: white
+// text with a hairline above it, links underlined and white
+export const BandNote = styled.div`
+  border-top: 1px solid rgba(255, 255, 255, 0.35);
+  padding-top: 10px;
+  margin-top: 4px;
+  text-align: center;
+  .bakers-note {
+    color: white;
+    font-size: 0.9rem;
+    line-height: 1.45;
+  }
+  .bakers-note p:last-child {
+    margin-bottom: 0;
+  }
+  a,
+  a:hover {
+    color: white;
+    text-decoration: underline;
+  }
+`;
+
 export const Section = styled.section`
   display: flex;
   flex-direction: column;
