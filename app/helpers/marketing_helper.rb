@@ -93,6 +93,20 @@ module MarketingHelper
     link_to(holiday.name, "/menu##{slug.presence || 'holiday'}", class: "marketing-nav-holiday")
   end
 
+  # "Pizza Orders" in the nav while the week's pizza night is taking orders
+  # (Maya, 12/16: more eyes for Ezra from casual visitors). Nothing before
+  # launch (Setting.preorders_public), before the week's menu email opens it,
+  # or once it's closed to members (a night still taking orders during
+  # service counts as open).
+  def pizza_menu_link
+    return nil unless Setting.preorders_public?
+
+    pizza = Menu.current_preorder
+    return nil if pizza.nil? || pizza.not_open_yet? || pizza.closed_to_members?
+
+    link_to("Pizza Orders", "/menu#pizza", class: "marketing-nav-pizza", "data-whats-new": "nav-pizza-orders")
+  end
+
   # Subscription blurb derived from the same CreditBundle rows the sign-up
   # purchase flow charges, so marketing copy can't drift from checkout.
   # A bundle saved before credits and breads per week had to be positive

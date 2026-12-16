@@ -44,6 +44,42 @@ class MarketingHelperTest < ActionView::TestCase
     holiday&.destroy
   end
 
+  test "pizza_menu_link links to the Pizza tab while the pizza night takes orders" do
+    with_preorders_public do
+      email_pizza_week_menu!
+      travel_to Time.zone.parse("2026-12-09 10:00") do
+        link = pizza_menu_link
+        assert_match "Pizza Orders", link
+        assert_match %(href="/menu#pizza"), link
+      end
+    end
+  end
+
+  test "pizza_menu_link is nil before the week's menu email opens it" do
+    with_preorders_public do
+      travel_to Time.zone.parse("2026-12-09 10:00") do
+        assert_nil pizza_menu_link
+      end
+    end
+  end
+
+  test "pizza_menu_link is nil once the pizza night is closed" do
+    with_preorders_public do
+      email_pizza_week_menu!
+      travel_to Time.zone.parse("2026-12-11 10:00") do
+        assert_nil pizza_menu_link
+      end
+    end
+  end
+
+  test "pizza_menu_link is nil before launch" do
+    Setting.preorders_public = false
+    email_pizza_week_menu!
+    travel_to Time.zone.parse("2026-12-09 10:00") do
+      assert_nil pizza_menu_link
+    end
+  end
+
   test "subscription_option derives copy from the bundle" do
     weekly = credit_bundles(:mo6_weekly)
     assert_equal "$169 for 26 credits ($6.50 per loaf). This is one loaf of bread every week for six months.",
@@ -70,5 +106,14 @@ class MarketingHelperTest < ActionView::TestCase
     assert_equal "$10 for 0 credits", strip_tags(subscription_option(bundle))
     bundle = CreditBundle.new(credits: 10, price: 10, breads_per_week: 0)
     assert_equal "$10 for 10 credits", strip_tags(subscription_option(bundle))
+  end
+
+  private
+
+  def with_preorders_public
+    Setting.preorders_public = true
+    yield
+  ensure
+    Setting.preorders_public = false
   end
 end

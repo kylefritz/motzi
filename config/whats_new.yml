@@ -17,6 +17,18 @@
 #   screenshots: optional; webp files in config/whats_new/screenshots/<title-key>/, each with alt
 
 entries:
+  - date: 2026-12-16
+    title: Pizza Orders in the site's menu bar
+    body: >-
+      While the week's pizza night is taking orders, motzibread.com's menu bar has a "Pizza Orders"
+      link next to Order, so anyone browsing the site can find the Pizza tab. It goes away once
+      ordering closes and comes back when the next week's menu goes out.
+    audience: chefs
+    href: /
+    highlight: nav-pizza-orders
+    prs: [ 618 ]
+    landed_by: [ kylefritz ]
+
   - date: 2026-12-15
     title: Move someone's pickup to the next day
     body: >-
