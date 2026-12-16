@@ -92,6 +92,7 @@ export type ErrorEventRequest = {
 };
 
 export type MenuResponse = {
+  release: string | null;
   menu: {
     id: number;
     name: string;
