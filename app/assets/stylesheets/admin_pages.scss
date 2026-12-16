@@ -504,6 +504,24 @@ body.active_admin ul.ap-pickup {
     margin: 0;
   }
 }
+// "Move to Thu 12/18" under a member's items (#608): quiet, so it isn't
+// mistaken for "Picked up"
+.ap-pickup-move {
+  margin-top: 6px;
+
+  form {
+    display: inline;
+  }
+}
+body.active_admin .ap-btn.ap-move {
+  min-height: 32px;
+  padding: 0 10px;
+  color: $soft;
+  font-size: 13px;
+}
+.ap-picked .ap-pickup-move {
+  display: none;
+}
 body.active_admin .ap-pick {
   @include stamp(14px);
   flex: 0 0 auto;

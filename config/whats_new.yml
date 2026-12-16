@@ -18,6 +18,19 @@
 
 entries:
   - date: 2026-12-15
+    title: Move someone's pickup to the next day
+    body: >-
+      When someone asks to come a day later, tap "Move to …" under their items on the pickup list.
+      Their order moves to the next pickup day, so they show up on that day's list, and their member
+      page notes the move. There's no move on the last pickup day of the week.
+    audience: admins
+    href: /admin
+    example: movable_pickup_list
+    highlight: pickup-move
+    prs: [ 616 ]
+    landed_by: [ kylefritz ]
+
+  - date: 2026-12-15
     title: "Pizza tab: the description is in the purple box"
     body: >-
       The week's "Note for customers" now shows inside the purple Pizza Mazone box on the Pizza tab,

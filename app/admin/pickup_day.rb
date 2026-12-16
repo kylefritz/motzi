@@ -34,6 +34,27 @@ ActiveAdmin.register PickupDay do
     end
   end
 
+  # "Move to Thu 12/18" on a member's pickup list row (#608): their items for
+  # this date go to the next pickup day of each menu. Noted on their page.
+  member_action :move_to_next_day, method: :post do
+    user = User.find(params.require(:user_id))
+    move = PickupMove.new(user: user, date: resource.pickup_at.to_date)
+    label = move.label
+    from = resource.pickup_at.strftime("%a %-m/%-d")
+    unusual = move.move!
+
+    note = "Moved #{user.name}'s pickup from #{from} to #{label} (pickup list)"
+    ActiveAdmin::Comment.create(body: note, namespace: "admin", resource: user, author: current_admin_user)
+
+    notice = "Moved #{user.name} to #{label}. They're on that day's pickup list now."
+    if unusual.any?
+      notice += " #{unusual.to_sentence} #{unusual.one? ? "isn't" : "aren't"} on that day's menu, so check you'll have #{unusual.one? ? 'it' : 'them'}."
+    end
+    redirect_to admin_pickup_day_path(resource), notice: notice
+  rescue PickupMove::Error, ArgumentError => e
+    redirect_to admin_pickup_day_path(resource), alert: e.message
+  end
+
   controller do
     def update
       update! { admin_menu_path(resource.menu_id, anchor: "preorder-setup") }
@@ -103,6 +124,11 @@ ActiveAdmin.register PickupDay do
     previous_day = neighbors.select { |pd| pd.pickup_at.to_date < date }.last
     next_day = neighbors.find { |pd| pd.pickup_at.to_date > date }
 
+    # "Move to Thu 12/18" (#608): where each of today's days moves to, nil on
+    # a menu's last day of the week and for pizza nights
+    move_to = pickup_days.to_h { |pd| [ pd.id, PickupMove.next_day(pd) ] }
+    move_highlighted = false
+
     div class: "ap-pickup-head" do
       div class: "ap-daynav ap-screen-only" do
         if previous_day
@@ -169,6 +195,21 @@ ActiveAdmin.register PickupDay do
                   comments[user].each do |order|
                     div class: "ap-pickup-comment" do
                       text_node order.comments_html
+                    end
+                  end
+                  targets = order_items.map { |oi| move_to[oi.pickup_day_id] }
+                  if targets.all?
+                    label = PickupMove.label(targets.uniq)
+                    who = user.first_name.presence || user.name
+                    # What's New "Show me" pulses the first one
+                    attrs = { class: "ap-pickup-move" }
+                    attrs.merge!("data-whats-new": "pickup-move") unless move_highlighted
+                    move_highlighted = true
+                    div attrs do
+                      text_node button_to("Move to #{label}", move_to_next_day_admin_pickup_day_path(pickup_day, user_id: user.id),
+                                          class: "ap-btn ap-btn-plain ap-move",
+                                          form: { class: "ap-move-form" },
+                                          data: { confirm: "Move #{who}'s pickup to #{label}? They'll show up on that day's list." })
                     end
                   end
                 end

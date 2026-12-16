@@ -112,6 +112,14 @@ class WhatsNewTest < ActiveSupport::TestCase
     menus(:week1).pickup_days.create!(pickup_at: 2.days.from_now, order_deadline_at: 1.day.from_now) # nobody ordered
     assert_equal "/admin/pickup_days/#{soon.id}", WhatsNewExamples.new(users(:kyle)).href_for(list)
 
+    # a pickup list with a later day to move people to (#608): soon is
+    # week1's last day, so the latest earlier day with a next day
+    movable = entry(example: "movable_pickup_list", href: "/admin")
+    href = WhatsNewExamples.new(users(:kyle)).href_for(movable)
+    day = PickupDay.unscoped.find(href.split("/").last)
+    assert PickupMove.next_day(day), "#{day.pickup_at} has a next day"
+    assert_not_equal soon, day
+
     # a holiday order paid partly with credits (none in the fixtures until one is)
     mixed = entry(example: "mixed_order", href: "/admin/orders")
     assert_nil WhatsNewExamples.new(users(:kyle)).href_for(mixed)
