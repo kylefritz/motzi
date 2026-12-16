@@ -3,6 +3,7 @@
   <nav class="marketing-nav">
     <a href="/menu">Order</a>
     <%= holiday_menu_link %>
+    <%= pizza_menu_link %>
     <%# the pages that aren't hidden, then pages an admin added to the nav (MarketingPage) %>
     <% marketing_nav_pages(:nav).each do |nav_page| %>
       <a href="<%= nav_page.path %>"><%= nav_page.title %></a>
