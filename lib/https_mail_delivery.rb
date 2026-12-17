@@ -109,10 +109,10 @@ class HttpsMailDelivery
 
     providers.each_with_index do |provider, i|
       return send_with(provider, mail)
-    rescue RecipientSuppressed => e
-      raise unless single_recipient?(mail) # unknown which one: fail over below
-      return skip_suppressed(provider, mail, e)
     rescue *FAILOVER_ERRORS => e
+      # to several addresses we can't tell which was refused, so it fails over
+      return skip_suppressed(provider, mail, e) if e.is_a?(RecipientSuppressed) && single_recipient?(mail)
+
       backup = providers[i + 1]
       raise if backup.nil?
 
