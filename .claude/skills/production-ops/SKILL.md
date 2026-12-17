@@ -66,6 +66,13 @@ refuses a message or can't be reached, the other configured providers are tried 
 warning, and `Ahoy::Message#provider` records which one sent it. Production delivers only when at
 least one is configured (`HttpsMailDelivery.any_provider?`).
 
+A **suppressed recipient** (Cloudflare code 10205: the address bounced or marked us as spam) is
+not a failover: for a one-address message nothing is sent, a warning is logged ("skipped
+suppressed recipient"), the Ahoy message's provider is `suppressed`, and `User.mail_suppressed!`
+turns off that member's weekly menu and reminder emails with a system comment on their admin
+page. A message to several addresses still fails over (Cloudflare doesn't say which one it
+refused). Find them with `Ahoy::Message.where(provider: "suppressed")`.
+
 motzibread.com is onboarded to Email Sending (records on `cf-bounce.motzibread.com`, read-only in
 DNS). Inbound mail stays on Google Workspace (root MX). DMARC is `p=none` with reports in
 Cloudflare's DMARC Management (dash → motzibread.com → Email → DMARC Management); tighten to

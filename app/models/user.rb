@@ -140,6 +140,28 @@ class User < ApplicationRecord
     end
   end
 
+  BULK_EMAIL_FLAGS = %i[receive_weekly_menu receive_havent_ordered_reminder receive_day_of_reminder].freeze
+
+  # The mail service refused this address: it bounced or marked us as spam, so
+  # the provider suppresses it (HttpsMailDelivery). Stop sending it the bulk
+  # emails (weekly menu and reminders) and leave a comment on the member's
+  # admin page saying why, so staff can fix the address. Returns the member
+  # whose emails were turned off, or nil (no member, or already off).
+  def self.mail_suppressed!(address, provider:, subject: nil)
+    user = find_by(email: address.to_s.strip.downcase)
+    return if user.nil? || BULK_EMAIL_FLAGS.none? { |flag| user[flag] }
+
+    user.update!(BULK_EMAIL_FLAGS.index_with(false))
+    ActiveAdmin::Comment.create!(
+      namespace: "admin", resource: user, author: User.system,
+      body: "Turned off the weekly menu and reminder emails: #{provider} refused to deliver to #{user.email} " \
+            "because the address bounced or marked our email as spam (suppressed)" \
+            "#{" while sending \"#{subject}\"" if subject.present?}. Fix the address, or check with them, " \
+            "before turning emails back on."
+    )
+    user
+  end
+
   # --- Customers without an email (pizza comps) ---
   #
   # The kitchen can comp pizza for someone who never gave an email. They still
