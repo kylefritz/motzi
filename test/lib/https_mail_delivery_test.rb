@@ -294,6 +294,22 @@ class HttpsMailDeliveryTest < ActiveSupport::TestCase
     assert_match "Make your selection soon!", comment.body
   end
 
+  test "a tracked email to a suppressed address saves suppressed on its ahoy message" do
+    ActionMailer::Base.add_delivery_method :https_api_test, HttpsMailDelivery, **RESEND_SETTINGS
+    previous = ConfirmationMailer.delivery_method
+    ConfirmationMailer.delivery_method = :https_api_test
+    stub_request(:post, CLOUDFLARE).to_return(status: 400, body: SUPPRESSED_BODY)
+    order = orders(:adrian_week1) # one address (Kyle's fixture also has an additional email)
+
+    ConfirmationMailer.with(order: order).order_email.deliver_now
+
+    assert_not_requested :post, RESEND
+    assert Ahoy::Message.last.sent_via_suppressed?
+    assert_not order.user.reload.receive_weekly_menu
+  ensure
+    ConfirmationMailer.delivery_method = previous
+  end
+
   test "a second suppressed send to the same member doesn't add another comment" do
     member = users(:adrian)
     stub_request(:post, CLOUDFLARE).to_return(status: 400, body: SUPPRESSED_BODY)
