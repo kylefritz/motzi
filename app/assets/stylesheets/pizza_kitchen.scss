@@ -1021,10 +1021,21 @@ textarea.pk-input {
   overflow: hidden;
   min-width: 0;
 }
+.pk-label > * {
+  flex-shrink: 0;
+}
 .pk-label-top {
   display: flex;
   justify-content: space-between;
-  align-items: baseline;
+  align-items: flex-start;
+}
+// Day over pie count, in the top-right corner beside the time
+.pk-label-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  padding-top: 0.04in;
+  line-height: 1.2;
 }
 .pk-label-time {
   font-family: $accent;
@@ -1056,11 +1067,23 @@ textarea.pk-input {
   font-size: 11pt;
   line-height: 1.25;
 }
+// A note can be long: it shrinks into the space left and ends in "…"
+// after a few lines instead of pushing the name and pizza off the label.
 .pk-label-note {
   font-style: italic;
+  flex-shrink: 1;
+  min-height: 0;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}
+.pk-label-note-long {
+  font-size: 9.5pt;
+  line-height: 1.2;
 }
 .pk-label-count {
-  margin-top: auto;
   font-family: $accent;
   font-size: 10pt;
   letter-spacing: 0.08em;
@@ -1086,6 +1109,13 @@ textarea.pk-input {
   .pk-label-note {
     font-size: 14pt;
   }
+  .pk-label-note {
+    -webkit-line-clamp: 6;
+    line-clamp: 6;
+  }
+  .pk-label-note-long {
+    font-size: 12pt;
+  }
   .pk-label-count {
     font-size: 12pt;
   }
@@ -1108,6 +1138,9 @@ textarea.pk-input {
   .pk-label-pizza {
     font-size: 10pt;
   }
+  .pk-label-meta {
+    padding-top: 0;
+  }
   .pk-label-toppings,
   .pk-label-note {
     font-size: 8.5pt;
@@ -1115,6 +1148,9 @@ textarea.pk-input {
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+  .pk-label-note {
+    display: block;
   }
   .pk-label-count {
     font-size: 7.5pt;

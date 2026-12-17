@@ -38,13 +38,16 @@
       <div class="pk-label">
         <div class="pk-label-top">
           <span class="pk-label-time"><%= label.time %></span>
-          <span class="pk-label-day"><%= label.day %></span>
+          <span class="pk-label-meta">
+            <span class="pk-label-day"><%= label.day %></span>
+            <span class="pk-label-count"><%= label.count %></span>
+          </span>
         </div>
         <span class="pk-label-name"><%= label.name %></span>
         <span class="pk-label-pizza"><%= label.pizza %></span>
         <span class="pk-label-toppings"><%= label.toppings %></span>
-        <% if label.note %><span class="pk-label-note">Note: <%= label.note %></span><% end %>
-        <span class="pk-label-count"><%= label.count %></span>
+        <%# A long note gets smaller type; past a few lines it ends in "…" rather than push the name off %>
+        <% if label.note %><span class="pk-label-note<%= " pk-label-note-long" if label.note.length > 90 %>">Note: <%= label.note %></span><% end %>
       </div>
     <% end %>
   </div>

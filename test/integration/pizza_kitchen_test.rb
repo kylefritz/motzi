@@ -635,9 +635,10 @@ class PizzaKitchenTest < ActionDispatch::IntegrationTest
 
     get "/admin/pizza/labels", params: { day: @day.id }
     labels = css_select(".pk-label").map { |l| l.text.squish }
-    assert_equal "6:10p Thu 12/10 Laura F. Plain Red Pizza + Pepperoni, Extra basil Note: extra crispy Pie 1 of 2", labels[0]
+    assert_equal "6:10p Thu 12/10 Pie 1 of 2 Laura F. Plain Red Pizza + Pepperoni, Extra basil Note: extra crispy", labels[0]
     assert_match "Pie 2 of 2", labels[1]
-    assert_equal "6:40p Thu 12/10 Jess S. Sweet & Spicy Pizza No toppings Pie 1 of 1", labels[2]
+    assert_equal "6:40p Thu 12/10 Pie 1 of 1 Jess S. Sweet & Spicy Pizza No toppings", labels[2]
+    assert_select ".pk-label-note-long", 0
 
     assert_equal [ "Avery 5163 (2 × 4 in, 10/sheet)", "Avery 5164 (3⅓ × 4 in, 6/sheet)", "Avery 5162 (1⅓ × 4 in, 14/sheet)" ],
                  css_select("select[name=sheet] option").map { |o| o.text.strip }
@@ -645,6 +646,16 @@ class PizzaKitchenTest < ActionDispatch::IntegrationTest
     assert_match "Using a different label sheet? Ask Kyle to add it.", response.body
     assert_match "grid-auto-rows: 2.0in", response.body
     assert_match "column-gap: 0.1875in", response.body
+  end
+
+  # Ask Kyle #2: a long note overflowed the 2" label and pushed the name off it.
+  test "labels: a long note gets the smaller, clamped style" do
+    note = "It's a birthday, so please cut it into 12 small slices instead of 8, and no basil on half. Thank you!"
+    place_order!(user: users(:ljf), time: "18:10", lines: [ [ :plain_red, [], 1 ] ], comments: note)
+    sign_in @chef
+    get "/admin/pizza/labels", params: { day: @day.id }
+    assert_select ".pk-label-note.pk-label-note-long", text: "Note: #{note}"
+    assert_select ".pk-label-top .pk-label-count", "Pie 1 of 1"
   end
 
   test "labels fill a new sheet after the last one is full" do
