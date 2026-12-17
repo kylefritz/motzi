@@ -18,6 +18,19 @@
 
 entries:
   - date: 2026-12-17
+    title: Long order notes fit on the pizza labels
+    body: >-
+      A customer's note no longer pushes their name off a printed box label. The pie count moved up
+      beside the date, a long note prints a little smaller, and a really long one ends in "…" after a
+      few lines (the full note is still on the order).
+    audience: chefs
+    href: /admin/pizza/tonight
+    highlight: pizza-labels
+    screenshots:
+      - file: labels.webp
+        alt: A sheet of 2 by 4 inch pizza labels with sample orders, short and long notes all fitting
+
+  - date: 2026-12-17
     title: Pizza confirmation emails lead with the pickup time
     body: >-
       A pizza order's confirmation now opens with "See you Thursday 12/17 at 6:50pm!", says where to
