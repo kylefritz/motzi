@@ -225,27 +225,11 @@ class Order < ApplicationRecord
       pay_it_forwards = order_items.filter { |oi| oi.pay_it_forward? }
 
       pickup_days_with_items.each do |pickup_day|
-        day_items = items_for_pickup(pickup_day)
-
         s << "#{prior_day_had_items ? ". " : ""}#{long_days ? pickup_day.long_name : pickup_day.day_abbr}: "
 
         prior_day_had_items = true
 
-        counts = Hash.new(0).tap do |counts|
-          day_items.each do |oi|
-            counts[oi.display_name] += oi.quantity
-          end
-        end
-        day_item_names = counts.keys.natural_sort
-        day_item_names.each_with_index do |name, i|
-          if (count = counts[name]) > 1
-            s << "#{count}x "
-          end
-
-          is_last = i+1 == day_item_names.size
-
-          s << "#{name}#{is_last ? "" : "; "}"
-        end
+        s << item_counts(pickup_day).map { |name, count| count > 1 ? "#{count}x #{name}" : name }.join("; ")
       end
       unless pay_it_forwards.empty?
         num = pay_it_forwards.map(&:quantity).sum
@@ -258,6 +242,36 @@ class Order < ApplicationRecord
         s << pay_it_forwards.first.item.name
       end
     end.string
+  end
+
+  # [["Classic", 1], ["Pumpkin", 6]]: what's picked up that day, the same
+  # item (with the same toppings) added up, in natural order.
+  def item_counts(pickup_day)
+    counts = items_for_pickup(pickup_day).each_with_object(Hash.new(0)) { |oi, acc| acc[oi.display_name] += oi.quantity }
+    counts.keys.natural_sort.map { |name| [ name, counts[name] ] }
+  end
+
+  def pay_it_forward_count
+    order_items.select(&:pay_it_forward?).sum(&:quantity)
+  end
+
+  # A pizza night order (a pre-order menu, #449): picked up at its own time,
+  # not during the bakery's hours.
+  def pizza?
+    menu&.preorder? || false
+  end
+
+  # "Thursday 12/17 at 6:50pm", for the pizza confirmation's headline and
+  # subject. Without a slot, the night's window: "Thursday 12/17, 6:00pm–8:30pm".
+  def pizza_pickup_label
+    return "#{pickup_slot_at.strftime('%A %-m/%-d')} at #{PickupDay.slot_label(pickup_slot_at)}" if pickup_slot_at
+
+    day = pickup_days_with_items.first
+    return if day.nil?
+
+    window = PickupDay.slot_label(day.pickup_at)
+    window += "–#{PickupDay.slot_label(day.pickup_end_at)}" if day.pickup_end_at
+    "#{day.long_name}, #{window}"
   end
 
   # "Thursday 12/10, pickup at 6:20pm" for a pre-order with a time slot

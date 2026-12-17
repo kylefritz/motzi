@@ -7,6 +7,32 @@
 
     <mj-section background-color="#ffffff" padding="32px 40px 24px 40px" css-class="full-width-mobile">
       <mj-column>
+        <% if @order.pizza? %>
+        <%# ── Pizza: the time first. It's picked up at its slot, not in the bakery's hours (#449). ── %>
+        <mj-text padding="0 0 8px 0" font-size="13px" font-weight="500" letter-spacing="0.08em" text-transform="uppercase" color="#B8793A">
+          <%= @menu.name %> · Order Confirmed
+        </mj-text>
+
+        <mj-text padding="0 0 20px 0" font-size="26px" font-weight="700" line-height="1.3" color="#352C63">
+          See you <%= @pizza_when %>!
+        </mj-text>
+
+        <mj-divider border-color="#B8793A" border-width="2px" padding="0 0 24px 0" />
+
+        <mj-text padding="16px 20px" background-color="#F7E4C6" border-radius="4px" font-size="15px" line-height="1.6" color="#2E2927">
+          <strong style="color: #352C63; font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase;">Pickup</strong>
+          <br />
+          <span style="font-size: 20px; font-weight: 700; color: #352C63;"><%= @pizza_when %></span>
+          <% if @address.present? %>
+          <br />At <%= Setting.shop.name %>, <%= @address %>
+          <% end %>
+          <% if @order.service_order? && @menu.service_note.present? %>
+          <br /><br /><%= @menu.service_note %>
+          <% end %>
+        </mj-text>
+        <% end %>
+
+        <% unless @order.pizza? %>
         <mj-text padding="0 0 8px 0" font-size="13px" font-weight="500" letter-spacing="0.08em" text-transform="uppercase" color="#D5482C">
           Order Confirmed
         </mj-text>
@@ -15,41 +41,63 @@
           Thanks for ordering from <%= Setting.shop.name %>.
         </mj-text>
 
-        <mj-divider border-color="#D5482C" border-width="2px" padding="0 0 24px 0" />
+        <mj-divider border-color="#D5482C" border-width="2px" padding="0 0 8px 0" />
+        <% end %>
 
-        <mj-text padding="0 0 8px 0" font-size="12px" font-weight="500" letter-spacing="0.1em" text-transform="uppercase" color="#999999">
-          Your Order
+        <%# ── The order, one block per pickup day, each with its time ── %>
+        <% @order.pickup_days_with_items.each do |pickup_day| %>
+        <mj-text padding="<%= @order.pizza? ? 24 : 16 %>px 0 6px 0" font-size="12px" font-weight="500" letter-spacing="0.1em" text-transform="uppercase" color="<%= @order.pizza? ? "#6B615B" : "#352C63" %>">
+          <%= @order.pizza? ? "Your Order" : @order.pickup_summary(pickup_day) %>
         </mj-text>
+        <mj-text padding="0 0 8px 0" font-size="17px" font-weight="500" line-height="1.7" color="#2E2927">
+          <% @order.item_counts(pickup_day).each do |name, count| %>
+          <span style="color: #352C63;"><%= count %>x</span> <%= name %><br />
+          <% end %>
+        </mj-text>
+        <% end %>
 
-        <mj-text padding="0 0 24px 0" font-size="18px" font-weight="500" line-height="1.7" color="#2E2927">
-          <%= @order.item_list(long_days: true) %>
+        <% if (paid_forward = @order.pay_it_forward_count).positive? %>
+        <mj-text padding="8px 0 8px 0" font-size="15px" line-height="1.6" color="#6B615B">
+          Plus <%= paid_forward %>x <%= Item.pay_it_forward&.name || "Pay it forward" %>, nothing to pick up. Thank you!
         </mj-text>
+        <% end %>
+
+        <% if @order.comments.present? %>
+        <mj-text padding="8px 0 8px 0" font-size="15px" line-height="1.6" color="#6B615B">
+          Your note: <em><%= @order.comments %></em>
+        </mj-text>
+        <% end %>
+
+        <mj-spacer height="12px" />
 
         <% if @order.applied_credits? %>
-        <mj-text padding="0 0 <%= @order.stripe_charge_amount.present? ? 6 : 28 %>px 0" font-size="15px" color="#666666" line-height="1.5">
+        <mj-text padding="0 0 <%= @order.stripe_charge_amount.present? ? 6 : 24 %>px 0" font-size="15px" color="#6B615B" line-height="1.5">
           Credits applied: <strong style="color: #2E2927; font-weight: 700;"><%= pluralize(@order.credits_used, "credit") %></strong>
         </mj-text>
         <% end %>
         <% if @order.comped? %>
-        <mj-text padding="0 0 28px 0" font-size="15px" color="#666666" line-height="1.5">
+        <mj-text padding="0 0 24px 0" font-size="15px" color="#6B615B" line-height="1.5">
           <strong style="color: #2E2927; font-weight: 700;">On the house</strong>: nothing to pay
         </mj-text>
         <% elsif @order.stripe_charge_amount.present? %>
-        <mj-text padding="0 0 28px 0" font-size="15px" color="#666666" line-height="1.5">
+        <mj-text padding="0 0 24px 0" font-size="15px" color="#6B615B" line-height="1.5">
           <%= @order.applied_credits? ? "On your card" : "Charged" %>: <strong style="color: #2E2927; font-weight: 700;"><%= number_to_currency(@order.stripe_charge_amount) %></strong>
         </mj-text>
         <% end %>
 
+        <% if @order.pizza? %>
+        <mj-button background-color="#352C63" color="#ffffff" href="<%= current_menu_url(uid: @user.hashid, anchor: "pizza") %>" padding="0 0 8px 0">
+          See or change your order
+        </mj-button>
+        <% else %>
         <mj-divider border-color="#FFECD6" border-width="1px" padding="0 0 24px 0" />
 
         <mj-text padding="16px 20px" background-color="#FFECD6" border-radius="4px" font-size="15px" line-height="1.6" color="#2E2927">
           <strong style="color: #352C63; font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase;">Pickup Details</strong>
           <br /><br />
-          <% @order.pickup_days_with_items.each do |pickup_day| %>
-          <strong><%= @order.pickup_summary(pickup_day) %></strong><br />
-          <% end %>
           <%= Setting.pickup_instructions_html %>
         </mj-text>
+        <% end %>
       </mj-column>
     </mj-section>
 

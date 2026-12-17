@@ -17,6 +17,22 @@
 #   screenshots: optional; webp files in config/whats_new/screenshots/<title-key>/, each with alt
 
 entries:
+  - date: 2026-12-17
+    title: Pizza confirmation emails lead with the pickup time
+    body: >-
+      A pizza order's confirmation now opens with "See you Thursday 12/17 at 6:50pm!", says where to
+      pick it up, lists each pie on its own line, shows the customer's note, and has a button to see
+      or change the order. It no longer includes the bakery's pickup hours, which didn't fit a pizza
+      pickup. Bread and holiday confirmations now list items under each pickup day and its time.
+    audience: admins
+    href: /admin/email_archive
+    highlight: email-archive
+    screenshots:
+      - file: pizza.webp
+        alt: "A pizza confirmation on a phone: See you Thursday 12/17 at 6:50pm, the pickup box with the address, two pies and a See or change your order button"
+      - file: holiday.webp
+        alt: "A holiday confirmation on a phone: items grouped under Saturday 12/19, pickup after 9am and Wednesday 12/23, pickup after 12pm, then the pickup details"
+
   - date: 2026-12-16
     title: Pizza Orders in the site's menu bar
     body: >-
