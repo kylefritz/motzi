@@ -18,6 +18,19 @@
 
 entries:
   - date: 2026-12-17
+    title: Accounting lists who each comp was for
+    body: >-
+      Under "On the house" in Accounting, each comped order now has its own line: who it was for, the
+      night, how many pies, what they'd have cost, and who comped it (or "their free pizza" when a
+      member with free pizza ordered for themselves).
+    audience: chefs
+    href: /admin/pizza/accounting
+    highlight: pizza-comp-attribution
+    screenshots:
+      - file: comps.webp
+        alt: "The accounting card on a phone with sample data: under On the house, three comped orders, each with a name, night, pies, price and comped by or their free pizza"
+
+  - date: 2026-12-17
     title: Long order notes fit on the pizza labels
     body: >-
       A customer's note no longer pushes their name off a printed box label. The pie count moved up

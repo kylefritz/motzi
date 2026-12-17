@@ -294,17 +294,21 @@ module PizzaKitchen
   # `by_credits` split the sales so both are visible. Motzi keeps cut_percent
   # of the sales and the chef gets the rest. Stripe's fees aren't taken out.
   # Comped orders (on the house) aren't sales: they're counted on their own,
-  # at menu prices, and the payout leaves them out.
+  # at menu prices, and the payout leaves them out. `comps` lists each one:
+  # who it was for and who put it on the house.
   Accounting = Struct.new(:menu, :orders, :pies, :pizzas, :toppings, :pizza_total, :topping_total,
                           :sales, :by_card, :by_credits, :credits_spent, :charged,
-                          :cut_percent, :cut, :payout, :comp_orders, :comp_pies, :comp_value,
+                          :cut_percent, :cut, :payout, :comp_orders, :comp_pies, :comp_value, :comps,
                           keyword_init: true)
+  # One comped order. `by` is who comped it, or nil when a member with free
+  # pizza comped their own order.
+  AccountingComp = Struct.new(:order, :name, :day, :pies, :value, :by, keyword_init: true)
   # name, count (pies or toppings), each (the price, or nil when it varied), total
   AccountingLine = Struct.new(:name, :count, :each_price, :total, keyword_init: true)
 
   def accounting(menu)
     all_lines = OrderItem.joins(:order).where(orders: { menu_id: menu.id })
-                         .includes(:item, :order, order_item_modifiers: :modifier).to_a
+                         .includes(:item, order: [ :user, :comped_by ], order_item_modifiers: :modifier).to_a
     comps, lines = all_lines.partition { |line| line.order.comped? }
 
     pies = Hash.new { |h, k| h[k] = [] }
@@ -340,8 +344,22 @@ module PizzaKitchen
       charged: menu.orders.sum(:stripe_charge_amount),
       cut_percent: cut_percent, cut: cut, payout: sales - cut,
       comp_orders: comps.map(&:order_id).uniq.size, comp_pies: comps.sum(&:quantity),
-      comp_value: comps.sum(BigDecimal("0")) { |line| line.price * line.quantity }
+      comp_value: comps.sum(BigDecimal("0")) { |line| line.price * line.quantity },
+      comps: accounting_comps(comps)
     )
+  end
+
+  def accounting_comps(lines)
+    lines.group_by(&:order).map do |order, order_lines|
+      comper = order.comped_by
+      AccountingComp.new(
+        order: order, name: short_name(order.user),
+        day: (order.pickup_slot_at || order.pickup_days_with_items.first&.pickup_at)&.strftime("%a %-m/%-d"),
+        pies: order_lines.sum(&:quantity),
+        value: order_lines.sum(BigDecimal("0")) { |line| line.price * line.quantity },
+        by: comper && comper != order.user ? short_name(comper) : nil
+      )
+    end.sort_by { |comp| [ comp.order.pickup_slot_at || comp.order.created_at, comp.order.id ] }
   end
 
   # { name => [[quantity, unit price], ...] } → AccountingLines by name
