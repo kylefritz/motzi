@@ -259,4 +259,80 @@ class HttpsMailDeliveryTest < ActiveSupport::TestCase
   test "an email sent through Resend is recorded as resend on its ahoy message" do
     assert Ahoy::Message.new(provider: :resend).sent_via_resend?
   end
+
+  SUPPRESSED_BODY = '{"success":false,"errors":[{"code":10205,"message":"email.sending.error.email.recipient_suppressed"}],"messages":[],"result":null}'.freeze
+
+  def one_recipient_mail(to)
+    Mail.new do
+      from "Motzi <no-reply@motzibread.com>"
+      to to
+      subject "Make your selection soon!"
+      body "hi"
+    end
+  end
+
+  # error_events #4192, #4193: a holiday reminder to suppressed addresses went
+  # out through Resend after Cloudflare refused it
+  test "a suppressed recipient isn't sent through a backup, and the member's bulk email is turned off" do
+    member = users(:adrian)
+    @mail = one_recipient_mail(member.email)
+    stub_request(:post, CLOUDFLARE).to_return(status: 400, body: SUPPRESSED_BODY)
+    reported = []
+
+    Rails.error.stub(:report, ->(error, **opts) { reported << [ error, opts ] }) { deliver(RESEND_SETTINGS) }
+
+    assert_not_requested :post, RESEND
+    assert_not_requested :post, SENDGRID
+    assert_empty reported
+    assert_equal "suppressed", @mail.delivery_provider
+    member.reload
+    assert_not member.receive_weekly_menu
+    assert_not member.receive_havent_ordered_reminder
+    assert_not member.receive_day_of_reminder
+    comment = ActiveAdmin::Comment.where(resource: member).sole
+    assert_match "Cloudflare refused to deliver to #{member.email}", comment.body
+    assert_match "Make your selection soon!", comment.body
+  end
+
+  test "a second suppressed send to the same member doesn't add another comment" do
+    member = users(:adrian)
+    stub_request(:post, CLOUDFLARE).to_return(status: 400, body: SUPPRESSED_BODY)
+
+    2.times do
+      @mail = one_recipient_mail(member.email)
+      deliver(RESEND_SETTINGS)
+    end
+
+    assert_equal 1, ActiveAdmin::Comment.where(resource: member).count
+  end
+
+  test "a suppressed address that isn't a member is just skipped" do
+    @mail = one_recipient_mail("stranger@example.com")
+    stub_request(:post, CLOUDFLARE).to_return(status: 400, body: SUPPRESSED_BODY)
+
+    assert_no_difference -> { ActiveAdmin::Comment.count } do
+      deliver(RESEND_SETTINGS)
+    end
+    assert_not_requested :post, RESEND
+  end
+
+  test "a suppressed message to several addresses still fails over, for the others" do
+    stub_request(:post, CLOUDFLARE).to_return(status: 400, body: SUPPRESSED_BODY)
+    stub_request(:post, RESEND).to_return(status: 200, body: '{"id":"x"}')
+
+    Rails.error.stub(:report, ->(*, **) { }) { deliver(RESEND_SETTINGS) }
+
+    assert_equal "resend", @mail.delivery_provider
+  end
+
+  test "another Cloudflare 400 still fails over" do
+    @mail = one_recipient_mail(users(:adrian).email)
+    stub_request(:post, CLOUDFLARE).to_return(status: 400, body: '{"success":false,"errors":[{"code":10001,"message":"invalid"}]}')
+    stub_request(:post, RESEND).to_return(status: 200, body: '{"id":"x"}')
+
+    Rails.error.stub(:report, ->(*, **) { }) { deliver(RESEND_SETTINGS) }
+
+    assert_equal "resend", @mail.delivery_provider
+    assert users(:adrian).reload.receive_weekly_menu
+  end
 end

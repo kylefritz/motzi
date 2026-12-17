@@ -25,8 +25,21 @@ require "openssl"
 # deliver_later job (ActionMailer::MailDeliveryJob) fails without retrying,
 # since nothing sets retry_on for it. That's on purpose: a retry after a
 # provider accepted the message but timed out would send it twice.
+#
+# A suppressed recipient is not an outage. Cloudflare refuses an address that
+# bounced or marked us as spam (code 10205); sending it through Resend anyway
+# would hurt that account's reputation (error_events #4192, #4193: a holiday
+# reminder blast did exactly that). For a message to one address we stop
+# there: nothing is sent, a warning is logged, its Ahoy message records the
+# provider as "suppressed", and the member's weekly menu and reminder emails
+# are turned off with a comment saying why (User.mail_suppressed!). Cloudflare doesn't say which address it
+# refused, so a message to several still fails over, for the others' sake.
 class HttpsMailDelivery
   class Error < StandardError; end
+  class RecipientSuppressed < Error; end
+
+  CLOUDFLARE_SUPPRESSED_CODE = 10205
+  SUPPRESSED = "suppressed".freeze
 
   NETWORK_ERRORS = [
     Net::OpenTimeout,
@@ -96,6 +109,9 @@ class HttpsMailDelivery
 
     providers.each_with_index do |provider, i|
       return send_with(provider, mail)
+    rescue RecipientSuppressed => e
+      raise unless single_recipient?(mail) # unknown which one: fail over below
+      return skip_suppressed(provider, mail, e)
     rescue *FAILOVER_ERRORS => e
       backup = providers[i + 1]
       raise if backup.nil?
@@ -211,6 +227,27 @@ class HttpsMailDelivery
 
   private
 
+  def single_recipient?(mail)
+    Array(mail.smtp_envelope_to).map(&:downcase).uniq.one?
+  end
+
+  def skip_suppressed(provider, mail, error)
+    Rails.logger.warn "[HttpsMailDelivery] skipped suppressed recipient provider=#{provider} " \
+                      "to=#{Array(mail.smtp_envelope_to).first} subject=#{mail.subject.inspect} (#{error.message[0, 120]})"
+    mail.delivery_provider = SUPPRESSED if mail.respond_to?(:delivery_provider=)
+    turn_off_bulk_email(provider, mail)
+  end
+
+  # The member stops getting the weekly menu and reminders (User.mail_suppressed!).
+  # Never lets a database problem fail the delivery.
+  def turn_off_bulk_email(provider, mail)
+    return unless defined?(User)
+
+    User.mail_suppressed!(Array(mail.smtp_envelope_to).first, provider: provider.to_s.capitalize, subject: mail.subject)
+  rescue StandardError => e
+    Rails.error.report(e, handled: true, severity: :warning, context: { mail_suppressed: "couldn't turn off bulk email" })
+  end
+
   def configured?(provider)
     case provider
     when :sendgrid then settings[:sendgrid_api_key].present?
@@ -259,6 +296,15 @@ class HttpsMailDelivery
     end
     return response if response.is_a?(Net::HTTPSuccess)
 
-    raise Error, "#{name} returned #{response.code}: #{response.body.to_s[0, 500]}"
+    message = "#{name} returned #{response.code}: #{response.body.to_s[0, 500]}"
+    raise RecipientSuppressed, message if name == "Cloudflare" && suppressed_response?(response)
+    raise Error, message
+  end
+
+  def suppressed_response?(response)
+    errors = JSON.parse(response.body.to_s)["errors"]
+    Array(errors).any? { |e| e.is_a?(Hash) && e["code"] == CLOUDFLARE_SUPPRESSED_CODE }
+  rescue JSON::ParserError, TypeError
+    false
   end
 end
