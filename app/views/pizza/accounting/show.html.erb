@@ -92,13 +92,24 @@
       </tr>
     </tbody>
   </table>
-  <p class="pk-small pk-soft">
-    <% if a.comp_pies.positive? %>
-      <span id="comps" data-whats-new="pizza-comp-accounting">
+  <% if a.comp_pies.positive? %>
+    <div id="comps" class="pk-comps" data-whats-new="pizza-comp-accounting">
+      <p class="pk-small pk-soft">
         On the house: <%= pluralize(a.comp_pies, "pie") %> in <%= pluralize(a.comp_orders, "comped order") %>
         (<%= number_to_currency(a.comp_value) %> at menu prices), not in sales or the payout.
-      </span>
-    <% end %>
+      </p>
+      <ul class="pk-comp-list" data-whats-new="pizza-comp-attribution">
+        <% a.comps.each do |comp| %>
+          <li id="comp-<%= comp.order.id %>">
+            <span><strong><%= comp.name %></strong><% if comp.day %> · <%= comp.day %><% end %> · <%= pluralize(comp.pies, "pie") %>
+              <span class="pk-soft pk-comp-by"><%= comp.by ? "comped by #{comp.by}" : "their free pizza" %></span></span>
+            <span class="pk-num"><%= number_to_currency(comp.value) %></span>
+          </li>
+        <% end %>
+      </ul>
+    </div>
+  <% end %>
+  <p class="pk-small pk-soft">
     Pies paid with credits count at their menu price. Card fees aren't taken out.
     <% if a.charged != a.by_card %>
       Stripe charged <%= number_to_currency(a.charged) %> for this week's card orders.

@@ -119,6 +119,30 @@ class PizzaCompsTest < ActionDispatch::IntegrationTest
     assert_select "#comps", text: /On the house: 1 pie in 1 comped order/
   end
 
+  # Ask Kyle #3: say whose each comp was and who put it on the house.
+  test "accounting lists each comp with who it was for and who comped it" do
+    @jess.update!(free_pizza: true)
+    sign_in @jess
+    post "/orders.json", params: { menu_id: @menu.id, cart: [ pie ], pickup_slot_at: slot.iso8601, pay_with: "comp" },
+                         as: :json
+    own = Order.last
+
+    sign_in @chef
+    kitchen_comp!(slot_at: slot("18:30"), first_name: "Pat", last_name: "Neighbor",
+                  pies: { "0" => { item_id: items(:plain_red).id }, "1" => { item_id: items(:sweet_spicy).id } })
+    kitchen = Order.last
+
+    comps = PizzaKitchen.accounting(@menu).comps
+    assert_equal [ own, kitchen ], comps.map(&:order)
+    assert_equal [ "Jess S.", nil, 1 ], [ comps[0].name, comps[0].by, comps[0].pies ]
+    assert_equal [ "Pat N.", "Ezra O.", 2 ], [ comps[1].name, comps[1].by, comps[1].pies ]
+    assert_equal items(:plain_red).price + items(:sweet_spicy).price, comps[1].value
+
+    get pizza_kitchen_accounting_path(week: @menu.id)
+    assert_select "#comp-#{own.id}", text: /Jess S\. · Thu 12\/10 · 1 pie\s+their free pizza/
+    assert_select "#comp-#{kitchen.id}", text: /Pat N\. · Thu 12\/10 · 2 pies\s+comped by Ezra O\./
+  end
+
   # --- the kitchen ---
 
   test "the kitchen comps an order for someone who's ordered before" do
