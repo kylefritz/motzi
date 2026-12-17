@@ -23,9 +23,20 @@ class ConfirmationMailer < ApplicationMailer
       return
     end
 
+    # Pizza is picked up at its own time, not in the bakery's hours, so its
+    # email leads with the time and skips the bakery's pickup instructions.
+    if @order.pizza?
+      @pizza_when = @order.pizza_pickup_label
+      # The contact page's address (editable in Admin → Marketing Site)
+      @address = MarketingCopy.text(:contact_address).split(/\n+/).map(&:strip).compact_blank.join(", ")
+      subject = [ "Order Confirmation", @menu.name, @pizza_when ].compact.join(" - ")
+    else
+      subject = "Order Confirmation - #{Setting.shop.name} - #{@menu.name}"
+    end
+
     mail(to: %("#{@user.name}" <#{@user.email}>),
          cc: @user.additional_email,
-         subject: "Order Confirmation - #{Setting.shop.name} - #{@menu.name}") do |format|
+         subject: subject) do |format|
       format.text
       format.mjml
     end

@@ -1,16 +1,47 @@
+<% if @order.pizza? -%>
+See you <%= @pizza_when %>!
+
+Pickup: <%= @pizza_when %>
+<% if @address.present? -%>
+At <%= Setting.shop.name %>, <%= @address %>
+<% end -%>
+<% if @order.service_order? && @menu.service_note.present? -%>
+<%= @menu.service_note %>
+<% end -%>
+
+Your order:
+<% else -%>
 Thanks for ordering from <%= Setting.shop.name %>.
 
-Your order: <%= @order.item_list(long_days: true) %>
-<% if @order.applied_credits? %>
-Credits applied: <%= pluralize(@order.credits_used, "credit") %>
-<% end %>
-<% if @order.comped? %>
-On the house: nothing to pay
-<% elsif @order.stripe_charge_amount.present? %>
-<%= @order.applied_credits? ? "On your card" : "You were charged" %>: <%= number_to_currency(@order.stripe_charge_amount) %>
-<% end %>
-
-<% @order.pickup_days_with_items.each do |pickup_day| %>
+<% end -%>
+<% @order.pickup_days_with_items.each do |pickup_day| -%>
+<% unless @order.pizza? -%>
 <%= @order.pickup_summary(pickup_day) %>
-<% end %>
+<% end -%>
+<% @order.item_counts(pickup_day).each do |name, count| -%>
+<%= count %>x <%= name %>
+<% end -%>
+
+<% end -%>
+<% if (paid_forward = @order.pay_it_forward_count).positive? -%>
+Plus <%= paid_forward %>x <%= Item.pay_it_forward&.name || "Pay it forward" %>, nothing to pick up. Thank you!
+
+<% end -%>
+<% if @order.comments.present? -%>
+Your note: <%= @order.comments %>
+
+<% end -%>
+<% if @order.applied_credits? -%>
+Credits applied: <%= pluralize(@order.credits_used, "credit") %>
+<% end -%>
+<% if @order.comped? -%>
+On the house: nothing to pay
+<% elsif @order.stripe_charge_amount.present? -%>
+<%= @order.applied_credits? ? "On your card" : "You were charged" %>: <%= number_to_currency(@order.stripe_charge_amount) %>
+<% end -%>
+
+<% if @order.pizza? -%>
+See or change your order: <%= current_menu_url(uid: @user.hashid, anchor: "pizza") %>
+<% else -%>
 <%= Setting.pickup_instructions %>
+<% end -%>

@@ -15,9 +15,46 @@ class ConfirmationMailerTest < ActionMailer::TestCase
     assert_includes email.subject, order.menu.name
 
     assert_in_both email, "Pumpkin", "items"
-    assert_in_both email, "Thursday 1/3: Pumpkin", "items labeled with full weekday and date"
-    assert_in_both email, "Thursday 1/3, pickup after 3pm", "pickup day summary"
+    assert_in_both email, "Thursday 1/3, pickup after 3pm", "items under their pickup day, with its time"
+    assert_includes email.text_part.body.to_s, "Thursday 1/3, pickup after 3pm\n1x Pumpkin"
     assert_in_both email, "call when you get here", "Setting.pickup_instructions"
+    assert_equal "Order Confirmation - #{Setting.shop.name} - #{order.menu.name}", email.subject
+  end
+
+  test "a pizza order leads with its pickup time and leaves out the bakery's pickup instructions" do
+    Setting.pickup_instructions = "Open noon-6pm. Unclaimed bread is donated at close."
+    night = pickup_days(:pizza_thu)
+    order = Order.create!(menu: menus(:pizza_night), user: users(:adrian),
+                          pickup_slot_at: Time.zone.parse("2026-12-10 18:50"), comments: "extra crispy")
+    order.order_items.create!(item: items(:plain_red), quantity: 2, pickup_day: night)
+    order.order_items.create!(item: items(:sweet_spicy), quantity: 1, pickup_day: night)
+
+    email = ConfirmationMailer.with(order: order).order_email
+    email.deliver_now
+
+    assert_equal "Order Confirmation - Pizza Mazone - Thursday 12/10 at 6:50pm", email.subject
+    assert_in_both email, "See you Thursday 12/10 at 6:50pm!"
+    assert_in_both email, "2801 Guilford Ave, Baltimore, MD 21218", "where to pick it up"
+    assert_includes email.text_part.body.to_s, "Your order:\n2x #{items(:plain_red).name}\n1x #{items(:sweet_spicy).name}"
+    assert_includes email.html_part.body.to_s, "</span> #{items(:plain_red).name}<br>", "each pie on its own line"
+    assert_in_both email, "extra crispy", "the member's note"
+    assert_includes email.text_part.body.to_s, "menu?uid=#{order.user.hashid}#pizza", "a link back to the order"
+    assert_includes email.html_part.body.to_s, "menu%3Fuid%3D#{order.user.hashid}%23pizza", "(click-tracked in html)"
+    refute_includes email.text_part.body.to_s, "donated at close"
+    refute_includes email.html_part.body.to_s, "donated at close"
+  end
+
+  test "a pizza order placed during service gets the menu's service note" do
+    menu = menus(:pizza_night)
+    menu.update!(service_note: "Orders during pickup may take 10 extra minutes.")
+    order = Order.create!(menu:, user: users(:adrian), pickup_slot_at: Time.zone.parse("2026-12-10 19:00"),
+                          service_edit_until: Time.zone.parse("2026-12-10 19:02"))
+    order.order_items.create!(item: items(:plain_red), quantity: 1, pickup_day: pickup_days(:pizza_thu))
+
+    email = ConfirmationMailer.with(order: order).order_email
+    email.deliver_now
+
+    assert_in_both email, "10 extra minutes"
   end
 
   test "order email lists each pickup day once, and skips a day with only pay it forward" do
@@ -39,6 +76,7 @@ class ConfirmationMailerTest < ActionMailer::TestCase
     email = ConfirmationMailer.with(order: pif_only).order_email
     email.deliver_now
     refute_includes email.text_part.body.to_s, "pickup after", "nothing to pick up"
+    assert_in_both email, "nothing to pick up"
   end
 
   test "order_email records the order on the ahoy message" do
