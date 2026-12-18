@@ -17,6 +17,21 @@
 #   screenshots: optional; webp files in config/whats_new/screenshots/<title-key>/, each with alt
 
 entries:
+  - date: 2026-12-18
+    title: Contact form spam stays out of your inbox
+    body: >-
+      The contact form now has Cloudflare's bot check, and a model reads each message for sales
+      pitches. Bots and pitches aren't emailed to you anymore. They're kept under Contact Messages →
+      Spam with the reason, and "Not spam" sends one on if it got caught by mistake.
+    audience: admins
+    href: /admin/contact_messages?scope=spam
+    highlight: contact-spam
+    screenshots:
+      - file: spam-list.webp
+        alt: "Contact Messages on the Spam tab with sample messages: two sales pitches at 99% and 98%, and one that failed Cloudflare's bot check"
+      - file: not-spam.webp
+        alt: "A sample spam message on a phone: Spam check says Sales pitch (99%), Emailed to the bakery says No, with a Not spam: email it to us button"
+
   - date: 2026-12-17
     title: Accounting lists who each comp was for
     body: >-

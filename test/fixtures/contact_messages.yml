@@ -1,1 +1,19 @@
-# Empty by default. Tests that need rows create them inline.
+# Made-up messages: one in the inbox, one the form flagged as a sales pitch.
+question:
+  name: Pat Baker
+  email: pat@example.com
+  phone: 410-555-0123
+  message: Do you have cinnamon buns this Saturday?
+  ip: 203.0.113.5
+  spam: false
+  spam_score: 0.02
+  notified_at: <%= 1.hour.ago.to_fs(:db) %>
+
+pitch:
+  name: Sam Leads
+  email: sam@leads.example
+  message: We can get your bakery to the top of Google. Reply YES for a free audit.
+  ip: 198.51.100.7
+  spam: true
+  spam_reasons: [ solicitation ]
+  spam_score: 0.99
