@@ -841,6 +841,11 @@ body.marketing .contact-form {
     }
   }
 
+  // Cloudflare's spam check, just above Send.
+  .cf-turnstile {
+    margin-bottom: 1.6rem;
+  }
+
   .form-errors {
     background-color: rgba($terracotta, 0.1);
     border: 1px solid rgba($terracotta, 0.35);

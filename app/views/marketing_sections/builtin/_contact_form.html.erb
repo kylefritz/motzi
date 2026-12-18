@@ -38,5 +38,16 @@
     <input type="text" name="contact_message[website]" id="contact_message_website" tabindex="-1" autocomplete="off">
   </div>
 
+  <%# When the form was rendered (signed); a reply within seconds is a bot. %>
+  <%= hidden_field_tag :form_started, ContactMessage.form_started_token, id: nil %>
+
+  <% if ENV["TURNSTILE_SITE_KEY"].present? %>
+    <div class="cf-turnstile" data-sitekey="<%= ENV["TURNSTILE_SITE_KEY"] %>"></div>
+  <% end %>
+
   <%= f.submit "Send" %>
+<% end %>
+
+<% if ENV["TURNSTILE_SITE_KEY"].present? %>
+  <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
 <% end %>

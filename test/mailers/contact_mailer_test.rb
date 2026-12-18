@@ -5,7 +5,7 @@ class ContactMailerTest < ActionMailer::TestCase
     msg = ContactMessage.create!(
       name: "Maya",
       email: "maya@example.com",
-      phone: "555-1212",
+      phone: "410-555-1212",
       message: "Quick question about subscriptions."
     )
 
@@ -19,7 +19,7 @@ class ContactMailerTest < ActionMailer::TestCase
     assert_equal [ "maya@example.com" ], email.reply_to
     assert_match /Maya/, email.subject
     assert_includes email.body.to_s, "Quick question about subscriptions"
-    assert_includes email.body.to_s, "555-1212"
+    assert_includes email.body.to_s, "410-555-1212"
     assert_includes email.body.to_s, "maya@example.com"
   end
 

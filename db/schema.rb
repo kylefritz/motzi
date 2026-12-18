@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_14_120500) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_18_150000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pg_stat_statements"
@@ -255,6 +255,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_14_120500) do
     t.string "user_agent"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.boolean "spam", default: false, null: false
+    t.string "spam_reasons", default: [], null: false, array: true
+    t.float "spam_score"
+    t.datetime "notified_at"
+    t.index [ "spam" ], name: "index_contact_messages_on_spam"
   end
 
   create_table "credit_bundles", force: :cascade do |t|
