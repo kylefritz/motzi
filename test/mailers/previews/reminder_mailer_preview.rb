@@ -10,7 +10,10 @@ class ReminderMailerPreview < ApplicationMailerPreview
     order = Order.last
     return missing("Need an Order.") unless order
 
-    ReminderMailer.with(menu: menu, user: user, order_items: order.order_items).day_of_email
+    # the order's own member and first pickup day, so "Can't make it today?"
+    # shows when that day has a next one (#608)
+    ReminderMailer.with(menu: order.menu, user: order.user, pickup_day: order.order_items.first&.pickup_day,
+                        order_items: order.order_items).day_of_email
   end
 
   def credit_balance_email

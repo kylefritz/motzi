@@ -8,6 +8,10 @@ You ordered:
 <% @order_items.map do |oi| %>
 <%= oi.quantity %>x <%= oi.item.name %>
 <% end %>
+<% if @move_url %>
+
+Can't make it today? Pick up <%= @move_label %> instead: <%= @move_url %>
+<% end %>
 
 <%= render partial: 'menu_mailer/credits_remaining' %>
 
