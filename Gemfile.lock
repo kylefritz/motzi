@@ -166,7 +166,7 @@ GEM
     crack (1.0.1)
       bigdecimal
       rexml
-    crass (1.0.8)
+    crass (1.0.10)
     csv (3.3.6)
     date (3.5.1)
     device_detector (1.1.3)
