@@ -17,6 +17,19 @@
 #   screenshots: optional; webp files in config/whats_new/screenshots/<title-key>/, each with alt
 
 entries:
+  - date: 2026-12-19
+    title: Add holiday specials to a credits order
+    body: >-
+      Paid for your holiday order with credits and want to add a special that credits don't cover?
+      Edit your order and add it: your credits stay on your breads, and the page shows what goes on
+      your card before you pay.
+    audience: members
+    href: /menu#holiday
+    highlight: holiday-edit-card
+    screenshots:
+      - file: edit-card.webp
+        alt: "Editing a holiday order on a phone: breads paid with credits plus an added holiday special, with a line saying the credits cover the breads and the special goes on the card, and the card form below"
+
   - date: 2026-12-18
     title: Contact form spam stays out of your inbox
     body: >-

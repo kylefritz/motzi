@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import _ from "lodash";
+import pluralize from "pluralize";
 import { formatMoney } from "../../lib/money";
 
 import BakersNote from "./BakersNote";
@@ -157,6 +158,39 @@ export default function Marketplace({
   const usedCredits =
     editingOrder?.items.some(({ paidWithCredits }) => paidWithCredits) ?? false;
   const overPaid = cardOrder && !usedCredits && (total.price ?? 0) > paidFor;
+  // An order paid only with credits may take things the credits don't cover:
+  // the split is worked out again, with the credits the order holds back in
+  // the balance, and the card pays for the rest at its price
+  // (OrdersController#charge_for_edit!).
+  const editSplit =
+    editingOrder && usedCredits && !cardOrder
+      ? splitCart({
+          cart,
+          items: menu.items,
+          balance: (creditBalance ?? 0) + editingOrder.creditsUsed,
+        })
+      : null;
+  const editCardDue = editSplit?.cardCart.length
+    ? (cartTotal({ cart: editSplit.cardCart, items: menu.items }).price ?? 0)
+    : 0;
+  const itemNames = (lines: CartItem[]) =>
+    _.uniq(
+      lines.map(({ itemId }) => _.find(menu.items, { id: itemId })?.name)
+    ).filter(Boolean) as string[];
+  const editCardNames = itemNames(editSplit?.cardCart ?? []);
+
+  // Resolves with the server's response so a card that needs 3D Secure can
+  // finish it and pay again (see buy/Card).
+  const handlePayEdit = (payment: PaymentSubmission) => {
+    setSubmitting(true);
+    setEditError(null);
+    return onCreateOrder({
+      comments,
+      cart,
+      cardAmount: editCardDue,
+      ...payment,
+    }).finally(() => setSubmitting(false));
+  };
 
   const handleSaveEdit = () => {
     if (_.isEmpty(cart)) {
@@ -248,12 +282,37 @@ export default function Marketplace({
           creditBalance !== null ? "holiday-apply-credits" : undefined
         }
       >
-        <Cart {...{ cart, menu, rmCartItem: handleRemoveFromCart }} />
+        <Cart
+          {...{ cart, menu, rmCartItem: handleRemoveFromCart }}
+          // a credits order being edited totals in credits (and the card
+          // part), not every line in dollars as if the card paid for all
+          {...(editSplit && {
+            creditsUsed: editSplit.creditsApplied,
+            stripeChargeAmount: editCardDue > 0 ? editCardDue : null,
+          })}
+        />
       </div>
 
       {editingOrder ? (
         <div className="mt-3" data-testid="card-order-edit">
-          {usedCredits ? (
+          {editSplit ? (
+            editCardDue > 0 ? (
+              <p data-testid="edit-card-due" data-whats-new="holiday-edit-card">
+                {editSplit.creditsApplied > 0 && (
+                  <>
+                    {pluralize("credit", editSplit.creditsApplied, true)} pay
+                    for {itemNames(editSplit.creditCart).join(", ")}.{" "}
+                  </>
+                )}
+                <strong>{formatMoney(editCardDue)}</strong> for{" "}
+                {editCardNames.join(", ")} goes on your card when you save.
+              </p>
+            ) : (
+              <p className="text-muted">
+                Your credits are applied again when you save.
+              </p>
+            )
+          ) : usedCredits ? (
             <p className="text-muted">
               Your credits are applied again when you save. Anything they
               don&apos;t cover can&apos;t cost more on your card than before.
@@ -272,14 +331,27 @@ export default function Marketplace({
                 "This costs more than your order did. Take something off, or email us to add to a card order."}
             </p>
           )}
-          <button
-            type="button"
-            className="btn btn-primary btn-block"
-            disabled={submitting || overPaid || disabled}
-            onClick={handleSaveEdit}
-          >
-            {submitting ? "Saving..." : "Save changes"}
-          </button>
+          {editCardDue > 0 ? (
+            // the amount is fixed: what the added items cost
+            <Payment
+              price={editCardDue}
+              stripeApiKey={stripeApiKey}
+              onPay={handlePayEdit}
+              minPrice={editCardDue}
+              maxPrice={editCardDue}
+              submitting={submitting}
+              disabled={disabled}
+            />
+          ) : (
+            <button
+              type="button"
+              className="btn btn-primary btn-block"
+              disabled={submitting || overPaid || disabled}
+              onClick={handleSaveEdit}
+            >
+              {submitting ? "Saving..." : "Save changes"}
+            </button>
+          )}
           <button
             type="button"
             className="btn btn-link btn-block"

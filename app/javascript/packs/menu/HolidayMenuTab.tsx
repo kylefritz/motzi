@@ -6,6 +6,7 @@ import {
   useSettingsContext,
 } from "./Contexts";
 import Marketplace from "./Marketplace";
+import { isPending, isRequiresAction } from "../buy/Card";
 import Order from "./Order";
 import type {
   Menu as MenuType,
@@ -78,7 +79,11 @@ export default function HolidayMenuTab({
   const handleSave = (o: OrderRequest, options?: SaveOrderOptions) =>
     handleCreateOrder(user ? { ...o, uid: user.hashid } : o, options).then(
       (result) => {
-        setIsEditingOrder(false);
+        // an edit paying by card stays open while the card finishes 3D
+        // Secure or says the payment is processing
+        if (!isRequiresAction(result) && !isPending(result)) {
+          setIsEditingOrder(false);
+        }
         return result;
       }
     );
