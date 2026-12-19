@@ -152,7 +152,14 @@ class OrdersController < ApplicationController
       if order.user_id != current_user&.id
         return render json: { message: "not your order" }, status: :unauthorized
       end
+    end
 
+    # Finishing the card payment for an edit after 3D Secure: the money has
+    # moved, so the edit is recorded from the payment even if ordering has
+    # closed since.
+    return record_paid_edit(order) if params[:payment_intent_id].present?
+
+    if current_admin_user.blank?
       # an order placed during service is held to its grace period instead
       # (update_preorder)
       if order.menu.ordering_closed? && !order.service_order?
@@ -175,15 +182,21 @@ class OrdersController < ApplicationController
     reject_adding_to_paid_order!(order, cart_items) unless reapply_credits
 
     Order.transaction do
+      card_items = nil
       if reapply_credits
         lock_member_menu!(order.user_id, order.menu_id)
         order.lock!
-        cart_items = reapply_holiday_credits!(order, cart_items)
+        cart_items, card_items = reapply_holiday_credits!(order, cart_items)
       end
       enforce_item_limits!(order.menu, cart_items, order: order)
-      order.update!(params.permit(:comments))
+      # after every check, so a refused edit never charges the card. If a
+      # write below fails anyway, the payment_intent.succeeded webhook records
+      # the edit from the payment (StripeCheckout::Fulfillment).
+      payment = charge_for_edit!(order, cart_items, card_items) if card_items
+      order.update!(params.permit(:comments).to_h.merge(payment&.record_attrs || {}))
       order.order_items.destroy_all
       cart_items.each { |attrs| order.order_items.create!(attrs) }
+      StripeCheckout::Fulfillment.link_payment_after_commit(order) if payment
 
       # send confirmation email
       ConfirmationMailer.with(order: order).order_email.deliver_later
@@ -385,15 +398,18 @@ class OrdersController < ApplicationController
   # payment the browser just authenticated). Everything the
   # payment_intent.succeeded webhook needs to place the order goes in the
   # metadata, in case the browser never comes back.
-  def charge_for_order!(user, cart_items, price_cents, pickup_slot_at = nil)
+  #
+  # order_id: the order an edit is adding to (charge_for_edit!), so the
+  # payment is recorded on it instead of as a new order.
+  def charge_for_order!(user, cart_items, price_cents, pickup_slot_at = nil, order_id: nil)
     item_list = Order.new(menu: @menu).tap { |o| cart_items.each { |attrs| o.order_items.build(attrs) } }.item_list
     checkout = StripeCheckout.new(
       kind: "order",
       amount_cents: price_cents,
       email: user.email,
-      description: "#{@menu.name} - #{item_list}",
+      description: "#{@menu.name} - #{item_list}#{' (added to an order)' if order_id}",
       purchase: { menu_id: @menu.id, cart: StripeCheckout.encode_cart(cart_items),
-                  pickup_slot_at: pickup_slot_at&.iso8601 }.compact,
+                  pickup_slot_at: pickup_slot_at&.iso8601, order_id: order_id }.compact,
       metadata: {
         # a guest created by this request rolls back if 3D Secure is needed,
         # so only an existing account is recorded by id
@@ -721,24 +737,22 @@ class OrdersController < ApplicationController
 
   # Editing a holiday order placed with "Apply credits": the new cart is split
   # again, with the credits the order already holds counting toward the
-  # balance, so taking a loaf off gives its credits back. An edit never
-  # charges the card, so for a member the card part may cost no more than it
-  # did (the rule for every card order), and an order paid only with credits
-  # has to stay within credits. Admins settle any difference themselves.
+  # balance, so taking a loaf off gives its credits back. Returns the order's
+  # new lines and, when the card has to pay for some of them, those lines.
+  #
+  # An order paid only with credits may add what credits don't cover (a
+  # holiday special, say): the card pays for those lines at their price
+  # (charge_for_edit!). An order that already has a card payment keeps the
+  # rule for every card order: its card part may cost no more than it did,
+  # since a second charge has nowhere to go on the order. Admins settle any
+  # difference themselves.
   def reapply_holiday_credits!(order, cart_items)
     allocation = CreditAllocation.new(menu: order.menu, cart_items: cart_items,
                                       balance: order.user.credits + order.credits_used)
-    return allocation.cart_items if current_admin_user.present?
+    return [ allocation.cart_items, nil ] if current_admin_user.present?
 
     if order.stripe_charge_amount.nil?
-      if allocation.card_items.any?
-        names = Item.where(id: allocation.card_items.map { |attrs| attrs[:item_id] }).pluck(:name).uniq
-        raise OrderError.new(
-          "Your credits don't cover #{names.to_sentence}, and this order was paid with credits only, so we can't " \
-          "add to it by card here. Take it off, or email us at #{Setting.shop.email_reply_to} and we'll sort it out."
-        )
-      end
-      return allocation.cart_items
+      return [ allocation.cart_items, allocation.card_items.presence ]
     end
 
     # card lines already on the order keep the price they were paid at
@@ -754,7 +768,45 @@ class OrdersController < ApplicationController
         "#{Setting.shop.email_reply_to} to add to your order."
       )
     end
-    allocation.cart_items
+    [ allocation.cart_items, nil ]
+  end
+
+  # Charges the card for the lines an edit added that the member's credits
+  # don't cover, at their price. The browser showed the member that amount
+  # (params[:card_amount]); if it no longer matches, nothing is charged and
+  # they're asked to look again. The payment's metadata names the order, so
+  # 3D Secure (record_paid_edit) and the webhook update it rather than place
+  # a new one.
+  def charge_for_edit!(order, cart_items, card_items)
+    @menu = order.menu
+    amount = OrderPricing.new(menu: @menu, cart_items: card_items).lines.sum(BigDecimal("0"), &:subtotal)
+    if params[:confirmation_token_id].blank?
+      names = Item.where(id: card_items.map { |attrs| attrs[:item_id] }).pluck(:name).uniq
+      raise OrderError.new(
+        "Your credits don't cover #{names.to_sentence}. Pay #{helpers.number_to_currency(amount)} by card to add " \
+        "#{names.one? ? 'it' : 'them'}, or take #{names.one? ? 'it' : 'them'} off."
+      )
+    end
+    if StripeCheckout.to_cents(params[:card_amount]) != StripeCheckout.to_cents(amount)
+      raise OrderError.new(
+        "Your changes now come to #{helpers.number_to_currency(amount)} on your card, not " \
+        "#{helpers.number_to_currency(params[:card_amount].to_d)}. Nothing was charged. Please check your order and try again."
+      )
+    end
+
+    charge_for_order!(order.user, cart_items, StripeCheckout.to_cents(amount), order_id: order.id)
+  end
+
+  # The 3D Secure leg of an edit that charged the card: record the edit the
+  # verified payment paid for. The payment must be for this order.
+  def record_paid_edit(order)
+    intent = StripeCheckout.paid_intent!(params[:payment_intent_id], kind: "order") do |metadata|
+      metadata["purchase_order_id"] == order.id.to_s
+    end
+    recorded = StripeCheckout::Fulfillment.record!(intent, source: "order_update")
+    raise StripeCheckout::PaymentError, StripeCheckout::REJECTED_MESSAGE unless recorded
+
+    render_order(recorded, current_user)
   end
 
   # Prices each pie in credits (OrderPricing.preorder_credits) onto its order

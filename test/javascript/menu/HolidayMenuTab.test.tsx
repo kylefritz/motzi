@@ -178,3 +178,50 @@ test("a member's order has no sign-in line", () => {
   renderHolidayMenuTab();
   expect(screen.queryByRole("link", { name: "Sign in" })).toBeNull();
 });
+
+// Russell, 12/18: a member's holiday order was paid with credits; adding a
+// card-only special to it was refused, and the cart showed every line in
+// dollars as if the card would pay for all of it. Now the edit says what
+// goes on the card, and takes it.
+test("adding a card-only item to a credits order shows what goes on the card, and takes it", async () => {
+  const user = userEvent.setup();
+  const handleCreateOrder = mock(() => Promise.resolve());
+  window.gon = { stripeApiKey: "no-such-key" };
+  const data = mockMenuJson({ user: { credits: 0 } });
+  const order = {
+    ...data.order!,
+    items: data.order!.items.map((item) => ({
+      ...item,
+      paidWithCredits: true,
+    })),
+  };
+  render(
+    <SettingsContext.Provider
+      value={{ showCredits: true, bundles: data.bundles }}
+    >
+      <HolidayMenuTab
+        handleCreateOrder={handleCreateOrder}
+        menu={data.menu}
+        order={order}
+        user={data.user}
+      />
+    </SettingsContext.Provider>
+  );
+
+  await user.click(screen.getByRole("button", { name: "Edit Order" }));
+  // nothing added yet: the credits still cover it, no card, and the total
+  // is in credits rather than every line in dollars
+  expect(screen.getByRole("button", { name: "Save changes" })).toBeTruthy();
+  expect(screen.queryByTestId("payment-element")).toBeNull();
+  expect(screen.getByText("3 credits")).toBeTruthy();
+
+  await user.click(screen.getByTestId("pickup-day-4-1"));
+  await user.click(screen.getByTestId("add-to-cart-4"));
+
+  expect(screen.getByTestId("edit-card-due").textContent).toBe(
+    "3 credits pay for Baguette, Classic. $2.00 for Marketplace only item goes on your card when you save."
+  );
+  expect(screen.getByText("3 credits + $2.00 on card")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Save changes" })).toBeNull();
+  expect(screen.getByTestId("payment-element")).toBeTruthy();
+});
