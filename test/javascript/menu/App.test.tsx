@@ -194,6 +194,41 @@ test("a pizza menu that fails to load leaves the tab out", async () => {
   expect(screen.queryByRole("tab", { name: /Pizza/ })).toBeNull();
 });
 
+// error_events #4204, #4220, #4225: menu.json said there was a newer release,
+// so the page reloaded (#613) while pizza.json was still loading. Safari fails
+// the request a reload cuts off with "Network Error", which isn't an error.
+test("a pizza request cut off by the new-release reload isn't reported", async () => {
+  const meta = document.createElement("meta");
+  meta.name = "motzi-release";
+  meta.content = "old-release";
+  document.head.append(meta);
+  window.sessionStorage.clear();
+  let cutOffPizza: (err: Error) => void = () => {};
+  getMock.mockImplementation(((url: string) =>
+    url === "/pizza.json"
+      ? new Promise((_resolve, reject) => (cutOffPizza = reject))
+      : Promise.resolve({
+          data: { ...menuResponse, release: "new-release" },
+        })) as any);
+  try {
+    const App = await importApp();
+    render(<App pizzaMenuId={9} />);
+    // set just before the page reloads
+    await waitFor(() =>
+      expect(window.sessionStorage.getItem("motzi-reloaded-for-release")).toBe(
+        "new-release"
+      )
+    );
+
+    await act(async () => cutOffPizza(new Error("Network Error")));
+
+    expect(reportExceptionMock).not.toHaveBeenCalled();
+  } finally {
+    meta.remove();
+    window.sessionStorage.clear();
+  }
+});
+
 // Codex review on #491: buying credits refreshed only the menu, so the Pizza
 // tab kept the old balance and said "Not enough credits"
 test("buying credits refreshes the pizza balance as well as the menu's", async () => {

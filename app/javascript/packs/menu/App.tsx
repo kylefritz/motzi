@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import axios from "axios";
 import _ from "lodash";
 import { reportException } from "../../lib/errorReporter";
@@ -50,6 +50,10 @@ export default function App({ pizzaMenuId }: AppProps = {}) {
   const ignoreDeadline = query.get("ignoredeadline") || undefined;
   const tab = query.get("tab") || undefined;
 
+  // Reloading for a new release (#613) cuts off requests still in flight;
+  // Safari fails those with "Network Error", which isn't worth reporting.
+  const reloading = useRef(false);
+
   const fetchMenu = () => {
     const params = { uid };
     const id = _.get(location.pathname.match(/menus\/(.*)/), 1);
@@ -60,7 +64,10 @@ export default function App({ pizzaMenuId }: AppProps = {}) {
         .get<MenuResponse>(menuPath, { params })
         .then(({ data: newData }) => {
           // this tab's code is older than the site's: reload for the new (#613)
-          if (reloadIfStale(newData.release)) return;
+          if (reloadIfStale(newData.release)) {
+            reloading.current = true;
+            return;
+          }
           setData(newData); // expect: menu, user, order
         })
         .catch((err) => {
@@ -97,6 +104,7 @@ export default function App({ pizzaMenuId }: AppProps = {}) {
       })
       .then(({ data: newData }) => setPizza(newData.menu ? newData : null))
       .catch((err) => {
+        if (reloading.current) return; // the reloaded page fetches it again
         console.error("cant load pizza menu", err);
         reportException(err, httpErrorContext("pizza_fetch", err));
         setPizza((prev) => (prev === undefined ? null : prev));
