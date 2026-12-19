@@ -369,6 +369,71 @@ class HolidayApplyCreditsTest < ActionDispatch::IntegrationTest
     assert_equal [ @bread.id ], order.reload.order_items.map(&:item_id)
   end
 
+  # Codex review on #624: the post-back and the webhook can both pass
+  # record!'s lookup before either commits; the one that waited on the lock
+  # must get the order back, not report a second charge.
+  test "an edit's payment the other path recorded while this one waited returns the order, nothing reported" do
+    sign_in @member
+    place(cart: [ line(@bread, 2) ], credits_applied: 2, price: 0)
+    order = Order.last
+
+    stub_payment_intent_create(status: "requires_action")
+    edit_with_card(order, cart: [ line(@bread, 2), line(@special, 1) ], card_amount: 15)
+    stub_payment_intent_retrieve
+    put "/orders/#{order.id}.json", params: { payment_intent_id: created_payment_intent[:id] }, as: :json
+    assert_response :success
+
+    # the webhook's lookup ran before the post-back committed
+    intent = Stripe::PaymentIntent.retrieve({ id: created_payment_intent[:id], expand: [ "latest_charge" ] })
+    metadata = intent.metadata.to_h.transform_keys(&:to_s)
+    reported = []
+    subscriber = Class.new { define_method(:report) { |error, **| reported << error.message } }.new
+    Rails.error.subscribe(subscriber)
+    begin
+      recorded = StripeCheckout::Fulfillment.record_order_edit!(
+        StripeCheckout::Payment.from_intent(intent), metadata, "stripe_webhook"
+      )
+    ensure
+      Rails.error.unsubscribe(subscriber)
+    end
+    assert_equal order, recorded
+    assert_empty reported.grep(/card payment/)
+    assert_equal 2, order.reload.order_items.count
+  end
+
+  # Codex review on #624: the payment's metadata holds at most 1,500
+  # characters of comments; recording the edit from it mustn't cut off the
+  # order's full note.
+  test "an edit recorded from its payment keeps the order's full comments when they didn't change" do
+    sign_in @member
+    long_note = "Please leave it on the porch. " * 70
+    place(cart: [ line(@bread, 2) ], credits_applied: 2, price: 0, comments: long_note)
+    order = Order.last
+    assert_equal long_note, order.comments
+
+    stub_payment_intent_create(status: "requires_action")
+    edit_with_card(order, cart: [ line(@bread, 2), line(@special, 1) ], card_amount: 15, comments: long_note)
+    stub_payment_intent_retrieve
+    put "/orders/#{order.id}.json", params: { payment_intent_id: created_payment_intent[:id] }, as: :json
+    assert_response :success
+
+    assert_equal BigDecimal("15"), order.reload.stripe_charge_amount
+    assert_equal long_note, order.comments
+  end
+
+  test "an edit recorded from its payment takes new comments the member wrote" do
+    sign_in @member
+    place(cart: [ line(@bread, 2) ], credits_applied: 2, price: 0, comments: "Saturday")
+    order = Order.last
+
+    stub_payment_intent_create(status: "requires_action")
+    edit_with_card(order, cart: [ line(@bread, 2), line(@special, 1) ], card_amount: 15, comments: "Wednesday please")
+    stub_payment_intent_retrieve
+    put "/orders/#{order.id}.json", params: { payment_intent_id: created_payment_intent[:id] }, as: :json
+    assert_response :success
+    assert_equal "Wednesday please", order.reload.comments
+  end
+
   test "an edit's 3D Secure post-back must be for that order" do
     sign_in @member
     place(cart: [ line(@bread, 2) ], credits_applied: 2, price: 0)

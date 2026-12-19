@@ -123,6 +123,11 @@ class StripeCheckout
       order_id = metadata["purchase_order_id"]
       Order.transaction do
         order = Order.lock.find_by(id: order_id)
+        # The browser (3D Secure post-back, or the edit itself) and the
+        # webhook can both get past record!'s lookup before either commits;
+        # whichever waited on the lock finds this payment already recorded.
+        next order if order && order.stripe_payment_intent_id == payment.payment_intent_id
+
         if order.nil? || order.stripe_charge_amount.present?
           problem = order ? "already has a card payment" : "no longer exists"
           Rails.error.report(
@@ -137,7 +142,7 @@ class StripeCheckout
         order.order_items.destroy_all
         order.order_items.reset
         cart_items.each { |attrs| order.order_items.build(attrs) }
-        order.assign_attributes(comments: StripeCheckout.read_metadata(metadata, "comments").presence,
+        order.assign_attributes(comments: edited_comments(order.comments, StripeCheckout.read_metadata(metadata, "comments")),
                                 **payment.record_attrs)
         order.save!
         deliver_after_commit(ConfirmationMailer.with(order:).order_email,
@@ -145,6 +150,19 @@ class StripeCheckout
         link_payment_after_commit(order)
         order
       end
+    end
+
+    # The comments an edit's payment carries are capped for Stripe's metadata
+    # (OrdersController::COMMENTS_METADATA_LIMIT, truncated with "..."). When
+    # they're the start of what the order already says, the member didn't
+    # change them: keep the full text rather than the cut-off copy.
+    def edited_comments(current, from_metadata)
+      cut = from_metadata.to_s.delete_suffix("...")
+      if from_metadata.to_s.end_with?("...") && current.to_s.length > cut.length && current.to_s.start_with?(cut)
+        return current
+      end
+
+      from_metadata.presence
     end
 
     def record_credits!(payment, metadata, source)
