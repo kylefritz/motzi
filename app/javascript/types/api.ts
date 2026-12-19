@@ -101,6 +101,14 @@ export type ApplyCreditsOrderRequest = MenuOrderRequest &
     creditsApplied: number;
   };
 
+// Changing a holiday order paid with credits so it holds things the credits
+// don't cover: the card pays cardAmount for them, and the server refuses the
+// edit if its split of the cart no longer comes to that.
+export type CardEditOrderRequest = MenuOrderRequest &
+  PaymentSubmission & {
+    cardAmount: number;
+  };
+
 // Changing a pizza order (#489): the whole new cart, or an empty one to
 // cancel. Never charges a card.
 export type PreorderEditRequest = {
@@ -114,7 +122,10 @@ export type PreorderEditRequest = {
 // server's message instead of an alert, for a form that shows it inline.
 export type SaveOrderOptions = { throwErrors?: boolean };
 export type OrderRequest =
-  MenuOrderRequest | MarketplaceOrderRequest | ApplyCreditsOrderRequest;
+  | MenuOrderRequest
+  | MarketplaceOrderRequest
+  | ApplyCreditsOrderRequest
+  | CardEditOrderRequest;
 export type SaveOrder = (
   order: OrderRequest,
   options?: SaveOrderOptions

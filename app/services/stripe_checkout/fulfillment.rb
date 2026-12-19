@@ -27,7 +27,13 @@ class StripeCheckout
 
       payment = StripeCheckout::Payment.from_intent(intent)
       begin
-        model == Order ? record_order!(payment, metadata, source) : record_credits!(payment, metadata, source)
+        if model == CreditItem
+          record_credits!(payment, metadata, source)
+        elsif metadata["purchase_order_id"].present?
+          record_order_edit!(payment, metadata, source)
+        else
+          record_order!(payment, metadata, source)
+        end
       rescue ActiveRecord::RecordNotUnique
         # The other path (browser or webhook) recorded it while we were working.
         model.find_by(stripe_payment_intent_id: intent.id) || raise
@@ -106,6 +112,57 @@ class StripeCheckout
         create_order!(menu:, user:, comments: StripeCheckout.read_metadata(metadata, "comments").presence,
                       cart_items:, payment:, pickup_slot_at:, source:)
       end
+    end
+
+    # An edit that added card lines to a holiday order paid with credits
+    # (OrdersController#charge_for_edit!): the order gets the cart the
+    # payment was for, and the payment. Only an order with no card payment
+    # yet can take one; anything else means money we can't put anywhere,
+    # which is reported for a refund by hand rather than recorded.
+    def record_order_edit!(payment, metadata, source)
+      order_id = metadata["purchase_order_id"]
+      Order.transaction do
+        order = Order.lock.find_by(id: order_id)
+        # The browser (3D Secure post-back, or the edit itself) and the
+        # webhook can both get past record!'s lookup before either commits;
+        # whichever waited on the lock finds this payment already recorded.
+        next order if order && order.stripe_payment_intent_id == payment.payment_intent_id
+
+        if order.nil? || order.stripe_charge_amount.present?
+          problem = order ? "already has a card payment" : "no longer exists"
+          Rails.error.report(
+            StandardError.new("payment #{payment.payment_intent_id} added to order #{order_id}, which #{problem}"),
+            handled: true, severity: :error,
+            context: { payment_intent_id: payment.payment_intent_id, order_id: order_id, source: source }
+          )
+          next # leaves the block (and commits nothing); a return would mean something else per Rails version
+        end
+
+        cart_items = StripeCheckout.decode_cart(StripeCheckout.read_metadata(metadata, "purchase_cart"))
+        order.order_items.destroy_all
+        order.order_items.reset
+        cart_items.each { |attrs| order.order_items.build(attrs) }
+        order.assign_attributes(comments: edited_comments(order.comments, StripeCheckout.read_metadata(metadata, "comments")),
+                                **payment.record_attrs)
+        order.save!
+        deliver_after_commit(ConfirmationMailer.with(order:).order_email,
+                             "order_email source=#{source} order_id=#{order.id} user_id=#{order.user_id}")
+        link_payment_after_commit(order)
+        order
+      end
+    end
+
+    # The comments an edit's payment carries are capped for Stripe's metadata
+    # (OrdersController::COMMENTS_METADATA_LIMIT, truncated with "..."). When
+    # they're the start of what the order already says, the member didn't
+    # change them: keep the full text rather than the cut-off copy.
+    def edited_comments(current, from_metadata)
+      cut = from_metadata.to_s.delete_suffix("...")
+      if from_metadata.to_s.end_with?("...") && current.to_s.length > cut.length && current.to_s.start_with?(cut)
+        return current
+      end
+
+      from_metadata.presence
     end
 
     def record_credits!(payment, metadata, source)
