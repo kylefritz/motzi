@@ -49,10 +49,22 @@ class ContactController < MarketingController
     reasons
   end
 
+  # A token Cloudflare rejects is a bot. No token at all is a bot too when the
+  # post never loaded the page (no signed start time). But a person who loaded
+  # the page and took their time can also send none: the widget hadn't
+  # finished, or their phone blocked it (a real order on 12/19, from iPhone
+  # Safari, was kept from the bakery this way). Theirs goes on to the
+  # sales-pitch check like any message (ContactMessageTriageJob).
   def turnstile_failed?
     return false if ENV["TURNSTILE_SECRET_KEY"].blank?
 
-    !verify_turnstile_token(params["cf-turnstile-response"], remoteip: request.remote_ip)
+    token = params["cf-turnstile-response"]
+    if token.blank? && ContactMessage.form_started_at(params[:form_started])
+      logger.info "[contact] no Turnstile token from a page that was loaded; left to the sales-pitch check"
+      return false
+    end
+
+    !verify_turnstile_token(token, remoteip: request.remote_ip)
   end
 
   # The form carries a signed "rendered at" time. A missing or tampered one

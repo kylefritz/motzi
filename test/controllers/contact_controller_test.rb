@@ -166,9 +166,42 @@ class ContactControllerTest < ActionDispatch::IntegrationTest
     assert_emails(0) { perform_enqueued_jobs }
   end
 
-  test "no Turnstile token at all counts as failing it" do
+  test "no Turnstile token from a post that never loaded the page counts as failing it" do
     with_env("TURNSTILE_SECRET_KEY" => "secret") do
       post "/contact", params: valid_params
+    end
+    assert_equal [ "turnstile" ], ContactMessage.order(:id).last.spam_reasons
+  end
+
+  # A real order from iPhone Safari on 12/19 came in with an empty token after
+  # two minutes on the page, and was kept from the bakery as spam.
+  test "no Turnstile token from a person who loaded the page and took their time still reaches the bakery" do
+    with_env("TURNSTILE_SECRET_KEY" => "secret") do
+      post "/contact", params: valid_params.merge("cf-turnstile-response": "",
+                                                  form_started: ContactMessage.form_started_token(2.minutes.ago))
+    end
+    message = ContactMessage.order(:id).last
+    assert_not message.spam?
+    assert_empty message.spam_reasons
+    assert_emails(1) { perform_enqueued_jobs }
+    assert_not_requested :post, TURNSTILE_URL
+  end
+
+  test "no Turnstile token and sent seconds after loading is still spam" do
+    with_env("TURNSTILE_SECRET_KEY" => "secret") do
+      post "/contact", params: valid_params.merge("cf-turnstile-response": "",
+                                                  form_started: ContactMessage.form_started_token(1.second.ago))
+    end
+    assert_equal [ "too_fast" ], ContactMessage.order(:id).last.spam_reasons
+    assert_emails(0) { perform_enqueued_jobs }
+  end
+
+  test "a rejected Turnstile token is spam even from a page that was loaded" do
+    stub_request(:post, TURNSTILE_URL).to_return(body: { success: false }.to_json)
+
+    with_env("TURNSTILE_SECRET_KEY" => "secret") do
+      post "/contact", params: valid_params.merge("cf-turnstile-response": "bad",
+                                                  form_started: ContactMessage.form_started_token(2.minutes.ago))
     end
     assert_equal [ "turnstile" ], ContactMessage.order(:id).last.spam_reasons
   end
