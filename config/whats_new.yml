@@ -27,6 +27,8 @@ entries:
     audience: chefs
     href: /admin/pizza/tonight
     highlight: pizza-walk-ins
+    prs: [ 628 ]
+    landed_by: [ kylefritz ]
     screenshots:
       - file: card.webp
         alt: "The Walk-ins & closed times card on a phone with sample orders: next open time for 1 pie and for 2 pies with the wait in minutes, and Close online orders from a time"
