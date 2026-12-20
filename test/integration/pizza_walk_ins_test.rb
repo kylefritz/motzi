@@ -159,7 +159,7 @@ class PizzaWalkInsTest < ActionDispatch::IntegrationTest
   end
 
   test "the next open time skips full, closed and too-soon times" do
-    @menu.update!(service_cutoff_minutes: 10)
+    @menu.update!(service_orders: true, service_cutoff_minutes: 10)
     travel_to at("18:05")
     book!("18:20", quantity: 2)
     act :add_walk_in, "18:30"
@@ -168,6 +168,11 @@ class PizzaWalkInsTest < ActionDispatch::IntegrationTest
     # 6:10 is under the 10 minutes' notice online orders get, too
     assert_select "[data-testid=wait-1]", /6:30p\s+about 25 min/
     assert_select "[data-testid=wait-2]", /6:50p\s+about 45 min/
+
+    # before the deadline, the site sells any time that hasn't started
+    @day.update!(order_deadline_at: at("20:20"))
+    get "/admin/pizza/tonight", params: { day: @day.id }
+    assert_select "[data-testid=wait-1]", /6:10p\s+about 5 min/
 
     act :close, "18:10", and_later: 1
     get "/admin/pizza/tonight", params: { day: @day.id }

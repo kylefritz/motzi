@@ -184,11 +184,12 @@ module PizzaKitchen
   end
 
   # The first time a walk-in could have `pies` pies: open, with room for all
-  # of them, and at least the menu's cutoff away (the notice online orders
-  # need during service). nil when nothing's left.
+  # of them, and not started. Once the night is taking orders past its
+  # deadline, also at least the menu's cutoff away, as for online orders
+  # (PickupDay#bookable_slot?). nil when nothing's left.
   def next_open_time(day, statuses, pies: 1, now: Time.zone.now)
-    earliest = day.service_slot_cutoff(now)
-    statuses.find { |slot| slot.remaining >= pies && slot.at >= earliest }&.at
+    earliest = day.service_slot_cutoff(now) if day.in_service?(now)
+    statuses.find { |slot| slot.remaining >= pies && slot.at > now && (earliest.nil? || slot.at >= earliest) }&.at
   end
 
   # "about 12 min"
