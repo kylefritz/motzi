@@ -666,6 +666,64 @@ class PizzaKitchenTest < ActionDispatch::IntegrationTest
     assert_select ".pk-label", 12
   end
 
+  # Ezra's labels printed with the page's URL on them and off the label
+  # sheet, so they print from a PDF: no browser header, no scaling.
+  def labels_pdf(**params)
+    get "/admin/pizza/labels.pdf", params: { day: @day.id, **params }
+    assert_response :success
+    assert_equal "application/pdf", response.media_type
+    PDF::Reader.new(StringIO.new(response.body))
+  end
+
+  test "labels print from a PDF the size of the sheet, one label per pie" do
+    6.times { |i| place_order!(user: users(:ljf), time: "18:#{i}0", lines: [ [ :plain_red, [ :pepperoni ], 2 ] ], comments: "extra crispy 🍕") }
+    sign_in @chef
+    { "5163" => 2, "5164" => 2, "5162" => 1 }.each do |sheet, pages|
+      pdf = labels_pdf(sheet: sheet)
+      assert_equal pages, pdf.page_count, sheet
+      assert_equal [ 0, 0, 612, 792 ], pdf.pages.first.attributes[:MediaBox], "US letter"
+      text = pdf.pages.map(&:text).join("\n")
+      assert_equal 12, text.scan("Laura F.").size
+      assert_equal 6, text.scan("PIE 2 OF 2").size
+      assert_match(/6:50p/, text)
+      assert_match(/\+ Pepperoni/, text)
+      assert_match(/Note: extra crispy\s*$/, text, "an emoji the font can't draw is left out")
+      assert_no_match(/http|motzibread/, text)
+    end
+    assert_includes response.body.b, "/PrintScaling /None"
+    get "/admin/pizza/labels", params: { day: @day.id }
+    assert_select "a[href=?]", "/admin/pizza/labels.pdf?day=#{@day.id}&sheet=5163", "Open labels to print (2 sheets)"
+    assert_select "#print-help", /Avery 5163.*Actual size/m
+  end
+
+  test "labels: each one starts at its place on the sheet, and long text stays inside it" do
+    note = "It's a birthday, so please cut it into 12 small slices instead of 8, and no basil on half. " * 6
+    11.times { |i| place_order!(user: users(:ljf), time: "18:00", lines: [ [ :plain_red, [ :pepperoni, :basil ], 1 ] ], comments: note) }
+    sign_in @chef
+    PizzaKitchen::SHEETS.each do |id, sheet|
+      runs = labels_pdf(sheet: id).pages.first.runs(merge: false)
+      spots = runs.map do |run|
+        col, x = ((run.x / 72.0) - sheet[:left]).divmod(sheet[:h_pitch])
+        row, y = (11 - (run.y / 72.0) - sheet[:top]).divmod(sheet[:v_pitch])
+        assert_operator x + (run.width / 72.0), :<=, sheet[:width], "#{id}: #{run.text} runs off the side"
+        assert_operator y, :<=, sheet[:height] - 0.05, "#{id}: #{run.text} runs off the bottom"
+        [ row, col ]
+      end
+      assert_equal [ sheet[:per_sheet], 11 ].min, spots.uniq.size, id
+    end
+  end
+
+  test "a test sheet draws the label outlines, with or without orders" do
+    sign_in @chef
+    assert_match(/Test sheet: Avery 5164/, labels_pdf(test: 1, sheet: "5164").pages.first.text)
+
+    get "/admin/pizza/labels.pdf", params: { day: @day.id }
+    assert_redirected_to "/admin/pizza/labels?day=#{@day.id}&sheet=5163"
+    sign_out @chef
+    get "/admin/pizza/labels.pdf", params: { day: @day.id }
+    assert_not_equal 200, response.status
+  end
+
   # --- Accounting ---
 
   # A $30 Plain Red with $3 pepperoni by card, and two $30 Sweet & Spicy with

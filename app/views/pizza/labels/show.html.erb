@@ -24,8 +24,21 @@
     <noscript><button type="submit" class="pk-btn pk-btn-outline">Use it</button></noscript>
   </form>
   <p class="pk-small pk-soft">Using a different label sheet? Ask Kyle to add it.</p>
-  <p class="pk-small pk-soft"><%= pluralize(@pages.size, "sheet") %>. Print at 100% (Actual size), no scaling.</p>
-  <button type="button" class="pk-btn pk-btn-primary pk-btn-block" onclick="window.print()">Print</button>
+  <% if @labels.any? %>
+    <%= link_to "Open labels to print (#{pluralize(@pages.size, "sheet")})", pizza_kitchen_labels_path(format: :pdf, day: @day.id, sheet: @sheet_id),
+                class: "pk-btn pk-btn-primary pk-btn-block", target: "_blank", rel: "noopener", "data-whats-new": "pizza-labels-pdf" %>
+  <% end %>
+  <%= link_to "Print a test sheet on plain paper", pizza_kitchen_labels_path(format: :pdf, day: @day.id, sheet: @sheet_id, test: 1),
+              class: "pk-btn pk-btn-block", target: "_blank", rel: "noopener" %>
+  <div class="pk-print-help" id="print-help">
+    <h2 class="pk-heading">So they line up</h2>
+    <ol>
+      <li>Check the number on the label package. This is set to <strong><%= @sheet[:name] %></strong>: <%= @sheet[:size] %>, <%= @sheet[:per_sheet] %> to a sheet.</li>
+      <li>Print from the PDF, not this page, so the web address isn’t added.</li>
+      <li>In the print window, pick <strong>US Letter</strong> paper and <strong>100%</strong> or <strong>Actual size</strong>, not “Fit” or “Scale to fit”.</li>
+      <li>New sheets or printer? Print the test sheet first and hold it behind a label sheet, up to a light.</li>
+    </ol>
+  </div>
 </div>
 
 <% if @labels.empty? %>

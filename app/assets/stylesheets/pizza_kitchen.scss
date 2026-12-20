@@ -1056,6 +1056,20 @@ textarea.pk-input {
   font-size: 14px;
   font-weight: 600;
 }
+.pk-print-help {
+  font-size: 14px;
+  line-height: 1.45;
+  h2 {
+    margin: 0 0 4px;
+  }
+  ol {
+    margin: 0;
+    padding-left: 20px;
+  }
+  li {
+    margin-bottom: 6px;
+  }
+}
 .pk-sheet {
   width: 8.5in;
   height: 11in;
