@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_18_150000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_20_070000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pg_stat_statements"
@@ -501,6 +501,17 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_18_150000) do
     t.index [ "menu_id" ], name: "index_pickup_days_on_menu_id"
   end
 
+  create_table "pickup_slot_holds", force: :cascade do |t|
+    t.bigint "pickup_day_id", null: false
+    t.datetime "slot_at", null: false
+    t.integer "walk_ins", default: 0, null: false
+    t.boolean "closed", default: false, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index [ "pickup_day_id", "slot_at" ], name: "index_pickup_slot_holds_on_pickup_day_id_and_slot_at", unique: true
+    t.check_constraint "walk_ins >= 0", name: "pickup_slot_holds_walk_ins_not_negative"
+  end
+
   create_table "settings", force: :cascade do |t|
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
@@ -750,6 +761,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_18_150000) do
   add_foreign_key "order_item_modifiers", "modifiers"
   add_foreign_key "order_item_modifiers", "order_items"
   add_foreign_key "orders", "users", column: "comped_by_id"
+  add_foreign_key "pickup_slot_holds", "pickup_days"
   add_foreign_key "solid_queue_batch_executions", "solid_queue_batches", column: "batch_id", on_delete: :cascade
   add_foreign_key "solid_queue_batch_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade
   add_foreign_key "solid_queue_blocked_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade

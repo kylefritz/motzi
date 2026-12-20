@@ -621,7 +621,8 @@ class OrdersController < ApplicationController
 
   # Pre-order rules (#449), checked inside the order transaction after the
   # rows they count are locked, so a Tuesday-noon rush can't oversell:
-  # at most max_per_order items, at most slot_capacity items per slot, and no
+  # at most max_per_order items, no more items per slot than it has room for
+  # (slot_capacity, less walk-ins; none once the kitchen closes it), and no
   # more of a topping than its stock. Locks go pickup day, then modifiers in
   # id order, the same order every time, so concurrent carts can't deadlock.
   #
@@ -639,12 +640,13 @@ class OrdersController < ApplicationController
 
     if pickup_slot_at
       pickup_day = PickupDay.lock.find(cart_items.first[:pickup_day_id])
-      taken = pickup_day.slot_counts.fetch(pickup_slot_at.to_i, 0)
+      own = 0
       if order && order.pickup_slot_at.to_i == pickup_slot_at.to_i
-        taken -= order.order_items.select { |oi| oi.pickup_day_id == pickup_day.id }.sum(&:quantity)
+        own = order.order_items.select { |oi| oi.pickup_day_id == pickup_day.id }.sum(&:quantity)
       end
-      if taken + total > pickup_day.slot_capacity
-        left = [ pickup_day.slot_capacity - taken, 0 ].max
+      # counts the kitchen's walk-ins and closed times too
+      left = pickup_day.room_at(pickup_slot_at, own: own)
+      if total > left
         time = PickupDay.slot_label(pickup_slot_at)
         raise OrderError.new(left.zero? ? "#{time} is full. Please pick another time" : "Only #{left} left at #{time}. Please pick another time")
       end

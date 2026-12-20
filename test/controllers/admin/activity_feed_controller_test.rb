@@ -9,6 +9,12 @@ class Admin::ActivityFeedControllerTest < ActionDispatch::IntegrationTest
     sign_in users(:kyle)
   end
 
+  # The week whose window holds now. Weeks run from Sunday 9am, so early on a
+  # Sunday the new week's page has nothing in it yet.
+  def week_with_now
+    (Time.zone.now - 9.hours).week_id
+  end
+
   test "get index" do
     get "/admin/activity_feed"
     assert_response :success
@@ -25,7 +31,7 @@ class Admin::ActivityFeedControllerTest < ActionDispatch::IntegrationTest
     UptimeCheck.create!(target: "menu", url: "https://probe.test/menu.json", status: 200, latency_ms: 120, up: true, checked_at: Time.current)
     UptimeCheck.create!(target: "menu", url: "https://probe.test/menu.json", status: 503, latency_ms: 40, up: false, checked_at: 10.minutes.ago)
 
-    get "/admin/activity_feed"
+    get "/admin/activity_feed", params: { week_id: week_with_now }
 
     assert_response :success
     assert_select "th", text: "Uptime"
@@ -35,7 +41,7 @@ class Admin::ActivityFeedControllerTest < ActionDispatch::IntegrationTest
 
   # Regression for error_events #2312 (OpenStruct NameError in this panel).
   test "get index renders the app memory panel from the fixture metrics" do
-    get "/admin/activity_feed"
+    get "/admin/activity_feed", params: { week_id: week_with_now }
 
     assert_response :success
     assert_select "h3", text: "App Memory"

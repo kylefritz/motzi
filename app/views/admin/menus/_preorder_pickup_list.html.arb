@@ -28,9 +28,11 @@ columns do
   column do
     h4 "Slots"
     menu.pickup_days.select(&:slotted?).each do |day|
-      table_for day.slots_with_remaining do
-        column("Time") { |s| PickupDay.slot_label(s[:at]) }
-        column("Booked") { |s| "#{day.slot_capacity - s[:remaining]} of #{day.slot_capacity}" }
+      table_for day.slot_statuses do
+        column("Time") { |s| PickupDay.slot_label(s.at) }
+        column("Booked") { |s| "#{s.booked} of #{s.capacity}" }
+        column("Walk-ins") { |s| s.walk_ins }
+        column("Online") { |s| s.room_label }
       end
     end
   end

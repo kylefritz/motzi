@@ -41,6 +41,11 @@
     <div class="pk-prep-pies">
       <span class="pk-count" data-testid="prep-pies"><%= prep.pies %><%= " of #{prep.room}" if prep.room %></span>
       <span class="pk-caption-soft">pies booked, so dough balls to make</span>
+      <% if prep.room %>
+        <span class="pk-small pk-soft" data-testid="prep-walk-ins">
+          <%= "Plus #{pluralize(prep.walk_ins, "walk-in")}. " if prep.walk_ins.positive? %><%= pluralize(prep.open_places, "place") %> still open, so <%= prep.most_pies %> at most.
+        </span>
+      <% end %>
     </div>
 
     <div class="pk-prep-list" data-testid="prep-pizzas">

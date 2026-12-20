@@ -29,6 +29,8 @@ class Pizza::TonightController < Pizza::BaseController
                                .group(:item_id).sum(:quantity)
     @modifiers = @menu.modifiers.to_a
     @ordered_by_day = Modifier.ordered_counts_by_day(@menu)
+    @statuses = @slots.filter_map(&:status)
+    @ended = (@day.pickup_end_at || @day.pickup_at.end_of_day) < Time.zone.now
     @new_orders = @orders.select(&:kitchen_new?)
   end
 
@@ -72,10 +74,9 @@ class Pizza::TonightController < Pizza::BaseController
     ConfirmationMailer.with(order: order).order_email.deliver_later if emailed
     logger.info "[pizza] moved order_id=#{order.id} to=#{slot.iso8601} emailed=#{emailed}"
 
-    pies = day.slot_counts.fetch(slot.to_i, 0)
-    over = pies - day.slot_capacity
+    status = day.slot_statuses.find { |s| s.at == slot }
     message = "Moved #{name} to #{time}"
-    message += over.positive? ? " (#{pies} pies, #{over} over)" : ""
+    message += status.over.positive? ? " (#{status.taken} pies, #{status.over} over)" : ""
     message += emailed ? ". We emailed them the new time." : "."
     redirect_to back, notice: message, status: :see_other
   end

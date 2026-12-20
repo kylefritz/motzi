@@ -16,6 +16,7 @@ import { SettingsContext } from "menu/Contexts";
 import {
   chipState,
   editTotal,
+  freeUp,
   joinAnd,
   numberWord,
   orderTotals,
@@ -875,6 +876,15 @@ test("several pickup days: a closed one can't be picked", async () => {
   expect(thu.textContent).toContain("Closed");
   expect(sat.getAttribute("aria-checked")).toBe("true");
   expect(screen.getByTestId("slot-2099-12-12T17:00:00-05:00")).toBeTruthy();
+});
+
+// The kitchen closes a time, or fills it with walk-ins (remaining 0): the
+// order already there keeps its own places when it's edited, and no more.
+test("an order at a time the kitchen closed keeps its own places", () => {
+  const data = pizzaJson();
+  data.pickupDays[0].slots[1].remaining = 0;
+  const slots = freeUp(data, bookedOrder("card")).pickupDays[0].slots;
+  expect(slots.map((s) => s.remaining).slice(0, 2)).toEqual([0, 1]);
 });
 
 // "toppings resize when you select them": a chip keeps the same border width

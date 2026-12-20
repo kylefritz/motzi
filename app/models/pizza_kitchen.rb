@@ -167,19 +167,39 @@ module PizzaKitchen
     pies_for(order, day).sum(&:quantity)
   end
 
-  Slot = Struct.new(:at, :orders, :pies, :capacity, keyword_init: true)
+  # status: the time's PickupDay::SlotStatus, nil for the "Other" group
+  Slot = Struct.new(:at, :orders, :pies, :status, keyword_init: true)
 
   # Every pickup time of the night with its orders; orders at a time that
   # isn't one of the night's (or with none) come last with at: nil.
   def slots_for(day, orders)
     by_time = orders.group_by { |order| order.pickup_slot_at&.to_i }
-    slots = day.slot_times.map do |t|
-      at_time = by_time.delete(t.to_i) || []
-      Slot.new(at: t, orders: at_time, pies: at_time.sum { |o| pie_count(o, day) }, capacity: day.slot_capacity)
+    slots = day.slot_statuses.map do |status|
+      at_time = by_time.delete(status.at.to_i) || []
+      Slot.new(at: status.at, orders: at_time, pies: at_time.sum { |o| pie_count(o, day) }, status: status)
     end
     others = by_time.values.flatten
-    slots << Slot.new(at: nil, orders: others, pies: others.sum { |o| pie_count(o, day) }, capacity: nil) if others.any?
+    slots << Slot.new(at: nil, orders: others, pies: others.sum { |o| pie_count(o, day) }, status: nil) if others.any?
     slots
+  end
+
+  # The first time a walk-in could have `pies` pies: open, with room for all
+  # of them, and not started. Once the night is taking orders past its
+  # deadline, also at least the menu's cutoff away, as for online orders
+  # (PickupDay#bookable_slot?). nil when nothing's left.
+  def next_open_time(day, statuses, pies: 1, now: Time.zone.now)
+    earliest = day.service_slot_cutoff(now) if day.in_service?(now)
+    statuses.find { |slot| slot.remaining >= pies && slot.at > now && (earliest.nil? || slot.at >= earliest) }&.at
+  end
+
+  # "about 12 min"
+  def wait_label(time, now = Time.zone.now)
+    "about #{((time - now) / 60).ceil} min"
+  end
+
+  # Places still open to anyone, at times that haven't started
+  def open_places(statuses, now = Time.zone.now)
+    statuses.select { |slot| slot.at > now }.sum(&:remaining)
   end
 
   # "Sam P."
@@ -194,7 +214,11 @@ module PizzaKitchen
   # week with its count (0 too) and switch, every topping with how many pies
   # need it that night and what stock is left. The kitchen's What to make
   # page and the admin dashboard's What to bake grid both read this.
-  Prep = Struct.new(:day, :menu, :pizzas, :toppings, :pies, :room, keyword_init: true)
+  # walk_ins and open_places: places the kitchen gave to walk-ins, and those
+  # still open (closed times aren't), so the most dough the night could need.
+  Prep = Struct.new(:day, :menu, :pizzas, :toppings, :pies, :room, :walk_ins, :open_places, keyword_init: true) do
+    def most_pies = pies + walk_ins + open_places
+  end
   PrepPizza = Struct.new(:menu_item, :name, :count, :available, keyword_init: true)
   PrepTopping = Struct.new(:modifier, :name, :count, :available, :limit, :limit_period, :remaining,
                            keyword_init: true) do
@@ -217,6 +241,15 @@ module PizzaKitchen
                                 .where(pickup_day_id: days.map(&:id))
                                 .where("orders.menu_id = pickup_days.menu_id")
                                 .group(:pickup_day_id, :item_id).sum(:quantity)
+    # { day id => that day's PickupDay#slot_counts }
+    slot_counts = Hash.new { |counts, day_id| counts[day_id] = {} }
+    OrderItem.joins(:order, :pickup_day)
+             .where(pickup_day_id: days.map(&:id))
+             .where("orders.menu_id = pickup_days.menu_id")
+             .where.not(orders: { pickup_slot_at: nil })
+             .group(:pickup_day_id, "orders.pickup_slot_at").sum(:quantity)
+             .each { |(day_id, at), pies| slot_counts[day_id][at.to_i] = pies }
+    ActiveRecord::Associations::Preloader.new(records: days, associations: :slot_holds).call
     menus = Menu.unscoped.where(id: days.map(&:menu_id).uniq).index_by(&:id)
     per_menu = menus.transform_values do |menu|
       { menu_items: menu.sorted_menu_items(includes: :item),
@@ -237,8 +270,9 @@ module PizzaKitchen
                         remaining: modifier.remaining(data[:topping_counts], day.id))
       end
       pies = pies_by_day_item.sum { |(day_id, _), n| day_id == day.id ? n : 0 }
+      statuses = day.slot_statuses(slot_counts[day.id])
       Prep.new(day: day, menu: menus.fetch(day.menu_id), pizzas: pizzas, toppings: toppings,
-               pies: pies, room: day_room(day))
+               pies: pies, room: day_room(day), walk_ins: statuses.sum(&:walk_ins), open_places: open_places(statuses))
     end
   end
 
