@@ -26,6 +26,8 @@ entries:
     audience: chefs
     href: /admin/pizza/labels
     highlight: pizza-labels-pdf
+    prs: [ 629 ]
+    landed_by: [ kylefritz ]
     screenshots:
       - file: page.webp
         alt: "The labels page on a phone with sample orders: Open labels to print, Print a test sheet on plain paper, and four steps for lining them up"
