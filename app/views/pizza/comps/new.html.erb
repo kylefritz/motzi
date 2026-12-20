@@ -69,11 +69,10 @@
         <% @days.each do |day| %>
           <optgroup label="<%= day.pickup_at.strftime("%a %-m/%-d") %>">
             <% if day.slotted? %>
-              <% counts = day.slot_counts %>
-              <% day.slot_times.each do |t| %>
-                <% pies = counts.fetch(t.to_i, 0) %>
+              <% day.slot_statuses.each do |slot| %>
+                <% t = slot.at %>
                 <option value="<%= day.id %>@<%= t.iso8601 %>" <%= "selected" if day == @day && t == day.slot_times.find { |s| s > Time.zone.now } %>>
-                  <%= PizzaKitchen.short_time(t) %> · <%= pies >= day.slot_capacity ? "full (#{pies})" : "#{day.slot_capacity - pies} open" %>
+                  <%= PizzaKitchen.short_time(t) %> · <%= slot.room_label %>
                 </option>
               <% end %>
             <% else %>

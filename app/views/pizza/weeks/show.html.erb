@@ -87,6 +87,9 @@
         <div class="pk-fact"><span class="pk-caption">Orders close</span><span class="pk-price"><%= PizzaKitchen.close_label(day) %></span></div>
       </div>
       <span class="pk-small pk-soft"><%= PizzaKitchen.day_math(day) %></span>
+      <% if day.slotted? %>
+        <%= link_to "Fill or close times", pizza_kitchen_tonight_path(day: day.id, anchor: "walk-ins"), class: "pk-link pk-small" %>
+      <% end %>
     </div>
   <% end %>
   <%= link_to "+ Add a day", new_pizza_kitchen_week_day_path(@menu), class: "pk-btn pk-btn-link" %>

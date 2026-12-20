@@ -677,6 +677,39 @@ textarea.pk-input {
   flex-direction: column;
   gap: 12px;
 }
+// Walk-ins and closed times: the next open time, and each time's buttons
+.pk-waits {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.pk-close-form {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  .pk-field {
+    flex: 1;
+    min-width: 0;
+  }
+}
+.pk-slot-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.pk-btn-small {
+  min-width: $tap;
+  padding: 0 9px;
+  font-size: 14px;
+}
+.pk-walk-ins {
+  color: $purple;
+  font-weight: 600;
+}
+.pk-closed {
+  color: $ink-soft;
+}
 .pk-order {
   display: flex;
   gap: 10px;

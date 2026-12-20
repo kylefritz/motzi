@@ -6,6 +6,8 @@ class PickupDay < ApplicationRecord
   before_destroy :refuse_destroy_with_order_items
   has_many :order_items
   has_many :menu_item_pickup_days, dependent: :destroy
+  # walk-ins and closed times the pizza kitchen set by hand
+  has_many :slot_holds, class_name: "PickupSlotHold", dependent: :destroy
   default_scope { order("pickup_at") }
   has_paper_trail
 
@@ -48,10 +50,83 @@ class PickupDay < ApplicationRecord
              .transform_keys(&:to_i)
   end
 
-  # [{ at:, remaining: }] for every slot
+  # One pickup time: pies ordered for it, places the kitchen gave to walk-ins,
+  # and whether the kitchen closed it to online orders.
+  SlotStatus = Struct.new(:at, :booked, :walk_ins, :closed, :capacity, keyword_init: true) do
+    def taken = booked + walk_ins
+    def over = [ taken - capacity, 0 ].max
+    def remaining = closed ? 0 : [ capacity - taken, 0 ].max
+
+    # "closed", "1 over", "full" or "2 open", for the kitchen's time menus
+    def room_label
+      return "closed" if closed
+      return "#{over} over" if over.positive?
+      remaining.zero? ? "full" : "#{remaining} open"
+    end
+  end
+
+  # The status of every slot. `counts` is slot_counts, if it's already known.
+  def slot_statuses(counts = slot_counts)
+    holds = slot_holds.index_by { |hold| hold.slot_at.to_i }
+    slot_times.map do |t|
+      hold = holds[t.to_i]
+      SlotStatus.new(at: t, booked: counts.fetch(t.to_i, 0), walk_ins: hold&.walk_ins || 0,
+                     closed: hold&.closed || false, capacity: slot_capacity)
+    end
+  end
+
+  # [{ at:, remaining: }] for every slot: what customers can still order
   def slots_with_remaining
-    counts = slot_counts
-    slot_times.map { |t| { at: t, remaining: [ slot_capacity - counts.fetch(t.to_i, 0), 0 ].max } }
+    slot_statuses.map { |slot| { at: slot.at, remaining: slot.remaining } }
+  end
+
+  # The most pies one order may have at `slot`. `own` is how many the order
+  # being edited already has there: it may always keep those, even if the
+  # time has since filled or closed. Call with this day locked.
+  def room_at(slot, own: 0)
+    status = slot_statuses.find { |s| s.at.to_i == slot.to_i }
+    return own unless status
+    free = status.closed ? 0 : status.capacity - (status.taken - own)
+    [ free, own ].max
+  end
+
+  # The night's slot at this time (a string from a form), or nil
+  def slot_at(value)
+    at = Time.zone.parse(value.to_s)
+    at && slot_times.find { |t| t.to_i == at.to_i }
+  rescue ArgumentError
+    nil
+  end
+
+  # Filling times by hand (the pizza kitchen). Each takes the lock on this row
+  # that checkout holds while it counts a slot (OrdersController
+  # #enforce_preorder_limits!), so a sale and a fill can't both get the last
+  # place.
+
+  # Gives one open place to a walk-in; false if there's none
+  def add_walk_in!(slot)
+    with_lock do
+      next false unless room_at(slot).positive?
+      hold_for(slot).tap { |hold| hold.walk_ins += 1 }.save!
+    end
+  end
+
+  # Gives a walk-in's place back; false if there isn't one
+  def remove_walk_in!(slot)
+    with_lock do
+      hold = hold_for(slot)
+      next false unless hold.walk_ins.positive?
+      hold.walk_ins -= 1
+      hold.save!
+    end
+  end
+
+  def close_slots!(slots)
+    with_lock { slots.each { |slot| hold_for(slot).update!(closed: true) } }
+  end
+
+  def open_slots!(slots)
+    with_lock { slot_holds.where(slot_at: slots, closed: true).find_each { |hold| hold.update!(closed: false) } }
   end
 
   # Ordering during service (Ezra's ask): once this night's deadline has
@@ -148,6 +223,10 @@ class PickupDay < ApplicationRecord
   end
 
   private
+
+  def hold_for(slot)
+    slot_holds.find_or_initialize_by(slot_at: slot)
+  end
 
   def slot_settings_complete
     fields = [ slot_minutes, slot_capacity, pickup_end_at ]

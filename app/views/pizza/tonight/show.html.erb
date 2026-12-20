@@ -42,6 +42,60 @@
               class: "pk-btn pk-btn-primary pk-btn-block", "data-whats-new": "pizza-labels" %>
 </div>
 
+<% if @day.slotted? && !@ended %>
+  <section class="pk-card" id="walk-ins" data-whats-new="pizza-walk-ins">
+    <h2 class="pk-title">Walk-ins &amp; closed times</h2>
+    <div class="pk-stack" id="next-open" data-live>
+      <% next_one = PizzaKitchen.next_open_time(@day, @statuses) %>
+      <% if next_one %>
+        <div class="pk-waits">
+          <% [ 1, 2 ].each do |pies| %>
+            <% next if pies > @day.slot_capacity %>
+            <% open_at = PizzaKitchen.next_open_time(@day, @statuses, pies: pies) %>
+            <div class="pk-stat" data-testid="wait-<%= pies %>">
+              <span class="pk-caption-soft"><%= pies == 1 ? "Next open: 1 pie" : "#{pies} pies together" %></span>
+              <span class="pk-count"><%= open_at ? PizzaKitchen.short_time(open_at) : "None left" %></span>
+              <% if open_at && Time.zone.now > @day.pickup_at - 1.hour %>
+                <span class="pk-small pk-soft"><%= PizzaKitchen.wait_label(open_at) %></span>
+              <% end %>
+            </div>
+          <% end %>
+        </div>
+      <% else %>
+        <p class="pk-heading" data-testid="wait-none">No open times left.</p>
+      <% end %>
+      <% walk_ins = @statuses.sum(&:walk_ins) %>
+      <% closed = @statuses.count(&:closed) %>
+      <span class="pk-small pk-soft" data-testid="places-summary">
+        <%= pluralize(PizzaKitchen.open_places(@statuses), "place") %> still open<%= " · #{pluralize(walk_ins, "walk-in")}" if walk_ins.positive? %><%= " · #{pluralize(closed, "time")} closed" if closed.positive? %>
+      </span>
+    </div>
+    <p class="pk-small pk-soft">
+      Sold a pie in person? Tap + Walk-in at its time under Pickups and that place comes off the website.
+      Walk-ins and closed times aren't orders: no label, no email, and not in Accounting.
+    </p>
+    <% closable = @statuses.select { |s| !s.closed && s.at > Time.zone.now } %>
+    <% if closable.any? %>
+      <%= form_with url: pizza_kitchen_slots_close_path(@day), class: "pk-close-form" do %>
+        <input type="hidden" name="and_later" value="1">
+        <label class="pk-field" for="close-from">
+          Close online orders from
+          <select name="at" id="close-from" class="pk-select" required>
+            <option value="">Pick a time</option>
+            <% closable.each do |s| %>
+              <option value="<%= s.at.iso8601 %>"><%= PizzaKitchen.short_time(s.at) %> and later</option>
+            <% end %>
+          </select>
+        </label>
+        <button type="submit" class="pk-btn">Close times</button>
+      <% end %>
+    <% end %>
+    <% if closed.positive? %>
+      <%= button_to "Reopen every closed time", pizza_kitchen_slots_open_path(@day), params: { all: 1 }, class: "pk-btn pk-btn-block" %>
+    <% end %>
+  </section>
+<% end %>
+
 <section class="pk-card" id="stock">
   <h2 class="pk-title">86 something</h2>
   <p class="pk-small pk-soft">Off means customers see it as out right away. Topping counts are what's left after pre-orders.</p>
@@ -91,29 +145,38 @@
     <p class="pk-soft">No pickup times set for this night.</p>
   <% end %>
   <% @slots.each do |slot| %>
-    <div class="pk-slot">
+    <% status = slot.status %>
+    <div class="pk-slot"<% if slot.at %> id="slot-<%= slot.at.to_i %>"<% end %>>
       <div class="pk-slot-time">
         <span class="pk-slot-clock"><%= slot.at ? PizzaKitchen.short_time(slot.at) : "Other" %></span>
-        <% if slot.capacity %>
-          <%# one circle per spot: filled booked, empty open (#489); pies the
-              kitchen moved in past the limit add red circles %>
-          <% dots = [ slot.capacity, slot.pies ].max %>
+        <% if status %>
+          <%# one circle per spot: filled booked, purple a walk-in, gray closed,
+              empty open (#489); pies the kitchen moved in past the limit add
+              red circles %>
+          <% dots = [ status.capacity, status.taken ].max %>
           <span class="pk-slot-dots" aria-hidden="true">
             <svg width="<%= dots * 14 - 4 %>" height="10" viewBox="0 0 <%= dots * 14 - 4 %> 10">
               <% dots.times do |i| %>
-                <% color = i < slot.capacity ? "#B8793A" : "#D5482C" %>
-                <circle cx="<%= i * 14 + 5 %>" cy="5" r="4" stroke="<%= color %>" stroke-width="1.5" fill="<%= i < slot.pies ? color : "none" %>" data-booked="<%= i >= slot.capacity ? "over" : i < slot.pies %>"></circle>
+                <% kind = if i >= status.capacity then "over"
+                          elsif i < status.booked then "true"
+                          elsif i < status.taken then "walk-in"
+                          else status.closed ? "closed" : "false" end %>
+                <% color = { "over" => "#D5482C", "walk-in" => "#352C63", "closed" => "#6B615B" }.fetch(kind, "#B8793A") %>
+                <circle cx="<%= i * 14 + 5 %>" cy="5" r="4" stroke="<%= color %>" stroke-width="1.5" fill="<%= kind.in?(%w[false closed]) ? "none" : color %>"<% if kind == "closed" %> stroke-dasharray="2 2"<% end %> data-booked="<%= kind %>"></circle>
               <% end %>
             </svg>
           </span>
-          <span class="pk-visually-hidden"><%= slot.pies %> of <%= slot.capacity %> booked</span>
-          <% if slot.pies > slot.capacity %>
-            <span class="pk-caption pk-over"><%= slot.pies - slot.capacity %> over</span>
+          <span class="pk-visually-hidden"><%= status.booked %> of <%= status.capacity %> booked</span>
+          <% if status.over.positive? %>
+            <span class="pk-caption pk-over"><%= status.over %> over</span>
+          <% end %>
+          <% if status.closed %>
+            <span class="pk-caption pk-closed">Closed</span>
           <% end %>
         <% end %>
       </div>
       <div class="pk-slot-orders">
-        <% if slot.orders.empty? %>
+        <% if slot.orders.empty? && status&.remaining&.positive? && status.walk_ins.zero? %>
           <span class="pk-small pk-soft">Open: walk-ins can take it</span>
         <% end %>
         <% slot.orders.each do |order| %>
@@ -161,9 +224,9 @@
                   <%= form_with url: pizza_kitchen_move_order_path(order), method: :patch, class: "pk-move-form" do |f| %>
                     <label class="pk-visually-hidden" for="move-<%= order.id %>">New pickup time for <%= user.name %></label>
                     <select name="pickup_slot_at" id="move-<%= order.id %>" class="pk-select">
-                      <% @slots.select(&:at).each do |s| %>
+                      <% @statuses.each do |s| %>
                         <option value="<%= s.at.iso8601 %>" <%= "selected" if s.at.to_i == order.pickup_slot_at.to_i %>>
-                          <%= PizzaKitchen.short_time(s.at) %> · <%= s.pies > s.capacity ? "#{s.pies - s.capacity} over" : s.pies == s.capacity ? "full" : "#{s.capacity - s.pies} open" %>
+                          <%= PizzaKitchen.short_time(s.at) %> · <%= s.room_label %>
                         </option>
                       <% end %>
                     </select>
@@ -179,6 +242,28 @@
             <%= button_to pizza_kitchen_picked_up_path(order, day_id: @day.id), class: "pk-pickup #{'pk-pickup-on' if order.picked_up_at}",
                           form_class: "pk-pickup-form", aria: { pressed: order.picked_up_at.present?.to_s, label: "#{user.name} picked up" } do %>
               <%= order.picked_up_at ? "✓ Picked up" : "Picked up" %>
+            <% end %>
+          </div>
+        <% end %>
+        <% if status && !@ended %>
+          <% clock = PizzaKitchen.short_time(slot.at) %>
+          <% at = { at: slot.at.iso8601 } %>
+          <div class="pk-slot-tools">
+            <% if status.walk_ins.positive? %>
+              <span class="pk-small pk-walk-ins" data-testid="walk-in-count"><%= pluralize(status.walk_ins, "walk-in") %></span>
+              <%= button_to "−", pizza_kitchen_slots_remove_walk_in_path(@day), params: at, class: "pk-btn pk-btn-small",
+                            aria: { label: "Take a walk-in off #{clock}" } %>
+            <% end %>
+            <% if status.remaining.positive? %>
+              <%= button_to "+ Walk-in", pizza_kitchen_slots_add_walk_in_path(@day), params: at, class: "pk-btn pk-btn-small",
+                            aria: { label: "Add a walk-in at #{clock}" } %>
+            <% end %>
+            <% if status.closed %>
+              <%= button_to "Reopen", pizza_kitchen_slots_open_path(@day), params: at, class: "pk-btn pk-btn-small",
+                            aria: { label: "Reopen #{clock} to online orders" } %>
+            <% elsif status.remaining.positive? %>
+              <%= button_to "Close", pizza_kitchen_slots_close_path(@day), params: at, class: "pk-btn pk-btn-small",
+                            aria: { label: "Close #{clock} to online orders" } %>
             <% end %>
           </div>
         <% end %>

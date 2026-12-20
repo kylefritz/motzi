@@ -121,6 +121,13 @@ Rails.application.routes.draw do
     patch "orders/:id/pickup_time", to: "tonight#move", as: :move_order
     # a customer comped without an email gives one: their orders go to it
     patch "orders/:id/email", to: "comps#add_email", as: :order_email
+    # filling pickup times by hand: walk-ins, and times closed to online orders
+    scope "days/:day_id/slots", controller: "slots", as: :slots do
+      post :add_walk_in
+      post :remove_walk_in
+      post :close
+      post :open
+    end
     get "labels", to: "labels#show", as: :labels
     # Accounting: a week's sales, Motzi's cut and the chef's payout (Past weeks before)
     get "accounting", to: "accounting#show", as: :accounting

@@ -17,6 +17,22 @@
 #   screenshots: optional; webp files in config/whats_new/screenshots/<title-key>/, each with alt
 
 entries:
+  - date: 2026-12-20
+    title: Mark walk-ins and close pickup times
+    body: >-
+      Sold a pie in person? On the Orders tab, tap + Walk-in at its time and that place comes off the
+      website. You can also close a time, or every time from 7:30 on, so nobody orders into it online,
+      and open it again whenever you like. The same card shows the next open time, so you can tell a
+      walk-in how long the wait is. Walk-ins aren't orders, so they stay out of Accounting.
+    audience: chefs
+    href: /admin/pizza/tonight
+    highlight: pizza-walk-ins
+    screenshots:
+      - file: card.webp
+        alt: "The Walk-ins & closed times card on a phone with sample orders: next open time for 1 pie and for 2 pies with the wait in minutes, and Close online orders from a time"
+      - file: times.webp
+        alt: "Pickup times on a phone with sample orders: some with walk-ins marked in purple, some with + Walk-in and Close buttons, and some closed with a Reopen button"
+
   - date: 2026-12-19
     title: Add holiday specials to a credits order
     body: >-
