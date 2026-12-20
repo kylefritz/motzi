@@ -18,6 +18,23 @@
 
 entries:
   - date: 2026-12-20
+    title: Pizza labels print from a PDF
+    body: >-
+      Box labels now open as a PDF, so your browser can't add the web address or shrink the page. Print
+      it at 100% (Actual size) on US Letter. New label sheets or printer? Print the test sheet on plain
+      paper and hold it behind a label sheet to check that the boxes line up.
+    audience: chefs
+    href: /admin/pizza/labels
+    highlight: pizza-labels-pdf
+    prs: [ 629 ]
+    landed_by: [ kylefritz ]
+    screenshots:
+      - file: page.webp
+        alt: "The labels page on a phone with sample orders: Open labels to print, Print a test sheet on plain paper, and four steps for lining them up"
+      - file: sheets.webp
+        alt: "The labels PDF with sample orders beside the test sheet, which outlines the ten labels of an Avery 5163 sheet"
+
+  - date: 2026-12-20
     title: Mark walk-ins and close pickup times
     body: >-
       Sold a pie in person? On the Orders tab, tap + Walk-in at its time and that place comes off the

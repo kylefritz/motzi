@@ -45,6 +45,10 @@ gem "sql_query" # load SQL queries from erb templates
 gem "stripe", "~> 19.6" # accept credit cards; tests stub api.stripe.com with WebMock (test/support/stripe_stubs.rb)
 gem "vite_rails", "~> 3.11" # build JS with Vite (app/javascript/entrypoints); hooks into assets:precompile
 
+# pizza box labels (PizzaKitchen::LabelsPdf)
+gem "prawn", "~> 2.4.0" # 2.5 needs bigdecimal 3, a downgrade for the whole app
+gem "matrix" # prawn 2.4 loads it without declaring it; without this it's only here through a test gem
+
 group :development, :test do
   gem "dotenv-rails" # load secrets `.env` file (ask kyle for it; not checked into git)
   gem "json-schema" # make sure json objects have the right schema
@@ -64,6 +68,7 @@ group :development do
 end
 
 group :test do
+  gem "pdf-reader" # reads the pizza label PDFs back
   gem "capybara", ">= 3.26" # Adds support for Capybara system testing and selenium driver
   gem "selenium-webdriver", ">= 4.0.0.rc1"
   gem "simplecov", require: false # coverage report (report-only, no minimum); enabled with COVERAGE=1
