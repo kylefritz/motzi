@@ -61,7 +61,7 @@ group :development do
   gem "bundler-audit" # check gems for known vulnerabilities
   gem "foreman" # run Procfile.dev (Rails + bun watch) locally
   gem "listen", "~> 3.3" # listen to changes on a file
-  gem "rack-mini-profiler", "~> 4.0" # request profiling UI compatible with modern Rack/Rails
+  gem "rack-mini-profiler", "~> 5.0", ">= 5.0.2" # request profiling UI compatible with modern Rack/Rails
   gem "spring"   # Spring speeds up development by keeping your application running in the background. Read more: https://github.com/rails/spring
   gem "rubocop-rails-omakase" # Rails 8 default rubocop config
   gem "web-console", ">= 4.1.0" # Access an interactive console on exception pages or by calling 'console' anywhere in the code.
