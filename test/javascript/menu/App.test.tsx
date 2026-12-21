@@ -194,6 +194,45 @@ test("a pizza menu that fails to load leaves the tab out", async () => {
   expect(screen.queryByRole("tab", { name: /Pizza/ })).toBeNull();
 });
 
+// error_events #4227, #4229: one dropped request on a phone, and the Pizza tab
+// was gone for the whole visit. The menu's own fetch already retried.
+test("a dropped pizza request is retried, and the tab shows", async () => {
+  let pizzaCalls = 0;
+  getMock.mockImplementation(((url: string) => {
+    if (url !== "/pizza.json") return Promise.resolve({ data: menuResponse });
+    pizzaCalls += 1;
+    return pizzaCalls === 1
+      ? Promise.reject(new Error("Network Error"))
+      : Promise.resolve({ data: pizzaResponse });
+  }) as any);
+  const App = await importApp();
+
+  render(<App pizzaMenuId={9} />);
+
+  expect(await screen.findByRole("tab", { name: /^Pizza$/ })).toBeTruthy();
+  expect(pizzaCalls).toBe(2);
+  expect(reportExceptionMock).not.toHaveBeenCalled();
+});
+
+test("a pizza server error isn't retried", async () => {
+  let pizzaCalls = 0;
+  getMock.mockImplementation(((url: string) => {
+    if (url !== "/pizza.json") return Promise.resolve({ data: menuResponse });
+    pizzaCalls += 1;
+    return Promise.reject(
+      Object.assign(new Error("Request failed with status code 500"), {
+        response: { status: 500 },
+      })
+    );
+  }) as any);
+  const App = await importApp();
+
+  render(<App pizzaMenuId={9} />);
+
+  await waitFor(() => expect(reportExceptionMock).toHaveBeenCalledTimes(1));
+  expect(pizzaCalls).toBe(1);
+});
+
 // error_events #4204, #4220, #4225: menu.json said there was a newer release,
 // so the page reloaded (#613) while pizza.json was still loading. Safari fails
 // the request a reload cuts off with "Network Error", which isn't an error.
