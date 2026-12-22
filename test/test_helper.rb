@@ -58,13 +58,12 @@ class ActiveSupport::TestCase
 
   # Add more helper methods to be used by all tests here...
 
-  # Suppress external API calls in tests. GitHub token is cleared so
-  # ActivityFeed#git_commits_text skips the Octokit call (it already
-  # handles a missing token gracefully). Tests that need real GitHub
-  # responses should use a VCR cassette instead.
+  # ActivityFeed asks GitHub for recent commits, so any test that builds a feed
+  # would hit the network: by default GitHub has none. A test that needs some
+  # stubs its own response, which wins over this one.
   setup do
-    @original_github_token = ENV["GITHUB_TOKEN"]
-    ENV["GITHUB_TOKEN"] = nil
+    stub_request(:get, %r{\Ahttps://api\.github\.com/repos/.+/commits})
+      .to_return(status: 200, body: "[]", headers: { "Content-Type" => "application/json" })
 
     # RailsSettings caches values (e.g. menu_id) in memory, surviving the
     # transactional fixture rollback. Clearing only in teardown still let the
@@ -74,7 +73,6 @@ class ActiveSupport::TestCase
   end
 
   teardown do
-    ENV["GITHUB_TOKEN"] = @original_github_token
     Setting.clear_cache
   end
 

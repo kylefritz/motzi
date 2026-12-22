@@ -528,26 +528,20 @@ class ActivityFeed
     lines.join("\n")
   end
 
-  # The one datum that settles deliverability questions: provider-side bounce
-  # and complaint counts. Memoized — to_text runs twice per analysis (summary
-  # + verbose) and shouldn't hit the API twice.
+  # Who delivered this week's mail, from our own log (Ahoy::Message#provider,
+  # every mailer, not just this week's menus). Two numbers matter: mail a
+  # backup had to send because the main service refused it, and members
+  # skipped because their address bounced or marked us as spam
+  # (HttpsMailDelivery).
   def deliverability_text
-    unless defined?(@sendgrid_stats)
-      @sendgrid_stats = SendgridStats.for_period(@week_start.to_date, (@week_end - 1.day).to_date)
-    end
-    stats = @sendgrid_stats
+    counts = Ahoy::Message.where(sent_at: @week_start..@week_end).group(:provider).count
+    skipped = counts.delete("suppressed").to_i
+    unknown = counts.delete(nil).to_i
+    sent = counts.sort_by { |_, n| -n }.map { |provider, n| "#{n} through #{provider == "sendgrid" ? "SendGrid" : provider.capitalize}" }
+    sent << "#{unknown} with no service recorded" if unknown.positive?
 
-    if stats.nil?
-      "Deliverability (SendGrid): data unavailable (API key missing or request failed)"
-    else
-      counts = [
-        "#{stats[:delivered]} delivered",
-        "#{stats[:bounces]} bounce#{'s' unless stats[:bounces] == 1}",
-        "#{stats[:blocks]} block#{'s' unless stats[:blocks] == 1}",
-        "#{stats[:spam_reports]} spam report#{'s' unless stats[:spam_reports] == 1}"
-      ]
-      "Deliverability (SendGrid, account-wide for this week): #{counts.join(', ')}"
-    end
+    "Delivery (all mail this week): #{sent.join(', ').presence || 'none sent'}; " \
+      "#{skipped} skipped (address bounced or marked us as spam)"
   end
 
   # An explicit count (even "0 failed jobs") so the analysis never has to
@@ -693,15 +687,12 @@ class ActivityFeed
     "#{text} — #{episode_label}, #{restarts} restart#{'s' unless restarts == 1}"
   end
 
+  # The repo is public, so this needs no token (one that expired left the
+  # nightly report without commits). GitHub allows 60 such requests an hour.
   def github_commits
-    token = ENV["GITHUB_TOKEN"]
-    unless token.present?
-      Rails.logger.warn "[ActivityFeed] GITHUB_TOKEN not set — falling back to local git history when available"
-      return []
-    end
-
     require "octokit" # not loaded at boot (Gemfile: require: false)
-    client = Octokit::Client.new(access_token: token)
+    # access_token: nil, or Octokit would pick up a token from the environment
+    client = Octokit::Client.new(access_token: nil)
     client.commits(GITHUB_REPO, sha: "master", since: (@week_start - 4.weeks).iso8601, until: @week_end.iso8601).map do |commit|
       build_commit(
         sha: commit.sha,

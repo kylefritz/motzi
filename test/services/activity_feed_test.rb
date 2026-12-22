@@ -307,7 +307,6 @@ class ActivityFeedTest < ActiveSupport::TestCase
   # Connection failures and timeouts are Faraday errors, not Octokit::Error,
   # so a GitHub blip used to fail the whole nightly analysis.
   test "a GitHub connection failure is reported and the feed goes on without GitHub's commits" do
-    ENV["GITHUB_TOKEN"] = "test-token" # test_helper's teardown restores it
     feed = ActivityFeed.new(@week_id)
     feed.define_singleton_method(:local_git_commits) { [] }
     github = stub_request(:get, %r{\Ahttps://api\.github\.com/repos/.+/commits})
@@ -321,8 +320,22 @@ class ActivityFeedTest < ActiveSupport::TestCase
     assert_kind_of String, feed.to_text
   end
 
+  # The token in production expired, and every nightly report lost its commits.
+  test "commits come from GitHub without a token, even when one is set" do
+    github = stub_request(:get, %r{\Ahttps://api\.github\.com/repos/.+/commits})
+      .with { |request| !request.headers.key?("Authorization") }
+      .to_return(status: 200, headers: { "Content-Type" => "application/json" }, body: [
+        { sha: "abcdef123456", html_url: "https://example.com/commit",
+          commit: { message: "Public commit\n\nbody", author: { date: "2019-01-01T12:00:00Z" } } }
+      ].to_json)
+
+    with_env("GITHUB_TOKEN" => "expired-token", "OCTOKIT_ACCESS_TOKEN" => "expired-token") do
+      assert_equal [ "Public commit" ], ActivityFeed.new(@week_id).git_commits.map(&:summary)
+    end
+    assert_requested github
+  end
+
   test "a GitHub timeout is reported and falls back to local history" do
-    ENV["GITHUB_TOKEN"] = "test-token"
     feed = ActivityFeed.new(@week_id)
     commit = ActivityFeed::Commit.new(sha: "abcdef123456", short_sha: "abcdef1", summary: "Local commit",
                                       committed_at: Time.zone.parse("2019-01-01 12:00"),
@@ -553,34 +566,19 @@ class ActivityFeedTest < ActiveSupport::TestCase
     assert_no_match(/RAPID DUPLICATE/, text, "team self-tests are not member-facing duplicate bugs")
   end
 
-  test "to_text notes deliverability data is unavailable without SendGrid credentials" do
+  test "to_text counts the week's mail by the service that sent it, and who was skipped" do
     travel_to_week_id(@week_id) do
-      Ahoy::Message.create!(mailer: "MenuMailer#weekly_menu_email", menu: @menu, user: users(:kyle), sent_at: Time.zone.now)
+      %w[cloudflare cloudflare resend suppressed].each do |provider|
+        Ahoy::Message.create!(mailer: "MenuMailer#weekly_menu_email", menu: @menu, user: users(:kyle),
+                              sent_at: Time.zone.now, provider: provider)
+      end
     end
 
     text = ActivityFeed.new(@week_id).to_text
 
-    assert_match(/Deliverability \(SendGrid\): data unavailable/, text)
-  end
-
-  test "to_text includes SendGrid bounce and spam counts when available" do
-    ENV["SENDGRID_API_KEY"] = "SG.test-key"
-    body = [
-      { date: "2026-01-01", stats: [ { metrics: { requests: 20, delivered: 18, bounces: 2, blocks: 1, spam_reports: 1, invalid_emails: 0 } } ] }
-    ].to_json
-    stub_request(:get, "https://api.sendgrid.com/v3/stats")
-      .with(query: hash_including({}))
-      .to_return(status: 200, body: body, headers: { "Content-Type" => "application/json" })
-
-    travel_to_week_id(@week_id) do
-      Ahoy::Message.create!(mailer: "MenuMailer#weekly_menu_email", menu: @menu, user: users(:kyle), sent_at: Time.zone.now)
-    end
-
-    text = ActivityFeed.new(@week_id).to_text
-
-    assert_match(/Deliverability \(SendGrid.*\): 18 delivered, 2 bounces, 1 block, 1 spam report/, text)
-  ensure
-    ENV.delete("SENDGRID_API_KEY")
+    assert_includes text, "2 through Cloudflare, 1 through Resend"
+    assert_includes text, "; 1 skipped (address bounced or marked us as spam)"
+    assert_no_match(/SendGrid/, text)
   end
 
   test "to_text excludes fully resolved error fingerprints" do
