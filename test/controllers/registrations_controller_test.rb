@@ -77,6 +77,22 @@ class RegistrationsControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to new_user_registration_path
   end
 
+  # error_events #4205, #4216: the widget didn't allow motzibread.com, so every
+  # sign-up came without a token and was turned away, for 11 days, silently.
+  test "a rejected signup is reported, without the person's details" do
+    ENV["TURNSTILE_SECRET_KEY"] = "test-secret"
+
+    assert_difference -> { ErrorEvent.where(error_class: "RegistrationsController::RejectedByTurnstile").count }, 1 do
+      post user_registration_path, params: {
+        user: { first_name: "Marguerite", last_name: "Oatmeal", phone: "410-555-0199", email: "marguerite@example.com", password: "password123" }
+      }
+    end
+
+    event = ErrorEvent.order(:id).last
+    assert_equal "Sign-up rejected: no Turnstile token", event.message
+    assert_no_match(/marguerite|oatmeal|555-0199|password123/i, event.request_data.to_json)
+  end
+
   test "signup succeeds when turnstile API is unreachable" do
     ENV["TURNSTILE_SECRET_KEY"] = "test-secret"
     stub_request(:post, TURNSTILE_URL).to_raise(SocketError.new("getaddrinfo: Name or service not known"))

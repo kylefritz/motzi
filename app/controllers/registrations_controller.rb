@@ -1,6 +1,8 @@
 class RegistrationsController < Devise::RegistrationsController
   include TurnstileVerifiable
 
+  class RejectedByTurnstile < StandardError; end
+
   before_action :check_turnstile, only: :create
 
   # Devise's default deletes the account, and with it every order and credit
@@ -18,10 +20,17 @@ class RegistrationsController < Devise::RegistrationsController
     return unless ENV["TURNSTILE_SECRET_KEY"].present?
 
     token = params["cf-turnstile-response"]
-    reject_as_bot unless verify_turnstile_token(token, remoteip: request.remote_ip)
+    reject_as_bot(token) unless verify_turnstile_token(token, remoteip: request.remote_ip)
   end
 
-  def reject_as_bot
+  # Reported, because a run of these can be people, not bots: the widget didn't
+  # allow motzibread.com after the 12/10 move, so for 11 days nobody could sign
+  # up and nothing said so (error_events #4205-#4216 were its only trace).
+  def reject_as_bot(token)
+    Rails.error.report(
+      RejectedByTurnstile.new(token.blank? ? "Sign-up rejected: no Turnstile token" : "Sign-up rejected: Turnstile refused the token"),
+      handled: true, severity: :warning, context: { source: "sign_up", host: request.host }
+    )
     set_flash_message(:alert, :turnstile_failed)
     redirect_to new_registration_path(resource_name)
   end
