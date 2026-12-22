@@ -94,21 +94,36 @@ export default function App({ pizzaMenuId }: AppProps = {}) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(fetchMenu, []);
 
-  // The Pizza tab (#489). A failure leaves the tab out rather than the menu;
-  // a failed refresh keeps the tab as it was.
+  // The Pizza tab (#489). A network blip is retried like the menu's. A failure
+  // leaves the tab out rather than the menu; a failed refresh keeps the tab as
+  // it was.
   const fetchPizza = () => {
     if (!pizzaMenuId) return;
-    axios
-      .get<PreorderResponse>("/pizza.json", {
-        params: { menu_id: pizzaMenuId, uid },
-      })
-      .then(({ data: newData }) => setPizza(newData.menu ? newData : null))
-      .catch((err) => {
-        if (reloading.current) return; // the reloaded page fetches it again
-        console.error("cant load pizza menu", err);
-        reportException(err, httpErrorContext("pizza_fetch", err));
-        setPizza((prev) => (prev === undefined ? null : prev));
-      });
+
+    const attempt = (tryIndex: number) => {
+      axios
+        .get<PreorderResponse>("/pizza.json", {
+          params: { menu_id: pizzaMenuId, uid },
+        })
+        .then(({ data: newData }) => setPizza(newData.menu ? newData : null))
+        .catch((err) => {
+          if (reloading.current) return; // the reloaded page fetches it again
+          const delay = menuFetchRetry.delaysMs[tryIndex];
+          if (!err.response && delay !== undefined) {
+            console.warn("pizza fetch failed, retrying", tryIndex + 1, err);
+            setTimeout(() => attempt(tryIndex + 1), delay);
+            return;
+          }
+          console.error("cant load pizza menu", err);
+          reportException(err, {
+            ...httpErrorContext("pizza_fetch", err),
+            attempts: tryIndex + 1,
+          });
+          setPizza((prev) => (prev === undefined ? null : prev));
+        });
+    };
+
+    attempt(0);
   };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(fetchPizza, []);
