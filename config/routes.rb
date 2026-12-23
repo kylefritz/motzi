@@ -58,6 +58,11 @@ Rails.application.routes.draw do
   # email preference settings
   resource :email_preferences, only: [ :update ]
 
+  # "Can't make it today?" from the pickup reminder email (#608): a page that
+  # asks, then moves the member's pickup to the next day
+  get "/pickup/move", to: "pickup_moves#show", as: :pickup_move
+  post "/pickup/move", to: "pickup_moves#create"
+
   # sign in
   get "/auth" => redirect("/users/sign_in")
   get "/login" => redirect("/users/sign_in")

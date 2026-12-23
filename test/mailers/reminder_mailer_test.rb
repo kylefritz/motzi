@@ -28,6 +28,35 @@ class ReminderMailerTest < ActionMailer::TestCase
     assert_day_of_email_recorded
   end
 
+  # #608: "Can't make it today?" links to a page that moves the pickup
+  test "day_of email offers the next pickup day" do
+    @user = users(:kyle)
+    @order = @user.order_for_menu(@menu)
+    @email = ReminderMailer.with(user: @user, menu: @menu, pickup_day: @pickup_day, order_items: @order.order_items).day_of_email
+    @email.deliver_now
+
+    assert_in_email "Pick up Sat 1/12 instead"
+    url = @email.text_part.body.to_s[%r{http\S+/pickup/move\?token=\S+}]
+    assert url, "text part has the move link"
+    token = Rack::Utils.parse_query(URI(url).query)["token"]
+    travel_to @pickup_day.pickup_at do
+      move = PickupMove.from_token(token)
+      assert_equal @user, move.user
+      assert_equal @pickup_day.pickup_at.to_date, move.date
+    end
+  end
+
+  test "day_of email on the last pickup day of the week has no move link" do
+    @user = users(:ljf)
+    menu = menus(:week1)
+    sat = pickup_days(:w1_d2_sat)
+    email = ReminderMailer.with(user: @user, menu: menu, pickup_day: sat, order_items: [ order_items(:ljf_w1_classic_day2) ]).day_of_email
+    email.deliver_now
+
+    assert_not_includes email.text_part.body.to_s, "pickup/move"
+    assert_not_includes email.html_part.body.to_s, "Can't make it today"
+  end
+
   test "day_of email without credits" do
     @user = users(:kyle)
     # Zero out kyle's credits so the email won't show "credits remaining"
